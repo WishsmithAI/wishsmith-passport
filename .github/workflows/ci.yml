@@ -22,6 +22,8 @@ jobs:
         run: node ./test/e2e_brain_providers.mjs
       - name: Verify 6-tool stdio MCP server
         run: node ./bin/passport-mcp.mjs --self-test
+      - name: Run full 6-tool stdio MCP E2E suite
+        run: node ./test/e2e_mcp_full.mjs
       - name: Run runtime benchmarks
         run: node ./scripts/bench_passport.mjs
       - name: Verify RLVR trace factory

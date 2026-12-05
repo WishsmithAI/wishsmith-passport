@@ -1,5 +1,11 @@
 # Changelog
 
+## `v1.3.0` — Valid-JSON 24 KB MCP Server, Full 6-Tool MCP E2E, Pages RLVR Trace Explorer & Demo 2 AI Presets
+- Hardened `bin/passport-mcp.mjs` `capPayload()` so every response stays valid, parseable JSON strictly `<= 24 KB`, and added `PASSPORT_SKILLS_DIR` isolation in `src/skills/registry.mjs`.
+- Added full 10-check stdio JSON-RPC 2.0 MCP suite `test/e2e_mcp_full.mjs` (wired into `.github/workflows/ci.yml`), verifying all `6` tools (`initialize`, `tools/list`, `ping`, `-32601`, `passport_list_skills`, `passport_execute_skill`, `passport_world_state` at `9,616` bytes `<= 24 KB`, `passport_patch_blueprint`, `passport_rollback`, and isolated `passport_save_skill` PASS/BLOCK).
+- Built interactive zero-CDN **RLVR Trajectory & Skill Explorer** (`site/explorer.html` + `site/data/passport_traces.jsonl`) verified via Chrome CDP (`test/e2e_explorer_cdp.mjs`: `176` traces -> `21` BLOCK -> `7` `DK-FLOAT-01`, `site_explorer_preview.png`).
+- Added live **AI Personality Presets** (`AI: Pro`, `AI: Wild`, `AI: Chill`) in Demo 2 Kart Racer (`demos/kart-racer/`), verified by `e2e_demo2_cdp.mjs` (`0.0568 ms` reflex) and `wishsmith check --engine web` (`FLOAT_CHECK ok`).
+
 ## `v1.2.0` — 30/30 Voyager Skills, 6-Stage Godot 4.4.1 Protocol E2E & Full Pantry `v1.1.0` (`377/377` GLBs) Validation
 - Added 5 grounded Voyager community skills (`build_space_launchpad`, `build_observatory`, `build_library`, `build_market_stall`, `build_courtyard_fountain` -> **30/30** skills `100/100 PASS` in `36.99 ms` + `46.6 KB` offline bundle), wired NL routing & `176`-trace RLVR corpus (`155` PASS + `21` BLOCK).
 - Added Co-Op helpers (`coop_register`, `coop_execute`, `coop_undo`) to both Godot `PassportClient.gd` and Unity `PassportClient.cs`, and upgraded `test/e2e_godot4_ws.mjs` to a live **6-stage Godot 4.4.1 WS E2E** (`connected -> preview_skill -> mansion build -> rollback -> COOP-R2-YARD-VIOLATION -> apex_hug race`).

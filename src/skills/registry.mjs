@@ -85,8 +85,9 @@ export const BUILTIN_PRIMITIVES = {
 };
 
 export class SkillRegistry {
-  constructor({ communityDir = DEFAULT_COMMUNITY_DIR, resolver = null } = {}) {
+  constructor({ communityDir = DEFAULT_COMMUNITY_DIR, saveDir = null, resolver = null } = {}) {
     this.communityDir = resolve(communityDir);
+    this.saveDir = saveDir ? resolve(saveDir) : (process.env.PASSPORT_SKILLS_DIR ? resolve(process.env.PASSPORT_SKILLS_DIR) : this.communityDir);
     this.resolver = resolver;
     mkdirSync(this.communityDir, { recursive: true });
     this.communitySkills = new Map();
@@ -95,15 +96,18 @@ export class SkillRegistry {
 
   reloadCommunity() {
     this.communitySkills.clear();
-    if (!existsSync(this.communityDir)) return;
-    for (const fname of readdirSync(this.communityDir).filter((f) => f.endsWith('.json')).sort()) {
-      try {
-        const spec = JSON.parse(readFileSync(join(this.communityDir, fname), 'utf8'));
-        if (spec && spec.name && Array.isArray(spec.steps)) {
-          this.communitySkills.set(spec.name, spec);
+    const dirs = this.saveDir !== this.communityDir ? [this.communityDir, this.saveDir] : [this.communityDir];
+    for (const dir of dirs) {
+      if (!existsSync(dir)) continue;
+      for (const fname of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+        try {
+          const spec = JSON.parse(readFileSync(join(dir, fname), 'utf8'));
+          if (spec && spec.name && Array.isArray(spec.steps)) {
+            this.communitySkills.set(spec.name, spec);
+          }
+        } catch {
+          // ignore invalid json
         }
-      } catch {
-        // ignore invalid json
       }
     }
   }
@@ -227,7 +231,8 @@ export class SkillRegistry {
       doubt_kit_score: guard.score,
       saved_at: new Date().toISOString(),
     };
-    const filePath = join(this.communityDir, `${spec.name}.json`);
+    mkdirSync(this.saveDir, { recursive: true });
+    const filePath = join(this.saveDir, `${spec.name}.json`);
     writeFileSync(filePath, `${JSON.stringify(savedSpec, null, 2)}\n`, 'utf8');
     this.communitySkills.set(spec.name, savedSpec);
 

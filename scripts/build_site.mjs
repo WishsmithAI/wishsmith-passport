@@ -19,6 +19,7 @@ export function buildSite() {
   mkdirSync(join(SITE_DIR, 'demos'), { recursive: true });
   mkdirSync(join(SITE_DIR, 'images'), { recursive: true });
   mkdirSync(join(SITE_DIR, 'docs'), { recursive: true });
+  mkdirSync(join(SITE_DIR, 'data'), { recursive: true });
 
   for (const demoName of ['voxel-sandbox', 'kart-racer']) {
     const src = join(ROOT, 'demos', demoName);
@@ -60,9 +61,23 @@ export function buildSite() {
   ].join('\n      ');
 
   const tracesFile = join(ROOT, 'traces', 'passport_traces.jsonl');
-  const traceLines = existsSync(tracesFile)
-    ? readFileSync(tracesFile, 'utf8').trim().split(/\r?\n/).filter(Boolean).length
-    : 0;
+  const parsedTraces = existsSync(tracesFile)
+    ? readFileSync(tracesFile, 'utf8')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => JSON.parse(l))
+    : [];
+  const traceLines = parsedTraces.length;
+  if (existsSync(tracesFile)) {
+    cpSync(tracesFile, join(SITE_DIR, 'data', 'passport_traces.jsonl'));
+  }
+  const allSkillList = [...builtinSkills.map((name) => ({ name, kind: 'builtin' })), ...communitySkills.map((name) => ({ name, kind: 'community' }))];
+  writeFileSync(
+    join(SITE_DIR, 'data', 'traces_bundle.js'),
+    `window.PASSPORT_TRACES = ${JSON.stringify(parsedTraces)};\nwindow.PASSPORT_SKILLS = ${JSON.stringify(allSkillList)};\n`,
+    'utf8'
+  );
 
   const html = `<!doctype html>
 <html lang="en">
@@ -70,7 +85,7 @@ export function buildSite() {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="wishsmith-kid-safe" content="true" />
-  <title>Wishsmith Agent Passport v1.2.0 (wishsmith.passport/1) — Showcase</title>
+  <title>Wishsmith Agent Passport v1.3.0 (wishsmith.passport/1) — Showcase</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -150,12 +165,13 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.2.0 · 30 VOYAGER SKILLS · 6-STAGE GODOT 4.4.1 WS E2E · 377 PANTRY GLBS · NODE 22+</div>
+    <div class="ver-pill">v1.3.0 · 30 VOYAGER SKILLS · 6-TOOL MCP · RLVR TRACE EXPLORER · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
       <a class="btn" href="./demos/voxel-sandbox/index.html">Launch Demo 1: Voxel &amp; Pantry Sandbox</a>
       <a class="btn secondary" href="./demos/kart-racer/index.html">Launch Demo 2: 60 Hz Kart Racer</a>
+      <a class="btn outline" href="./explorer.html">RLVR Trace &amp; Skill Explorer</a>
       <a class="btn outline" href="./docs/PASSPORT_PROTOCOL_V1.md">Protocol v1.0 Spec</a>
     </div>
   </header>
@@ -216,6 +232,179 @@ export function buildSite() {
 `;
 
   writeFileSync(join(SITE_DIR, 'index.html'), html, 'utf8');
+
+  const explorerHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="wishsmith-kid-safe" content="true" />
+  <title>Wishsmith Passport — RLVR Trace &amp; Skill Explorer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b1120; color: #e2e8f0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; line-height: 1.5; }
+    header { background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); border-bottom: 2px solid #38bdf8; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    header h1 { font-size: 24px; color: #7dd3fc; }
+    .nav-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 8px 14px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 13px; color: #0f172a; background: #38bdf8; border: 1.5px solid #38bdf8; cursor: pointer; }
+    .btn.secondary { background: #fbbf24; border-color: #fbbf24; }
+    .btn.outline { background: transparent; color: #cbd5e1; border-color: #475569; }
+    .btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    main { max-width: 1240px; margin: 0 auto; padding: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat { background: #111827; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
+    .stat small { color: #94a3b8; display: block; font-size: 12px; }
+    .stat strong { color: #fde047; font-size: 22px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; background: #111827; padding: 12px; border-radius: 10px; border: 1px solid #334155; }
+    input[type="text"], select { background: #020617; border: 1.5px solid #475569; color: #f8fafc; padding: 7px 12px; border-radius: 8px; font-size: 13px; }
+    #filter-search { flex: 1; min-width: 220px; }
+    .split { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+    .table-wrap { background: #111827; border: 1px solid #334155; border-radius: 10px; max-height: 520px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #1f2937; text-align: left; }
+    th { position: sticky; top: 0; background: #1e293b; color: #7dd3fc; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover, tbody tr.selected { background: rgba(56, 189, 248, 0.14); }
+    .tag { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .tag.pass { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid #10b981; }
+    .tag.block { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid #f43f5e; }
+    .inspector { background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 14px; max-height: 520px; overflow-y: auto; }
+    .inspector h2 { font-size: 15px; color: #7dd3fc; margin-bottom: 8px; }
+    pre { font-size: 12px; color: #a5f3fc; white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Wishsmith RLVR Trajectory &amp; Skill Explorer (wishsmith.passport_trace/1)</h1>
+      <div style="font-size:13px;color:#cbd5e1;">Inspect every verified PASS build, Voyager Critic self-repair, multi-agent co-op trace, Arcade policy &amp; hard-negative Doubt Kit BLOCK trap.</div>
+    </div>
+    <div class="nav-row">
+      <a class="btn outline" href="./index.html">&larr; Hub</a>
+      <a class="btn secondary" href="./data/passport_traces.jsonl" download="passport_traces.jsonl">Download JSONL</a>
+    </div>
+  </header>
+  <main>
+    <div class="stats">
+      <div class="stat"><small>Total RLVR Traces</small><strong id="stat-total">0</strong></div>
+      <div class="stat"><small>PASS Trajectories</small><strong id="stat-pass" style="color:#6ee7b7">0</strong></div>
+      <div class="stat"><small>Hard-Negative BLOCK</small><strong id="stat-block" style="color:#fda4af">0</strong></div>
+      <div class="stat"><small>Voyager Spatial Skills</small><strong id="stat-skills">0</strong></div>
+      <div class="stat"><small>Showing Filtered</small><strong id="stat-filtered">0</strong></div>
+    </div>
+
+    <div class="filters">
+      <button id="btn-verdict-all" class="btn active" type="button">ALL</button>
+      <button id="btn-verdict-pass" class="btn outline" type="button">PASS</button>
+      <button id="btn-verdict-block" class="btn outline" type="button">BLOCK</button>
+      <select id="filter-mode">
+        <option value="ALL">All Modes</option>
+        <option value="world_builder">world_builder</option>
+        <option value="dual_loop_realtime">dual_loop_realtime</option>
+        <option value="turn_based_tactical">turn_based_tactical</option>
+      </select>
+      <input id="filter-search" type="text" placeholder="Filter by prompt, skill, DK-* code, or model_id..." />
+    </div>
+
+    <div class="split">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Verdict</th><th>Mode</th><th>Prompt / Scenario</th><th>Findings</th></tr></thead>
+          <tbody id="trace-tbody"></tbody>
+        </table>
+      </div>
+      <div class="inspector">
+        <h2>Selected Trajectory Payload</h2>
+        <pre id="trace-detail">Click any trajectory row to inspect its JSON payload.</pre>
+      </div>
+    </div>
+  </main>
+
+  <script src="./data/traces_bundle.js"></script>
+  <script>
+    (function () {
+      const traces = Array.isArray(window.PASSPORT_TRACES) ? window.PASSPORT_TRACES : [];
+      const skills = Array.isArray(window.PASSPORT_SKILLS) ? window.PASSPORT_SKILLS : [];
+      let verdictFilter = 'ALL';
+      let modeFilter = 'ALL';
+      let query = '';
+      let filtered = traces;
+
+      document.getElementById('stat-total').textContent = String(traces.length);
+      document.getElementById('stat-pass').textContent = String(traces.filter((t) => t.doubt_kit_verdict === 'PASS').length);
+      document.getElementById('stat-block').textContent = String(traces.filter((t) => t.doubt_kit_verdict === 'BLOCK').length);
+      document.getElementById('stat-skills').textContent = String(skills.length);
+
+      const tbody = document.getElementById('trace-tbody');
+      const detail = document.getElementById('trace-detail');
+      const searchEl = document.getElementById('filter-search');
+      const modeEl = document.getElementById('filter-mode');
+      const verdictBtns = {
+        ALL: document.getElementById('btn-verdict-all'),
+        PASS: document.getElementById('btn-verdict-pass'),
+        BLOCK: document.getElementById('btn-verdict-block'),
+      };
+
+      function showDetail(rec) {
+        detail.textContent = rec ? JSON.stringify(rec, null, 2) : 'No matching trajectory selected.';
+      }
+
+      function render() {
+        const q = query.trim().toLowerCase();
+        filtered = traces.filter((t) => {
+          if (verdictFilter !== 'ALL' && t.doubt_kit_verdict !== verdictFilter) return false;
+          if (modeFilter !== 'ALL' && t.mode !== modeFilter) return false;
+          if (!q) return true;
+          return JSON.stringify(t).toLowerCase().includes(q);
+        });
+        document.getElementById('stat-filtered').textContent = String(filtered.length);
+        tbody.innerHTML = '';
+        filtered.slice(0, 250).forEach((t, idx) => {
+          const tr = document.createElement('tr');
+          if (idx === 0) tr.className = 'selected';
+          const v = t.doubt_kit_verdict === 'PASS' ? 'pass' : 'block';
+          const fCodes = (t.findings || []).map((f) => f.code).join(', ') || '-';
+          tr.innerHTML = '<td>' + (idx + 1) + '</td>' +
+            '<td><span class="tag ' + v + '">' + t.doubt_kit_verdict + '</span></td>' +
+            '<td>' + t.mode + '</td>' +
+            '<td>' + String(t.user_prompt || '').slice(0, 64) + '</td>' +
+            '<td>' + fCodes + '</td>';
+          tr.addEventListener('click', () => {
+            tbody.querySelectorAll('tr.selected').forEach((n) => n.classList.remove('selected'));
+            tr.classList.add('selected');
+            showDetail(t);
+          });
+          tbody.appendChild(tr);
+        });
+        showDetail(filtered[0] || null);
+      }
+
+      function setVerdict(v) {
+        verdictFilter = v;
+        Object.entries(verdictBtns).forEach(([k, b]) => {
+          b.className = k === v ? 'btn active' : 'btn outline';
+        });
+        render();
+      }
+
+      verdictBtns.ALL.addEventListener('click', () => setVerdict('ALL'));
+      verdictBtns.PASS.addEventListener('click', () => setVerdict('PASS'));
+      verdictBtns.BLOCK.addEventListener('click', () => setVerdict('BLOCK'));
+      modeEl.addEventListener('change', () => { modeFilter = modeEl.value; render(); });
+      searchEl.addEventListener('input', () => { query = searchEl.value; render(); });
+      render();
+
+      window.__PASSPORT_EXPLORER__ = {
+        getCounts: () => ({ total: traces.length, filtered: filtered.length, skills: skills.length }),
+        setVerdict,
+      };
+    })();
+  </script>
+</body>
+</html>
+`;
+  writeFileSync(join(SITE_DIR, 'explorer.html'), explorerHtml, 'utf8');
   return { siteDir: SITE_DIR };
 }
 

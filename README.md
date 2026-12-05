@@ -59,19 +59,21 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
 Prerequisites: **Node.js 22+** (built-in `WebSocket`, `fetch`, `crypto`, `http`), **Chrome/Edge** for headless web E2E, and optional **Godot 4.4.1** for native GDScript WS verification.
 
 ```bash
-# 1. Run unit & integration suites (15 suites incl. trace replay), 10-scenario chaos suite, & brain provider E2E (5 checks)
+# 1. Run unit & integration suites (15 suites incl. trace replay), 10-scenario chaos, provider E2E, & 6-tool MCP E2E
 node ./test/run_tests.mjs
 node ./test/chaos_stress_test.mjs
 node ./test/e2e_brain_providers.mjs
+node ./test/e2e_mcp_full.mjs
 
-# 2. Verify the 6-tool stdio MCP server & deterministically audit/replay the 161-trace RLVR corpus
+# 2. Verify stdio MCP --self-test & deterministically audit/replay the 176-trace RLVR corpus
 node ./bin/passport-mcp.mjs --self-test
 node ./bin/passport-replay.mjs
 
-# 3. Run live Chrome CDP E2E (Demo 1 + Demo 2 + 2-Agent Co-Op Village + Pantry GLB) and Godot 4.4.1 WS E2E
+# 3. Run live Chrome CDP E2E (Demo 1 + Demo 2 + 2-Agent Co-Op + RLVR Explorer + Pantry GLB) and Godot 4.4.1 WS E2E
 node ./test/e2e_demo1_cdp.mjs
 node ./test/e2e_demo2_cdp.mjs
 node ./test/e2e_coop_village_cdp.mjs
+node ./test/e2e_explorer_cdp.mjs
 node ./test/e2e_pantry_glb_cdp.mjs
 GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 
@@ -97,9 +99,9 @@ node ./scripts/build_site.mjs
 
 ![Wishsmith Passport Showcase Hub](./docs/images/site_hub_preview.png)
 
-| Dry-Run Wireframe Preview + 2-Agent Co-Op Village (`agent_west` + `agent_east`) |
-|---|
-| ![2-Agent Co-Op Village in Demo 1](./docs/images/demo1_coop_village.png) |
+| Dry-Run Wireframe Preview + 2-Agent Co-Op Village (`agent_west` + `agent_east`) | Interactive RLVR Trajectory & Skill Explorer (`site/explorer.html`) |
+|---|---|
+| ![2-Agent Co-Op Village in Demo 1](./docs/images/demo1_coop_village.png) | ![Wishsmith RLVR Trajectory & Skill Explorer](./docs/images/site_explorer_preview.png) |
 
 ---
 

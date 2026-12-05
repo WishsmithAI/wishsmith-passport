@@ -100,13 +100,41 @@ const TOOLS = [
 function capPayload(obj) {
   let text = JSON.stringify(obj);
   if (Buffer.byteLength(text, 'utf8') <= MAX_REPLY_BYTES) return text;
-  const slim = {
-    ...obj,
+
+  const trimmed = { ...obj, truncated: true };
+  if (trimmed.blocks !== undefined) {
+    trimmed.block_count = Array.isArray(trimmed.blocks) ? trimmed.blocks.length : trimmed.block_count;
+    delete trimmed.blocks;
+    trimmed.blocks_omitted_for_cap = true;
+  }
+  if (trimmed.state && typeof trimmed.state === 'object') {
+    trimmed.state = { ...trimmed.state, blocks: undefined, blocks_omitted_for_cap: true };
+  }
+  text = JSON.stringify(trimmed);
+  if (Buffer.byteLength(text, 'utf8') <= MAX_REPLY_BYTES) return text;
+
+  for (const heavyKey of ['entities', 'blueprints', 'skills', 'pantry_matches', 'actions']) {
+    if (Array.isArray(trimmed[heavyKey]) && trimmed[heavyKey].length > 5) {
+      trimmed[`${heavyKey}_count`] = trimmed[heavyKey].length;
+      trimmed[heavyKey] = trimmed[heavyKey].slice(0, 5);
+    }
+  }
+  if (trimmed.state && typeof trimmed.state === 'object') {
+    for (const heavyKey of ['entities', 'blueprints']) {
+      if (Array.isArray(trimmed.state[heavyKey]) && trimmed.state[heavyKey].length > 5) {
+        trimmed.state[`${heavyKey}_count`] = trimmed.state[heavyKey].length;
+        trimmed.state[heavyKey] = trimmed.state[heavyKey].slice(0, 5);
+      }
+    }
+  }
+  text = JSON.stringify(trimmed);
+  if (Buffer.byteLength(text, 'utf8') <= MAX_REPLY_BYTES) return text;
+
+  return JSON.stringify({
+    ok: Boolean(obj?.ok ?? true),
     truncated: true,
-    state: obj.state ? { ...obj.state, blocks: undefined, blocks_omitted_for_cap: true } : undefined,
-  };
-  text = JSON.stringify(slim);
-  return text.slice(0, MAX_REPLY_BYTES - 32);
+    note: 'Payload trimmed to 24 KB MCP budget',
+  });
 }
 
 function createRuntime() {

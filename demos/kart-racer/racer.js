@@ -7,6 +7,7 @@
   const aiTactic2 = document.getElementById('ai-tactic-2');
   const aiBanter = document.getElementById('ai-banter');
   const btnAutopilot = document.getElementById('btn-autopilot');
+  const btnAiStyle = document.getElementById('btn-ai-style');
   const btnBoost = document.getElementById('btn-boost');
   const btnReset = document.getElementById('btn-reset');
 
@@ -138,6 +139,7 @@
   const state = {
     karts: createKarts(),
     autopilot: false,
+    aiStyleIndex: 0,
     keys: new Set(),
     fps: 60,
     frameCount: 0,
@@ -147,31 +149,39 @@
     strategyUpdates: 0,
   };
 
+  const AI_STYLE_PRESETS = [
+    { label: 'AI: Pro', aggrScale: 1.0, boostThresh: 0.35 },
+    { label: 'AI: Wild', aggrScale: 1.15, boostThresh: 0.20 },
+    { label: 'AI: Chill', aggrScale: 0.72, boostThresh: 0.75 },
+  ];
+
   function localCoach(telemetry) {
+    const preset = AI_STYLE_PRESETS[state.aiStyleIndex] || AI_STYLE_PRESETS[0];
+    const clampAggr = (v) => Math.max(0.2, Math.min(1.0, Number((v * preset.aggrScale).toFixed(2))));
     const curve = Math.abs(telemetry.next_curve || 0);
     if (curve >= 0.25) {
       return {
         line: 'apex_hug',
-        aggression: telemetry.rank > 1 ? 0.88 : 0.72,
+        aggression: clampAggr(telemetry.rank > 1 ? 0.88 : 0.72),
         drift_style: curve > 0.38 ? 'early' : 'tight',
-        boost_now: false,
-        banter: 'Hugging the inside apex!',
+        boost_now: preset.aggrScale > 1.05 && telemetry.boost_charge >= 0.5,
+        banter: `${preset.label.slice(4)} apex line!`,
       };
     }
     if (telemetry.rank > 1 && telemetry.gap_m >= 3) {
       return {
         line: 'inside',
-        aggression: 0.92,
+        aggression: clampAggr(0.92),
         drift_style: 'smooth',
-        boost_now: telemetry.boost_charge >= 0.35,
-        banter: telemetry.boost_charge >= 0.35 ? 'Nitro overtake engaged!' : 'Slipstreaming up the inside!',
+        boost_now: telemetry.boost_charge >= preset.boostThresh,
+        banter: telemetry.boost_charge >= preset.boostThresh ? 'Nitro overtake engaged!' : 'Slipstreaming up the inside!',
       };
     }
     return {
       line: 'center',
-      aggression: 0.68,
+      aggression: clampAggr(0.68),
       drift_style: 'smooth',
-      boost_now: telemetry.boost_charge >= 0.72 && curve < 0.15,
+      boost_now: telemetry.boost_charge >= Math.max(preset.boostThresh, 0.55) && curve < 0.15,
       banter: 'Clean defensive line!',
     };
   }
@@ -526,6 +536,14 @@
     state.autopilot = !state.autopilot;
     btnAutopilot.textContent = `Auto-Drive: ${state.autopilot ? 'ON' : 'OFF'}`;
   });
+  function cycleAiStyle() {
+    state.aiStyleIndex = (state.aiStyleIndex + 1) % AI_STYLE_PRESETS.length;
+    if (btnAiStyle) btnAiStyle.textContent = AI_STYLE_PRESETS[state.aiStyleIndex].label;
+    return AI_STYLE_PRESETS[state.aiStyleIndex].label;
+  }
+  if (btnAiStyle) {
+    btnAiStyle.addEventListener('click', cycleAiStyle);
+  }
   btnBoost.addEventListener('click', () => {
     const p = state.karts[0];
     p.boostTimer = 1.0;
@@ -609,11 +627,13 @@
       state.autopilot = Boolean(v);
       btnAutopilot.textContent = `Auto-Drive: ${state.autopilot ? 'ON' : 'OFF'}`;
     },
+    cycleAiStyle,
     triggerBoost: () => { state.karts[0].boostTimer = 1.0; },
     resetRace: () => { state.karts = createKarts(); },
     advanceTelemetryTick: sendTelemetryTick,
     getState: () => ({
       autopilot: state.autopilot,
+      aiStyle: (AI_STYLE_PRESETS[state.aiStyleIndex] || AI_STYLE_PRESETS[0]).label,
       reflexMeanMs: Number(state.reflexMeanMs.toFixed(4)),
       strategyUpdates: state.strategyUpdates,
       fps: state.fps,
