@@ -1,6 +1,6 @@
 {
   "name": "wishsmith-passport",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Universal wishsmith.passport/1 runtime: Voyager executable spatial skill library with atomic SHA-256 backup/rollback and 60 Hz real-time AI co-play.",
   "type": "module",
   "license": "MIT",
@@ -15,7 +15,9 @@
     "mcp:self-test": "node ./bin/passport-mcp.mjs --self-test",
     "test": "node ./test/run_tests.mjs",
     "e2e:demo1": "node ./test/e2e_demo1_cdp.mjs",
-    "e2e:demo2": "node ./test/e2e_demo2_cdp.mjs"
+    "e2e:demo2": "node ./test/e2e_demo2_cdp.mjs",
+    "gen:traces": "node ./scripts/generate_rlvr_traces.mjs",
+    "bench": "node ./scripts/bench_passport.mjs"
   },
   "engines": {
     "node": ">=18.0.0"

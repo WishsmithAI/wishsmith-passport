@@ -108,12 +108,16 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     };
   }
 
-  // Windmill / Treehouse / Bridge community skill requests
+  // Community skill requests (windmill, treehouse, bridge, gazebo, barn, lighthouse, watchtower, cottage)
   for (const [rx, skill] of [
     [/\bwindmill\b/i, 'build_windmill'],
     [/\btree\s*house\b/i, 'build_treehouse'],
     [/\bbridge\b/i, 'build_bridge'],
     [/\bgazebo\b/i, 'build_garden_gazebo'],
+    [/\bbarn\b/i, 'build_barn'],
+    [/\blighthouse\b/i, 'build_lighthouse'],
+    [/\bwatchtower\b/i, 'build_watchtower'],
+    [/\bcottage\b/i, 'build_cottage'],
   ]) {
     if (rx.test(low)) {
       const distMatch = /(\d+)\s*(?:blocks?|meters?|m)\b/i.exec(low);

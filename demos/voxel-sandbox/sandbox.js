@@ -291,6 +291,27 @@
     const id = ent.asset_id || '';
     const bob = Math.sin(timeSec * 3.0 + cx) * 0.04;
 
+    if (pantryGlbEnabled) {
+      maybeLoadPantryGlb(id, Number(ent.bbox_m?.[1] || 1.0));
+      const cached = glbMeshCache.get(id);
+      if (cached instanceof Float32Array) {
+        for (let i = 0; i < cached.length; i += 9) {
+          arr.push(
+            cached[i] + cx,
+            cached[i + 1] + ey,
+            cached[i + 2] + cz,
+            cached[i + 3],
+            cached[i + 4],
+            cached[i + 5],
+            cached[i + 6],
+            cached[i + 7],
+            cached[i + 8]
+          );
+        }
+        return;
+      }
+    }
+
     if (id.includes('cow')) {
       // 4 hooves grounded at y=0
       const legCol = [0.22, 0.20, 0.18];
@@ -463,6 +484,23 @@
   const urlParams = new URLSearchParams(window.location.search);
   const isLiveMode = urlParams.has('live') || urlParams.has('ws');
   let ws = null;
+  const glbMeshCache = new Map(); // asset_id -> Float32Array | 'pending' | 'unavailable'
+  let pantryGlbEnabled = false;
+
+  function maybeLoadPantryGlb(assetId, targetH = 1.0) {
+    if (!isLiveMode || !pantryGlbEnabled || !window.WishsmithGlbLoader) return;
+    if (glbMeshCache.has(assetId)) return;
+    glbMeshCache.set(assetId, 'pending');
+    fetch(`/api/pantry-glb/${encodeURIComponent(assetId)}`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('not found'))))
+      .then((buf) => {
+        const parsed = window.WishsmithGlbLoader.parseGlbArrayBuffer(buf, targetH);
+        glbMeshCache.set(assetId, parsed.vertices);
+      })
+      .catch(() => {
+        glbMeshCache.set(assetId, 'unavailable');
+      });
+  }
 
   function connectLive() {
     const wsUrl = urlParams.get('ws') || `ws://${window.location.host}/`;
@@ -473,6 +511,7 @@
     ws.addEventListener('message', (evt) => {
       const msg = JSON.parse(evt.data);
       if (msg.type === 'hello') {
+        pantryGlbEnabled = Boolean(msg.pantry_glb_enabled);
         if (msg.skills) {
           state.skills = msg.skills;
           renderSkillsDrawer();

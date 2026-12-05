@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 
 import { VoxelWorld } from '../src/core/voxel_world.mjs';
 import { BackupManager } from '../src/core/backup_manager.mjs';
@@ -25,6 +26,7 @@ import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controlle
 import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
 import { PassportClient } from '../adapters/web/passport-client.mjs';
+import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -252,15 +254,26 @@ async function main() {
       }
     });
 
-    await run('Expanded Voyager skills (windmill, treehouse, bridge) pass DoubtKitGuard 100/100', () => {
+    await run('Expanded Voyager skills (15 total incl. barn, lighthouse, watchtower, cottage) pass DoubtKitGuard 100/100', () => {
       const reg = new SkillRegistry();
       const w = new VoxelWorld();
-      for (const skillName of ['build_windmill', 'build_treehouse', 'build_bridge', 'build_garden_gazebo']) {
+      const communitySkills = [
+        'build_windmill',
+        'build_treehouse',
+        'build_bridge',
+        'build_garden_gazebo',
+        'build_barn',
+        'build_lighthouse',
+        'build_watchtower',
+        'build_cottage',
+      ];
+      for (const skillName of communitySkills) {
         const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
         const guard = validateBuildPlan(w, compiled.blocks, compiled.entities);
         assert.equal(guard.verdict, 'PASS', `${skillName} failed: ${JSON.stringify(guard.findings)}`);
         assert.equal(guard.score, 100);
       }
+      assert.ok(reg.listSkills().length >= 15);
     });
 
     await run('GLB Inspector validates uncompressed grounded .glb and rejects Draco', () => {
@@ -344,6 +357,24 @@ async function main() {
         client.close();
         await srv.close();
       }
+    });
+
+    await run('Browser GLB loader parses uncompressed GLB & RLVR trace factory produces >= 60 traces', async () => {
+      const glbLoaderSrc = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'glb_loader.js'), 'utf8');
+      const win = {};
+      const ctx = { window: win, TextDecoder, DataView, Uint8Array, Uint16Array, Uint32Array, Float32Array };
+      new Script(glbLoaderSrc).runInNewContext(ctx);
+      const glbBuf = makeSyntheticGlb({ draco: false });
+      const ab = glbBuf.buffer.slice(glbBuf.byteOffset, glbBuf.byteOffset + glbBuf.byteLength);
+      const parsed = win.WishsmithGlbLoader.parseGlbArrayBuffer(ab, 1.5);
+      assert.equal(parsed.triangleCount, 1);
+      assert.equal(parsed.vertices.length, 27);
+
+      const traceOut = join(tempRoot, 'rlvr_check.jsonl');
+      const res = await generateRlvrTraces(traceOut);
+      assert.ok(res.total >= 60, `Expected >= 60 traces, got ${res.total}`);
+      assert.ok(res.passCount >= 40);
+      assert.ok(res.blockCount >= 15);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

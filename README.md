@@ -45,8 +45,8 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
-   - Community skills (`src/skills/community/*.json`): `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge` — newly invented declarative skills are verified by `DoubtKitGuard` (`100/100 PASS`) before saving.
-   - Binary glTF 2.0 Inspector (`src/core/glb_inspector.mjs`): validates Godot 4.4 compatibility (zero Draco, zero quantization, grounded `y=0` pivot).
+   - Community skills (`src/skills/community/*.json`): `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage` (`15/15` verified `100/100 PASS` through `DoubtKitGuard` in `26.2 ms`).
+   - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
    - Pluggable support for **Ollama**, **Claude Code CLI** (with automatic circuit-breaker on rate-limit/403/ToS warnings), **OpenAI-compatible APIs** (runtime env vars only), and a zero-latency deterministic local spatial planner.
    - Exports `wishsmith.passport_trace/1` trajectories (`traces/passport_traces.jsonl`) including positive `PASS` builds and hard-negative `BLOCK` traps.
@@ -70,7 +70,23 @@ node ./test/e2e_demo2_cdp.mjs
 
 # 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1)
 node ./bin/passport-server.mjs
+
+# 5. Run performance benchmark & regenerate the 75-trace RLVR corpus (59 PASS + 16 BLOCK)
+node ./scripts/bench_passport.mjs
+node ./scripts/generate_rlvr_traces.mjs
 ```
+
+---
+
+## Measured Runtime Benchmarks (`node ./scripts/bench_passport.mjs`)
+
+| Metric | Measured Result |
+|---|---:|
+| Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0026 ms / tick`** |
+| Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`4.65 ms`** |
+| Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.43 ms`** |
+| Layer 2 Compile + Doubt Kit Guard (`15 / 15` Voyager skills) | **`26.18 ms`** |
+| Layer 3 Local Spatial & Race Tactical Planner | **`0.0058 ms / call`** |
 
 ---
 

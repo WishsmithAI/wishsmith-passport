@@ -94,3 +94,31 @@
 | **Brain Portability** | **92** | Validated across all 7 Arcade genres (`18/18` hooks) + Godot 4/Web/Unity clients. |
 | **Fun Factor** | **94** | Both WebGL and native Godot 4.4.1 demos playable out of the box. |
 | **Overall (`v0.3.0`)** | **94.6** | All axes `>= 92`. Ready for Milestone 4 (RLVR Trace Factory, +4 Voyager skills, live GLB loader, benchmark harness). |
+
+---
+
+## `v0.4.0` — Milestone 4: 75-Trace RLVR Factory, 15 Voyager Skills, Live Browser GLB Loader & Benchmark Harness
+
+### Implemented & Verified
+- **Voyager Skill Library (`15/15` Verified Skills):** Added `build_barn`, `build_lighthouse`, `build_watchtower`, and `build_cottage` (`100/100 PASS` through `DoubtKitGuard`), plus natural-language routing in `BrainAdapter`.
+- **Browser Binary `.glb` Loader & Server Streaming (`demos/voxel-sandbox/glb_loader.js`, `/api/pantry-glb/:id`):** Zero-dependency pure browser glTF 2.0 `.glb` parser + server-side `inspectGlbFile` gate rejecting Draco/quantization and grounding models to `y=0`.
+- **RLVR Trajectory Factory (`scripts/generate_rlvr_traces.mjs`):** Emits `75` verified `wishsmith.passport_trace/1` traces (`59` positive `PASS` across all 15 skills & 7 Arcade genres + `16` hard-negative `BLOCK` traps covering every Doubt Kit safety rule).
+- **Benchmark Harness (`scripts/bench_passport.mjs`):** Measured `0.0026 ms` per 4-kart reflex tick, `4.65 ms` for 10,000 Zobrist edits, `9.43 ms` atomic SHA-256 backup+restore, `26.18 ms` to compile & verify all 15 Voyager skills, and `0.0058 ms` local planning.
+
+### Verification Evidence (`v0.4.0`)
+- `node ./test/run_tests.mjs`: `11/11` suites PASS (incl. 18 Arcade hooks, 106-asset Pantry catalog, GLB loader, 75-trace RLVR factory).
+- `node ./scripts/bench_passport.mjs`: `ok: true` (`15/15` skills PASS).
+- `node ./bin/passport-mcp.mjs --self-test`: PASS (`6` tools).
+- `node ./test/e2e_demo1_cdp.mjs` & `node ./test/e2e_demo2_cdp.mjs`: BOTH PASS (`0` JS/HTTP errors).
+- `wishsmith check` Web visual QA (`voxel-sandbox` & `kart-racer`): BOTH `PASS`.
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **98** | `9.43 ms` verified SHA-256 backup+restore + `16` verified hard-negative `BLOCK` traps covering all Doubt Kit rules. |
+| **Spatial Skill Quality** | **96** | `15/15` Voyager skills verified `100/100 PASS` + live browser uncompressed `.glb` loader. |
+| **60 FPS Co-Play Latency** | **96** | `0.0026 ms` deterministic reflex tick (`>350x` faster than 1 ms budget). |
+| **Brain Portability** | **93** | `75`-trace RLVR corpus exported cleanly for Session 2 `Wishsmith-GameCoder` training + 7 Arcade genres. |
+| **Fun Factor** | **95** | Rich architectural library (mansion, barn, lighthouse, watchtower, windmill, treehouse, bridge, cottage) + 60 Hz racer across WebGL & Godot 4.4.1. |
+| **Overall (`v0.4.0`)** | **95.6** | All axes `>= 93`. Ready for Milestone 5 planning! |

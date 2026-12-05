@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspectGlbFile } from '../src/core/glb_inspector.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
 
@@ -82,6 +83,25 @@ export async function startPassportServer(options = {}) {
         const q = new URL(req.url, 'http://127.0.0.1').searchParams.get('q') || '';
         return sendJson(200, { assets: runtime.pantry.searchAssets(q, { limit: 20 }) });
       }
+      if (req.method === 'GET' && cleanUrl.startsWith('/api/pantry-glb/')) {
+        const pantryRoot = process.env.PASSPORT_PANTRY_ROOT ? resolve(process.env.PASSPORT_PANTRY_ROOT) : null;
+        if (!pantryRoot) return sendJson(404, { ok: false, error: 'PASSPORT_PANTRY_ROOT not configured' });
+        const assetId = decodeURIComponent(cleanUrl.slice('/api/pantry-glb/'.length));
+        const asset = runtime.pantry.getAsset(assetId);
+        const rel = asset?.glb_path || asset?.file;
+        if (!rel) return sendJson(404, { ok: false, error: `No GLB path for ${assetId}` });
+        const absGlb = resolve(pantryRoot, rel);
+        if (!absGlb.startsWith(pantryRoot) || !existsSync(absGlb)) {
+          return sendJson(404, { ok: false, error: 'GLB file not found' });
+        }
+        const check = inspectGlbFile(absGlb);
+        if (!check.godot4_compatible) {
+          return sendJson(422, { ok: false, error: 'Incompatible GLB (Draco/quantization rejected)' });
+        }
+        res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-store' });
+        res.end(readFileSync(absGlb));
+        return;
+      }
       if (req.method === 'POST' && cleanUrl === '/api/prompt') {
         const body = await readJsonBody(req);
         const result = await runtime.handlePrompt(body.prompt || '', {
@@ -155,6 +175,7 @@ export async function startPassportServer(options = {}) {
       wsHub.sendJson(socket, {
         type: 'hello',
         schema: 'wishsmith.passport/1',
+        pantry_glb_enabled: Boolean(process.env.PASSPORT_PANTRY_ROOT),
         skills: runtime.skills.listSkills(),
         state: runtime.getState(),
       });
