@@ -21,7 +21,7 @@ import {
   patch_blueprint,
 } from '../src/skills/primitives.mjs';
 import { SkillRegistry } from '../src/skills/registry.mjs';
-import { BrainAdapter } from '../src/brain/brain_adapter.mjs';
+import { BrainAdapter, sanitizeBuildIntent } from '../src/brain/brain_adapter.mjs';
 import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controller.mjs';
 import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
@@ -33,7 +33,7 @@ import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
 import { auditTraceFile } from '../bin/passport-replay.mjs';
 import { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from '../src/core/mesh_exporter.mjs';
 import { diagnoseProject } from '../bin/passport-doctor.mjs';
-import { exportAllSkills, exportSkillToMesh } from '../bin/passport-export.mjs';
+import { exportAllSkills, exportSkillToMesh, exportVillageToMesh } from '../bin/passport-export.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -774,6 +774,39 @@ async function main() {
         client.close();
         await srv.close();
       }
+    });
+
+    await run('Natural-language compose_village routing, handlePrompt execution & exportVillageToMesh GLB certification', async () => {
+      assert.deepEqual(sanitizeBuildIntent({ action: 'compose_village', theme: 'medieval_keep' }), {
+        action: 'compose_village',
+        theme: 'medieval_keep',
+      });
+      assert.deepEqual(sanitizeBuildIntent({ action: 'compose_village', theme: 'unknown_theme' }), {
+        action: 'compose_village',
+        theme: 'cozy_meadow',
+      });
+
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'nl_village_rt'), brainMode: 'local' });
+      const resHarbor = await rt.handlePrompt('Compose a harbor town settlement');
+      assert.equal(resHarbor.ok, true);
+      assert.equal(resHarbor.theme, 'harbor_town');
+      assert.equal(resHarbor.plots_built, 4);
+      const rb1 = rt.rollback(resHarbor.pre_village_backup_id);
+      assert.equal(rb1.ok, true);
+      assert.equal(rt.world.zobristHex(), '0000000000000000');
+
+      const resMed = await rt.handlePrompt('Build a medieval keep village');
+      assert.equal(resMed.ok, true);
+      assert.equal(resMed.theme, 'medieval_keep');
+      assert.equal(resMed.plots_built, 4);
+      assert.ok(rt.world.blockCount() > 450);
+
+      const glbVillage = exportVillageToMesh('medieval_keep', { format: 'glb', keepBuffer: true });
+      assert.equal(glbVillage.ok, true);
+      assert.equal(glbVillage.plots_built, 4);
+      assert.equal(glbVillage.inspector.godot4_compatible, true);
+      assert.equal(glbVillage.inspector.grounded_y0, true);
+      assert.ok(glbVillage.stats.triangles > 800, `Expected >800 settlement triangles, got ${glbVillage.stats.triangles}`);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

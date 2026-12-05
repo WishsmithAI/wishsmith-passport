@@ -131,6 +131,12 @@ func coop_undo(agent_id: String) -> void:
 		"agent_id": agent_id,
 	})
 
+func compose_village(theme: String = "cozy_meadow") -> void:
+	_send_json({
+		"type": "compose_village",
+		"theme": theme,
+	})
+
 func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) -> void:
 	_send_json({
 		"type": "prompt",

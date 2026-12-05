@@ -373,6 +373,9 @@ export class PassportRuntime {
       if (intent.action === 'rollback') {
         return this.rollback('latest');
       }
+      if (intent.action === 'compose_village') {
+        return this.coop.composeVillage({ theme: intent.theme || 'cozy_meadow' });
+      }
       if (intent.action === 'patch_blueprint') {
         return this.patchBlueprint(intent.blueprint_id, intent.patch, {
           userPrompt: promptText,

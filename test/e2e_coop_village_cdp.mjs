@@ -208,6 +208,27 @@ async function main() {
     const stRestored = await waitIdle('s.blockCount === 0');
     assert.equal(stRestored.zobrist, '0000000000000000');
 
+    // 4. Compose full 4-plot 'medieval_keep' settlement, verify GLB round-trip, & rollback atomically
+    await evalJs(`window.__PASSPORT_SANDBOX__.composeVillage('medieval_keep')`);
+    const stVillage = await waitIdle('s.blueprints.length === 4 && s.blockCount > 450 && s.pendingOps === 0', 12000);
+    await sleep(350);
+    const villageShot = await cdp('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(imgDir, 'demo1_medieval_village.png'), Buffer.from(villageShot.data, 'base64'));
+
+    const villageGlb = await evalJs(`(() => {
+      const r = window.__PASSPORT_SANDBOX__.exportBuildGlb({ download: false });
+      const parsed = window.WishsmithGlbLoader.parseGlbArrayBuffer(r.arrayBuffer, 1.0);
+      return { ok: r.ok, bytes: r.bytes, triangles: r.triangles, parsedTriangles: parsed.triangleCount };
+    })()`);
+    assert.equal(villageGlb.ok, true);
+    assert.ok(villageGlb.triangles > 800, `Expected >800 triangles for 4-building settlement, got ${villageGlb.triangles}`);
+    assert.equal(villageGlb.parsedTriangles, villageGlb.triangles);
+
+    await evalJs(`document.getElementById('btn-undo').click()`);
+    await sleep(350);
+    const stVillageRestored = await waitIdle('s.blockCount === 0');
+    assert.equal(stVillageRestored.zobrist, '0000000000000000');
+
     assert.deepEqual(jsErrors, [], `Unexpected JS errors: ${jsErrors.join('; ')}`);
     assert.deepEqual(failedHttp, [], `Unexpected failed HTTP requests: ${failedHttp.join('; ')}`);
 
@@ -217,7 +238,10 @@ async function main() {
         previewBlocks: stPreview.previewBox.blockCount,
         coopBlueprints: stCoop.blueprints.length,
         coopBlocks: stCoop.blockCount,
-        restoredZobrist: stRestored.zobrist,
+        medievalPlots: stVillage.blueprints.length,
+        medievalBlocks: stVillage.blockCount,
+        medievalGlbTriangles: villageGlb.triangles,
+        restoredZobrist: stVillageRestored.zobrist,
       })
     );
   } finally {

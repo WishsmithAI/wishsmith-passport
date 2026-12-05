@@ -165,7 +165,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.6.0 · 35 VOYAGER SKILLS · 4-PLOT VILLAGE COMPOSER · 503 PANTRY GLBs · .GLB + .OBJ EXPORTERS</div>
+    <div class="ver-pill">v1.7.0 · 35 VOYAGER SKILLS · NL &amp; 1-CLICK VILLAGE COMPOSER · 503 PANTRY GLBs · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -184,6 +184,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_04_rollback.png" alt="Rollback" /><strong>4. Byte-Identical Undo</strong><span>1-Click rollback restores exact pre-agent Zobrist hash (0 blocks).</span></div>
       <div class="card"><img src="./images/demo1_real_glb_pantry.png" alt="Live CC0 Pantry GLB Streaming" /><strong>5. Live CC0 .glb Pantry Streaming</strong><span>Uncompressed Quaternius cows &amp; sheep streamed live from 306-asset Pantry v1.0.0.</span></div>
       <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>6. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
+      <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>7. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>
@@ -200,7 +201,7 @@ export function buildSite() {
       ${allSkillBadges}
     </div>
 
-    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.6.0)</h2>
+    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.7.0)</h2>
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
@@ -221,7 +222,8 @@ export function buildSite() {
     <h2>One-Command Bootstrapper, Doctor, Skill-to-GLB Exporter &amp; 6-Tool MCP Config</h2>
     <pre>node ./bin/passport-init.mjs /path/to/your-game-repo     # Godot 4.4+ / HTML5 / Unity
 node ./bin/passport-doctor.mjs /path/to/your-game-repo   # Verify hook, dispatch, adapter &amp; GLBs
-node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 35/35 Voyager skills to Godot 4 .GLB</pre>
+node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 35/35 Voyager skills to Godot 4 .GLB
+node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Export 4-building village GLB</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {
     "wishsmith-passport": {

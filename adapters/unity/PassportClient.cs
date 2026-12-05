@@ -140,6 +140,11 @@ namespace Wishsmith.Passport
             return SendJsonAsync($"{{\"type\":\"coop_undo\",\"agent_id\":\"{EscapeJson(agentId)}\"}}");
         }
 
+        public Task ComposeVillageAsync(string theme = "cozy_meadow")
+        {
+            return SendJsonAsync($"{{\"type\":\"compose_village\",\"theme\":\"{EscapeJson(theme)}\"}}");
+        }
+
         public Task RequestRollbackAsync(string backupId = "latest")
         {
             return SendJsonAsync($"{{\"type\":\"rollback\",\"backup_id\":\"{EscapeJson(backupId)}\"}}");

@@ -6,7 +6,8 @@
  * Godot 4.4.1 GLB compatibility via inspectGlbBuffer().
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { VoxelWorld } from '../src/core/voxel_world.mjs';
@@ -15,6 +16,8 @@ import { inspectGlbBuffer } from '../src/core/glb_inspector.mjs';
 import { exportWorldToGlb, exportWorldToObj } from '../src/core/mesh_exporter.mjs';
 import { PantryResolver } from '../src/core/pantry_resolver.mjs';
 import { SkillRegistry } from '../src/skills/registry.mjs';
+import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
+import { VILLAGE_THEMES } from '../src/protocol/coop_coordinator.mjs';
 
 export function exportSkillToMesh(skillName, options = {}) {
   const format = String(options.format || 'glb').toLowerCase();
@@ -130,9 +133,75 @@ export function exportAllSkills(outDir = null, { format = 'glb', origin = [14, 0
   };
 }
 
+export function exportVillageToMesh(theme = 'cozy_meadow', options = {}) {
+  const format = String(options.format || 'glb').toLowerCase();
+  if (format !== 'glb' && format !== 'obj') {
+    throw new Error(`Unsupported format '${format}' (expected glb or obj)`);
+  }
+  const workDir = mkdtempSync(join(tmpdir(), 'passport-export-village-'));
+  try {
+    const rt = new PassportRuntime({ baseDir: workDir, brainMode: 'local' });
+    const vRes = rt.coop.composeVillage({ theme });
+    if (!vRes.ok) {
+      return { ok: false, theme, format, error: vRes.error || vRes.code || 'Village compose failed' };
+    }
+    if (format === 'glb') {
+      const res = exportWorldToGlb(rt.world, {
+        objectName: `village_${theme}`,
+        centerXZ: options.centerXZ !== false,
+        groundToZero: options.groundToZero !== false,
+      });
+      const inspector = inspectGlbBuffer(res.glbBuffer);
+      const ok = Boolean(inspector.ok && inspector.godot4_compatible && inspector.grounded_y0);
+      if (options.outPath) {
+        const absOut = resolve(options.outPath);
+        mkdirSync(dirname(absOut), { recursive: true });
+        writeFileSync(absOut, res.glbBuffer);
+      }
+      return {
+        ok,
+        theme,
+        format: 'glb',
+        plots_built: vRes.plots_built,
+        outPath: options.outPath ? resolve(options.outPath) : null,
+        stats: res.stats,
+        inspector,
+        glbBuffer: options.keepBuffer ? res.glbBuffer : undefined,
+      };
+    }
+
+    const outAbs = options.outPath ? resolve(options.outPath) : null;
+    const mtlName = outAbs ? `${outAbs.replace(/\.obj$/i, '')}.mtl` : `village_${theme}.mtl`;
+    const mtlBasename = mtlName.split(/[\\/]/).pop();
+    const objRes = exportWorldToObj(rt.world, {
+      mtllib: mtlBasename,
+      objectName: `village_${theme}`,
+      centerXZ: options.centerXZ === true,
+      groundToZero: options.groundToZero !== false,
+    });
+    if (outAbs) {
+      mkdirSync(dirname(outAbs), { recursive: true });
+      writeFileSync(outAbs, objRes.objText, 'utf8');
+      writeFileSync(mtlName, objRes.mtlText, 'utf8');
+    }
+    return {
+      ok: true,
+      theme,
+      format: 'obj',
+      plots_built: vRes.plots_built,
+      outPath: outAbs,
+      mtlPath: outAbs ? mtlName : null,
+      stats: objRes.stats,
+    };
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
 function parseArgs(argv) {
   const out = {
     skill: null,
+    theme: null,
     allSkills: false,
     verifyAll: false,
     format: 'glb',
@@ -143,6 +212,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--skill' && argv[i + 1]) out.skill = argv[++i];
+    else if (a === '--theme' && argv[i + 1]) out.theme = argv[++i];
     else if (a === '--all-skills') out.allSkills = true;
     else if (a === '--verify-all') out.verifyAll = true;
     else if (a === '--format' && argv[i + 1]) out.format = argv[++i].toLowerCase();
@@ -156,27 +226,48 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: wishsmith-passport-export (--skill <name> | --all-skills | --verify-all) [--format glb|obj] [--out <path>] [--json]');
+    console.log('Usage: wishsmith-passport-export (--skill <name> | --theme <theme> | --all-skills | --verify-all) [--format glb|obj] [--out <path>] [--json]');
     process.exit(0);
   }
   if (args.verifyAll || args.allSkills) {
     const outDir = args.verifyAll ? null : (args.outPath || './exports');
     const summary = exportAllSkills(outDir, { format: args.format });
+    const themeResults = Object.keys(VILLAGE_THEMES).map((t) =>
+      exportVillageToMesh(t, {
+        format: args.format,
+        outPath: outDir ? join(outDir, `village_${t}.${args.format === 'obj' ? 'obj' : 'glb'}`) : null,
+      })
+    );
+    const themesPassed = themeResults.filter((r) => r.ok).length;
+    const themesFailed = themeResults.length - themesPassed;
+    const overallOk = summary.ok && themesFailed === 0;
     console.log(
       JSON.stringify(
         args.json
-          ? summary
+          ? { ...summary, ok: overallOk, themes_passed: themesPassed, themes_failed: themesFailed, themeResults }
           : {
-              ok: summary.ok,
+              ok: overallOk,
               total: summary.total,
               passed: summary.passed,
               failed: summary.failed,
+              themes_total: themeResults.length,
+              themes_passed: themesPassed,
+              themes_failed: themesFailed,
               format: summary.format,
               outDir: summary.outDir,
             }
       )
     );
-    if (!summary.ok) process.exit(1);
+    if (!overallOk) process.exit(1);
+    return;
+  }
+
+  if (args.theme) {
+    const ext = args.format === 'obj' ? '.obj' : '.glb';
+    const outPath = args.outPath || `./village_${args.theme}${ext}`;
+    const res = exportVillageToMesh(args.theme, { format: args.format, outPath });
+    console.log(JSON.stringify(res));
+    if (!res.ok) process.exit(1);
     return;
   }
 

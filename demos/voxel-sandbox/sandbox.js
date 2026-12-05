@@ -15,6 +15,7 @@
   const btnCoopVillage = document.getElementById('btn-coop-village');
   const btnExportObj = document.getElementById('btn-export-obj');
   const btnExportGlb = document.getElementById('btn-export-glb');
+  const btnVillageTheme = document.getElementById('btn-village-theme');
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
 
@@ -88,6 +89,7 @@
     coopActive: false,
     coopYards: [],
     pendingOps: [],
+    pendingRollbackId: null,
     snapshotStack: [],
     camera: { yaw: 0.56, pitch: 0.44, dist: 33 },
     keys: new Set(),
@@ -740,7 +742,15 @@
           state.blueprints = msg.state.blueprints || [];
           state.zobrist = msg.zobrist_after || msg.state.zobrist_hash;
         }
-        setToast(msg.ok ? `Co-Op ${msg.agent_id || msg.action} OK` : `Co-Op blocked: ${msg.code || 'error'}`);
+        if (msg.action === 'compose_village' && msg.ok) {
+          if (msg.pre_village_backup_id) state.pendingRollbackId = msg.pre_village_backup_id;
+          if (msg.zobrist_hash) state.zobrist = msg.zobrist_hash;
+          state.blueprints = (msg.results || []).map((r) => ({ id: r.blueprint_id, skill: r.skill }));
+          setToast(`Village '${msg.theme}' built (${msg.plots_built} plots · ${msg.total_blocks} blocks)!`);
+          updateHud();
+        } else {
+          setToast(msg.ok ? `Co-Op ${msg.agent_id || msg.action} OK` : `Co-Op blocked: ${msg.code || 'error'}`);
+        }
       } else if (msg.type === 'guard_blocked') {
         setToast(`Doubt Kit BLOCKED: ${msg.findings?.[0]?.code || 'unsafe build'}`);
       }
@@ -808,6 +818,63 @@
     }
   }
 
+  function composeVillage(theme = 'medieval_keep') {
+    const THEMES = {
+      cozy_meadow: [
+        { skill: 'build_cottage', origin: [6, 0, 8], yard: [2, 4, 20, 22] },
+        { skill: 'build_windmill', origin: [28, 0, 8], yard: [24, 4, 42, 22] },
+        { skill: 'build_bakery', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
+        { skill: 'build_courtyard_fountain', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
+      ],
+      medieval_keep: [
+        { skill: 'build_castle_keep', origin: [6, 0, 8], yard: [2, 4, 20, 22] },
+        { skill: 'build_dungeon_gate', origin: [26, 0, 10], yard: [24, 4, 42, 22] },
+        { skill: 'build_wizard_tower', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
+        { skill: 'build_tavern', origin: [6, 0, 26], yard: [2, 24, 20, 40] },
+      ],
+      harbor_town: [
+        { skill: 'build_lighthouse', origin: [6, 0, 8], yard: [2, 4, 20, 22] },
+        { skill: 'build_boat_house', origin: [28, 0, 8], yard: [24, 4, 42, 22] },
+        { skill: 'build_food_cafe', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
+        { skill: 'build_stone_arch_bridge', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
+      ],
+    };
+    const plots = THEMES[theme] || THEMES.medieval_keep;
+    state.previewBox = null;
+    state.coopActive = true;
+    state.agent2.active = true;
+    state.coopYards = plots.map((p, idx) => ({
+      min: [p.yard[0], p.yard[1]],
+      max: [p.yard[2], p.yard[3]],
+      color: idx % 2 === 0 ? [0.15, 0.95, 0.95] : [1.0, 0.78, 0.2],
+    }));
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'compose_village', theme }));
+      setToast(`Composing 4-plot '${theme}' settlement...`);
+      return;
+    }
+    state.snapshotStack.push({
+      zobrist: state.zobrist,
+      backupId: state.backupId,
+      blocks: [...state.blocks.values()].map((b) => [b.x, b.y, b.z, b.kind]),
+      entities: structuredClone(state.entities),
+      blueprints: structuredClone(state.blueprints),
+    });
+    const nextBps = [];
+    for (let i = 0; i < plots.length; i++) {
+      const tr = translateOfflineSkill(plots[i].skill, plots[i].origin);
+      if (tr) {
+        state.pendingOps.push(...tr.blocks);
+        nextBps.push({ id: `bp_village_${theme}_${i}`, bounds: tr.bounds });
+      }
+    }
+    state.blueprints = nextBps;
+    state.backupId = `pre_village_${theme}`;
+    state.zobrist = `village_${theme.slice(0, 8)}`;
+    setToast(`Village '${theme}': ${nextBps.length} landmarks building!`);
+    updateHud();
+  }
+
   function sendPrompt(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return;
@@ -829,7 +896,9 @@
 
   function triggerUndo() {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'rollback', backup_id: 'latest' }));
+      const backupId = state.pendingRollbackId || 'latest';
+      state.pendingRollbackId = null;
+      ws.send(JSON.stringify({ type: 'rollback', backup_id: backupId }));
       setToast('Restoring atomic SHA-256 backup...');
     } else {
       localFallbackUndo();
@@ -869,6 +938,18 @@
   }
   if (btnCoopVillage) {
     btnCoopVillage.addEventListener('click', runCoopVillage);
+  }
+  if (btnVillageTheme) {
+    const themeOrder = ['medieval_keep', 'harbor_town', 'cozy_meadow'];
+    const labels = { medieval_keep: 'Medieval', harbor_town: 'Harbor', cozy_meadow: 'Meadow' };
+    let tIdx = 0;
+    btnVillageTheme.addEventListener('click', () => {
+      const theme = themeOrder[tIdx];
+      tIdx = (tIdx + 1) % themeOrder.length;
+      const nextTheme = themeOrder[tIdx];
+      btnVillageTheme.textContent = `Compose: ${labels[nextTheme]}`;
+      composeVillage(theme);
+    });
   }
 
   function exportBuildObj({ download = true } = {}) {
@@ -1322,6 +1403,7 @@
     sendPrompt,
     previewSkill,
     runCoopVillage,
+    composeVillage,
     exportBuildObj,
     exportBuildGlb,
     clickUndo: triggerUndo,

@@ -25,7 +25,8 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?zebras?\b/i, id: 'animal_zebra' },
 ];
 
-const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback']);
+const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);
+const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town']);
 const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
 const VALID_DRIFT_STYLES = new Set(['early', 'late', 'smooth', 'tight']);
 
@@ -63,6 +64,12 @@ export function sanitizeBuildIntent(raw, validSkillNames = []) {
       ...(raw.blueprint_id ? { blueprint_id: String(raw.blueprint_id) } : {}),
       patch: raw.patch ? { ...raw.patch } : {},
     };
+  }
+
+  if (action === 'compose_village') {
+    const rawTheme = String(raw.theme || 'cozy_meadow').trim();
+    const theme = VALID_VILLAGE_THEMES.has(rawTheme) ? rawTheme : 'cozy_meadow';
+    return { action, theme };
   }
 
   return { action: 'rollback' };
@@ -169,6 +176,20 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
       blueprint_id: lastBp.id,
       patch,
       model_id: 'local/spatial-planner-v0.1',
+    };
+  }
+
+  // Multi-building settlement / themed village composition cues
+  if (/\b(?:compose|build|create|make)\b.*\b(?:village|settlement|town)\b/i.test(low) || /\b(?:cozy\s*meadow|medieval\s*keep\s*village|harbor\s*town)\b/i.test(low)) {
+    const theme = /\b(medieval|keep|fortress|castle|dungeon|wizard)\b/i.test(low)
+      ? 'medieval_keep'
+      : /\b(harbor|port|coastal|dock|boat|lighthouse)\b/i.test(low)
+      ? 'harbor_town'
+      : 'cozy_meadow';
+    return {
+      action: 'compose_village',
+      theme,
+      model_id: 'local/spatial-planner-v0.3',
     };
   }
 
