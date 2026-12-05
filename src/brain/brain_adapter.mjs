@@ -23,6 +23,9 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?pigs?\b/i, id: 'animal_pig' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?pugs?\b/i, id: 'animal_pug' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?zebras?\b/i, id: 'animal_zebra' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?axolotls?\b/i, id: 'animal_axolotl' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?red\s*pandas?\b/i, id: 'animal_red_panda' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?penguins?\b/i, id: 'animal_penguin' },
 ];
 
 const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);

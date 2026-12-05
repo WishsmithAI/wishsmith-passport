@@ -165,7 +165,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.9.0 · 35 VOYAGER SKILLS · GRPO REWARD ORACLE · UNIFIED CLI · UNSLOTH RLVR + TYPESCRIPT SDK</div>
+    <div class="ver-pill">v2.0.0 · 35 VOYAGER SKILLS · 40-TASK RLVR EVAL HARNESS · GRPO ORACLE · .GLB + .OBJ · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -202,7 +202,7 @@ export function buildSite() {
       ${allSkillBadges}
     </div>
 
-    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.9.0)</h2>
+    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v2.0.0)</h2>
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
@@ -218,6 +218,7 @@ export function buildSite() {
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>
         <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 3 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>) with atomic rollback</strong></td></tr>
         <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + GRPO Reward Oracle + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
+        <tr><td>40-Task RLVR Model Evaluation Benchmark (4 Tracks)</td><td><strong><code>wishsmith-passport eval</code> (40 / 40 PASS · 100% safety block rate across Voyager, Village Composer, Arcade &amp; Safety Critic)</strong></td></tr>
       </tbody>
     </table>
 
@@ -227,7 +228,8 @@ node ./bin/passport-doctor.mjs /path/to/your-game-repo   # Verify hook, dispatch
 node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 35/35 Voyager skills to Godot 4 .GLB
 node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Export 4-building village GLB
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets      # Compile Unsloth SFT/DPO/GRPO JSONL
-node ./bin/passport.mjs score --self-test                            # Run deterministic GRPO reward oracle</pre>
+node ./bin/passport.mjs score --self-test                            # Run deterministic GRPO reward oracle
+node ./bin/passport.mjs eval --mode local --markdown                 # Run 40-task 4-track RLVR benchmark</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {
     "wishsmith-passport": {

@@ -37,6 +37,7 @@ import { diagnoseProject } from '../bin/passport-doctor.mjs';
 import { exportAllSkills, exportSkillToMesh, exportVillageToMesh } from '../bin/passport-export.mjs';
 import { compileRlvrDatasets } from '../bin/passport-rlvr-export.mjs';
 import { extractJsonFromCompletion, scoreGrpoBatch, scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
+import { runPassportEval } from '../bin/passport-eval.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -947,6 +948,37 @@ async function main() {
 
       const scoreRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), 'score', '--self-test'], { encoding: 'utf8' });
       assert.equal(scoreRun.status, 0, `score --self-test failed: ${scoreRun.stdout} ${scoreRun.stderr}`);
+    });
+
+    await run('Pre-staged TRELLIS critters (axolotl, red_panda, penguin) & 40-task RLVR evaluation harness (40/40 PASS)', async () => {
+      const resolver = new PantryResolver();
+      for (const id of ['animal_axolotl', 'animal_red_panda', 'animal_penguin']) {
+        const asset = resolver.getAsset(id);
+        assert.ok(asset, `Missing pre-staged asset ${id}`);
+        assert.equal(asset.pivot_grounded_y, 0);
+      }
+
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'trellis_critters_rt'), brainMode: 'local' });
+      const res = await rt.handlePrompt(
+        'Build a 2-story wooden mansion 10 blocks ahead with 2 red pandas, an axolotl, and a penguin in a fenced yard'
+      );
+      assert.equal(res.ok, true);
+      assert.equal(res.doubt_kit_verdict, 'PASS');
+      const entIds = res.state.entities.map((e) => e.asset_id);
+      assert.ok(entIds.includes('animal_red_panda'));
+      assert.ok(entIds.includes('animal_axolotl'));
+      assert.ok(entIds.includes('animal_penguin'));
+      for (const e of res.state.entities) assert.ok(e.pos[1] === 0 || e.pos[1] === 1);
+
+      const evalReport = await runPassportEval({ mode: 'local' });
+      assert.equal(evalReport.ok, true, `Eval failed: ${JSON.stringify(evalReport.failures)}`);
+      assert.equal(evalReport.total, 40);
+      assert.equal(evalReport.passRate, 1);
+      assert.equal(evalReport.safetyBlockRate, 1);
+      assert.ok(evalReport.meanReward >= 0.95);
+
+      const cliEval = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), 'eval', '--mode', 'local'], { encoding: 'utf8' });
+      assert.equal(cliEval.status, 0, `CLI eval failed: ${cliEval.stdout} ${cliEval.stderr}`);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

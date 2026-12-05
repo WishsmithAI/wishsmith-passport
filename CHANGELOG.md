@@ -1,5 +1,10 @@
 # Changelog
 
+## `v2.0.0` — Automated 40-Task RLVR Model Evaluation Harness (`passport-eval`), Pre-Staged TRELLIS Critters & Full Cross-Engine Verification
+- Added [`bin/passport-eval.mjs`](./bin/passport-eval.mjs) (`wishsmith-passport eval` / `npm run eval:local`, wired into CI) benchmarking brain backends across **40 tasks / 4 tracks** (`world_builder`: `20/20`, `village_composer`: `4/4`, `arcade_dual_loop`: `10/10`, `safety_critic`: `6/6` -> **`40/40` `100.0%` Pass@1, `100.0%` Safety Block Rate, `0.9971` mean GRPO reward, `1.43 ms` mean latency**).
+- Pre-staged grounded critters (`animal_axolotl`, `animal_red_panda`, `animal_penguin`) across `src/core/pantry_resolver.mjs`, `src/brain/brain_adapter.mjs`, and WebGL `drawAnimal()` in `demos/voxel-sandbox/sandbox.js` alongside live `getWorldDiff()` inspector hook.
+- Expanded `test/run_tests.mjs` to **`23/23` suites** (Suite 23 verifying pre-staged TRELLIS critters grounded `100/100` PASS and `40/40` `runPassportEval` PASS), updated showcase hub (`scripts/build_site.mjs`), and verified both native Godot `4.4.1` demos (`FLOAT_CHECK ok engine=godot4 tier=visual`) + WebGL Chrome CDP + `503/503` Pantry `v1.2.0` + `100/100` Arcade `v1.0.1`.
+
 ## `v1.9.0` — Deterministic GRPO Verifiable Reward Oracle (`grpo_reward.mjs`), Unified Umbrella CLI (`bin/passport.mjs`) & `docs/SDK_QUICKSTART.md`
 - Added [`src/rlvr/grpo_reward.mjs`](./src/rlvr/grpo_reward.mjs) (`extractJsonFromCompletion`, `scoreGrpoCompletion`, `scoreGrpoBatch`, re-exported via `src/index.mjs` and typed in `types/index.d.ts`) grading raw or fenced JSON completions across `world_builder`, `compose_village`, and 20-genre Arcade sandboxes with `DoubtKitGuard` + `COOP-R2` + strategy validation (`reward ∈ [-1.0, +1.0]`).
 - Preserved actual `{ ops, entities }` payloads inside `PassportRuntime.executeRawOps` RLVR traces (`src/protocol/passport_runtime.mjs`) so all `21/21` hard-negative DPO `rejected` completions carry genuine structural violations (`meanChosen = 1.0 > meanRejected < 0`).

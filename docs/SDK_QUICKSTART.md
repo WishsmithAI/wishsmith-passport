@@ -15,6 +15,7 @@ node ./bin/passport.mjs export --skill build_mansion --out ./mansion.glb
 node ./bin/passport.mjs export --theme medieval_keep --out ./medieval.glb
 node ./bin/passport.mjs rlvr --format all --out ./datasets
 node ./bin/passport.mjs score --self-test
+node ./bin/passport.mjs eval --mode local --markdown
 node ./bin/passport.mjs replay
 ```
 

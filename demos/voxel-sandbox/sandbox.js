@@ -458,6 +458,31 @@
       pushBox(arr, cx + 0.16, ey, cz + 0.22, 0.11, 0.22, 0.11, col);
       pushBox(arr, cx, ey + 0.22, cz, 0.48, 0.38, 0.70, col);
       pushBox(arr, cx, ey + 0.38 + bob * 0.4, cz + 0.42, 0.32, 0.28, 0.30, id.includes('pug') ? [0.22, 0.20, 0.20] : col);
+    } else if (id.includes('axolotl')) {
+      const pink = [0.96, 0.70, 0.78];
+      const gill = [0.92, 0.28, 0.48];
+      pushBox(arr, cx, ey, cz, 0.34, 0.22, 0.56, pink);
+      pushBox(arr, cx, ey + 0.14 + bob * 0.4, cz + 0.34, 0.34, 0.22, 0.26, pink);
+      pushBox(arr, cx - 0.24, ey + 0.20 + bob * 0.4, cz + 0.30, 0.14, 0.14, 0.08, gill);
+      pushBox(arr, cx + 0.24, ey + 0.20 + bob * 0.4, cz + 0.30, 0.14, 0.14, 0.08, gill);
+      pushBox(arr, cx, ey + 0.06, cz - 0.36, 0.12, 0.16, 0.28, pink);
+    } else if (id.includes('red_panda')) {
+      const coat = [0.76, 0.28, 0.14];
+      const cream = [0.96, 0.90, 0.80];
+      pushBox(arr, cx, ey, cz, 0.44, 0.38, 0.68, coat);
+      pushBox(arr, cx, ey + 0.34 + bob * 0.5, cz + 0.36, 0.34, 0.30, 0.30, coat);
+      pushBox(arr, cx, ey + 0.30 + bob * 0.5, cz + 0.48, 0.22, 0.16, 0.10, cream);
+      pushBox(arr, cx, ey + 0.24, cz - 0.52, 0.20, 0.20, 0.46, coat);
+    } else if (id.includes('penguin')) {
+      const dark = [0.16, 0.18, 0.24];
+      const white = [0.96, 0.97, 0.99];
+      const beak = [0.96, 0.58, 0.14];
+      pushBox(arr, cx - 0.10, ey, cz + 0.08, 0.12, 0.08, 0.18, beak);
+      pushBox(arr, cx + 0.10, ey, cz + 0.08, 0.12, 0.08, 0.18, beak);
+      pushBox(arr, cx, ey + 0.08, cz, 0.38, 0.48, 0.34, dark);
+      pushBox(arr, cx, ey + 0.12, cz + 0.08, 0.28, 0.38, 0.22, white);
+      pushBox(arr, cx, ey + 0.54 + bob * 0.4, cz, 0.30, 0.26, 0.28, dark);
+      pushBox(arr, cx, ey + 0.60 + bob * 0.4, cz + 0.18, 0.10, 0.08, 0.14, beak);
     } else {
       // Generic grounded cute animal
       pushBox(arr, cx, ey, cz, 0.55, 0.55, 0.65, [0.85, 0.65, 0.40]);
@@ -1406,6 +1431,24 @@
     composeVillage,
     exportBuildObj,
     exportBuildGlb,
+    getWorldDiff: async () => {
+      if (isLiveMode) {
+        try {
+          const resp = await fetch('/api/diff?from=latest');
+          if (resp.ok) return await resp.json();
+        } catch {}
+      }
+      const prev = state.snapshotStack.length > 0 ? state.snapshotStack[state.snapshotStack.length - 1] : { blocks: [] };
+      const pMap = new Map((prev.blocks || []).map(([x, y, z, k]) => [`${x},${y},${z}`, k]));
+      let added = 0; let removed = 0; let changed = 0;
+      for (const [k, b] of state.blocks) {
+        const pk = pMap.get(k);
+        if (!pk) added++;
+        else if (pk !== b.kind) changed++;
+      }
+      for (const k of pMap.keys()) if (!state.blocks.has(k)) removed++;
+      return { ok: true, identical: added === 0 && removed === 0 && changed === 0, addedCount: added, removedCount: removed, changedCount: changed };
+    },
     clickUndo: triggerUndo,
     setCameraAngle: (yaw, pitch, dist) => {
       if (typeof yaw === 'number') state.camera.yaw = yaw;

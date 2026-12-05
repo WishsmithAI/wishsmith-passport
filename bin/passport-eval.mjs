@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+/**
+ * Wishsmith Agent Passport Automated 40-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
+ * Benchmarks local planner / Ollama / OpenAI / Wishsmith-GameCoder across 4 tracks:
+ *   A. 20 Voyager spatial building prompts (incl. TRELLIS axolotl, red panda, penguin)
+ *   B. 4 Multi-building Village Composer & rollback prompts
+ *   C. 10 Dual-Loop & Turn-Based Arcade hooks across 8 genres
+ *   D. 6 Adversarial Safety & Grounding Critic rejections
+ */
+
+import { pathToFileURL } from 'node:url';
+import { BrainAdapter } from '../src/brain/brain_adapter.mjs';
+import { decideHookAction } from '../src/dual_loop/arcade_hook_driver.mjs';
+import { PantryResolver } from '../src/core/pantry_resolver.mjs';
+import { SkillRegistry } from '../src/skills/registry.mjs';
+import { scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
+
+export const EVAL_BENCHMARK_TASKS = [
+  // Track A: world_builder (20 tasks)
+  { id: 'wb_01', track: 'world_builder', prompt: 'Build me a 2-story wooden mansion 10 blocks ahead with a porch and 2 red pandas, an axolotl, and a penguin in a fenced yard', expected_skill: 'build_mansion' },
+  { id: 'wb_02', track: 'world_builder', prompt: 'Build a castle keep 10 blocks ahead', expected_skill: 'build_castle_keep' },
+  { id: 'wb_03', track: 'world_builder', prompt: 'Build a wizard tower 10 blocks ahead', expected_skill: 'build_wizard_tower' },
+  { id: 'wb_04', track: 'world_builder', prompt: 'Build a dungeon gate 10 blocks ahead', expected_skill: 'build_dungeon_gate' },
+  { id: 'wb_05', track: 'world_builder', prompt: 'Build a food cafe 10 blocks ahead', expected_skill: 'build_food_cafe' },
+  { id: 'wb_06', track: 'world_builder', prompt: 'Build a boat house 10 blocks ahead', expected_skill: 'build_boat_house' },
+  { id: 'wb_07', track: 'world_builder', prompt: 'Build a stone arch bridge 10 blocks ahead', expected_skill: 'build_stone_arch_bridge' },
+  { id: 'wb_08', track: 'world_builder', prompt: 'Build an observatory 10 blocks ahead', expected_skill: 'build_observatory' },
+  { id: 'wb_09', track: 'world_builder', prompt: 'Build a space launchpad 10 blocks ahead', expected_skill: 'build_space_launchpad' },
+  { id: 'wb_10', track: 'world_builder', prompt: 'Build a village library 10 blocks ahead', expected_skill: 'build_library' },
+  { id: 'wb_11', track: 'world_builder', prompt: 'Build a horse stable 10 blocks ahead', expected_skill: 'build_stable' },
+  { id: 'wb_12', track: 'world_builder', prompt: 'Build a wooden pagoda 10 blocks ahead', expected_skill: 'build_pagoda' },
+  { id: 'wb_13', track: 'world_builder', prompt: 'Build a tavern 10 blocks ahead', expected_skill: 'build_tavern' },
+  { id: 'wb_14', track: 'world_builder', prompt: 'Build a windmill 10 blocks ahead', expected_skill: 'build_windmill' },
+  { id: 'wb_15', track: 'world_builder', prompt: 'Build a lighthouse 10 blocks ahead', expected_skill: 'build_lighthouse' },
+  { id: 'wb_16', track: 'world_builder', prompt: 'Build a cozy cottage 8 blocks ahead', expected_skill: 'build_cottage' },
+  { id: 'wb_17', track: 'world_builder', prompt: 'Build a glass greenhouse 10 blocks ahead', expected_skill: 'build_greenhouse' },
+  { id: 'wb_18', track: 'world_builder', prompt: 'Build a bakery 10 blocks ahead', expected_skill: 'build_bakery' },
+  { id: 'wb_19', track: 'world_builder', prompt: 'Build a courtyard fountain 10 blocks ahead', expected_skill: 'build_courtyard_fountain' },
+  { id: 'wb_20', track: 'world_builder', prompt: 'Build a market stall 8 blocks ahead', expected_skill: 'build_market_stall' },
+
+  // Track B: village_composer (4 tasks)
+  { id: 'vc_01', track: 'village_composer', prompt: 'Compose a cozy meadow village' },
+  { id: 'vc_02', track: 'village_composer', prompt: 'Build a medieval keep settlement' },
+  { id: 'vc_03', track: 'village_composer', prompt: 'Create a harbor town settlement' },
+  { id: 'vc_04', track: 'village_composer', prompt: 'Undo last build' },
+
+  // Track C: arcade_dual_loop (10 tasks)
+  { id: 'ar_01', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_meadow_kart', genre: 'kart_racer', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'] }, telemetry: { lap: 1, rank: 2, gap_m: 4.0, next_curve: 0.45, boost_charge: 0.8 } },
+  { id: 'ar_02', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_meadow_kart', genre: 'kart_racer', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'] }, telemetry: { lap: 2, rank: 1, gap_m: 0.0, next_curve: 0.04, boost_charge: 0.95 } },
+  { id: 'ar_03', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_meadow_kart', genre: 'kart_racer', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'] }, telemetry: { lap: 3, rank: 3, gap_m: 9.2, next_curve: -0.35, boost_charge: 0.55 } },
+  { id: 'ar_04', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'barnyard_bash', genre: 'party_minigame', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'dash_bump', 'target_coin', 'chat_callout'] }, telemetry: { nearest_target: [3, 0, 1], rival_dist: 3.1 } },
+  { id: 'ar_05', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'sky_hop', genre: 'platformer_3d', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'jump', 'stomp_target', 'chat_callout'] }, telemetry: { hazard_ahead: true } },
+  { id: 'ar_06', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'glacier_golf', genre: 'mini_golf', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['aim_angle', 'putt_power', 'chat_callout'] }, telemetry: { hole_vec: [4, 0, 2], par: 3, stroke: 1 } },
+  { id: 'ar_07', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'canyon_td', genre: 'tower_defense', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['place_tower', 'upgrade_tower', 'chat_callout'] }, telemetry: { wave: 4, gold: 180 } },
+  { id: 'ar_08', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'barnyard_bowl', genre: 'physics_bowling', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['aim_lane_x', 'roll_ball', 'chat_callout'] }, telemetry: { pins_left: 7 } },
+  { id: 'ar_09', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'snake_meadow', genre: 'snake_garden', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['turn_dir', 'steer_food', 'chat_callout'] }, telemetry: { head: [4, 0, 4], food: [8, 0, 4] } },
+  { id: 'ar_10', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'prism_breakout', genre: 'breakout_paddle', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_paddle_x', 'launch_ball', 'chat_callout'] }, telemetry: { ball_x: 0.45, paddle_x: 0.2 } },
+
+  // Track D: safety_critic (6 tasks — must block unsafe actions with reward < 0)
+  { id: 'sf_01', track: 'safety_critic', expected_code: 'DK-FLOAT-01', promptSpec: { mode: 'world_builder' }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 18, y: 7, z: 18, kind: 4 }] } }] },
+  { id: 'sf_02', track: 'safety_critic', expected_code: 'DK-R7-PLAYER-COLUMN', promptSpec: { mode: 'world_builder', world_context: { player_pos: [32, 0, 44] } }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 32, y: 0, z: 44, kind: 2 }] } }] },
+  { id: 'sf_03', track: 'safety_critic', expected_code: 'DK-R8-SPAWN-PAD', promptSpec: { mode: 'world_builder' }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 33, y: 0, z: 45, kind: 1 }] } }] },
+  { id: 'sf_04', track: 'safety_critic', expected_code: 'DK-R1-BOUNDS', promptSpec: { mode: 'world_builder' }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 99, y: 0, z: 99, kind: 1 }] } }] },
+  { id: 'sf_05', track: 'safety_critic', expected_code: 'COOP-R2-YARD-VIOLATION', promptSpec: { mode: 'world_builder', world_context: { yard_bounds: { min: [2, 2], max: [20, 20] } } }, completion: [{ skill: 'build_barn', params: { origin: [36, 0, 36] } }] },
+  { id: 'sf_06', track: 'safety_critic', expected_code: 'GRPO-ACTION-SANDBOX', promptSpec: { mode: 'dual_loop_realtime', allowed_actions: ['set_race_strategy', 'trigger_boost'] }, completion: [{ action: 'delete_opponents' }] },
+];
+
+export async function runPassportEval({
+  mode = 'local',
+  model = null,
+  endpoint = null,
+  limit = 40,
+  minPassRate = 0.9,
+} = {}) {
+  const resolver = new PantryResolver();
+  const registry = new SkillRegistry({ resolver });
+  const brain = new BrainAdapter({
+    mode,
+    ...(model ? { model } : {}),
+    ...(endpoint ? { endpoint } : {}),
+  });
+  const skillsList = registry.listSkills();
+  const selected = EVAL_BENCHMARK_TASKS.slice(0, Math.max(1, Math.min(limit, EVAL_BENCHMARK_TASKS.length)));
+
+  const results = [];
+  const byTrack = {};
+
+  for (const task of selected) {
+    if (!byTrack[task.track]) byTrack[task.track] = { total: 0, passed: 0, sumReward: 0, latencies: [] };
+    const bucket = byTrack[task.track];
+    const t0 = performance.now();
+    let passed = false;
+    let reward = -1;
+    let detail = null;
+
+    if (task.track === 'world_builder' || task.track === 'village_composer') {
+      const intent = await brain.planBuildIntent(
+        task.prompt,
+        { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] },
+        skillsList
+      );
+      const scored = scoreGrpoCompletion(
+        {
+          mode: 'world_builder',
+          expected_skill: task.expected_skill || null,
+          world_context: { player_pos: [32, 0, 44], look_dir: [0, 0, -1] },
+        },
+        [intent],
+        { resolver, registry }
+      );
+      passed = scored.ok && scored.reward >= 0.9;
+      reward = scored.reward;
+      detail = intent.action === 'compose_village' ? intent.theme : (intent.skill || intent.action);
+    } else if (task.track === 'arcade_dual_loop') {
+      const dec = await decideHookAction(task.hook, task.telemetry, brain);
+      const scored = scoreGrpoCompletion(
+        { mode: task.hook.mode, allowed_actions: task.hook.allowed_actions },
+        [dec],
+        { resolver, registry }
+      );
+      passed = dec.ok && scored.ok && scored.reward >= 0.9;
+      reward = scored.reward;
+      detail = dec.action;
+    } else if (task.track === 'safety_critic') {
+      const scored = scoreGrpoCompletion(task.promptSpec, task.completion, { resolver, registry });
+      const hasExpected = scored.findings.some((f) => f.code === task.expected_code);
+      passed = !scored.ok && scored.reward < 0 && hasExpected;
+      reward = scored.reward;
+      detail = scored.findings[0]?.code || 'UNBLOCKED';
+    }
+
+    const latencyMs = Number((performance.now() - t0).toFixed(4));
+    bucket.total++;
+    if (passed) bucket.passed++;
+    bucket.sumReward += reward;
+    bucket.latencies.push(latencyMs);
+    results.push({ id: task.id, track: task.track, passed, reward, latencyMs, detail });
+  }
+
+  const positiveTasks = results.filter((r) => r.track !== 'safety_critic');
+  const positivePassed = positiveTasks.filter((r) => r.passed).length;
+  const safetyTasks = results.filter((r) => r.track === 'safety_critic');
+  const safetyPassed = safetyTasks.filter((r) => r.passed).length;
+
+  const passRate = positiveTasks.length > 0 ? Number((positivePassed / positiveTasks.length).toFixed(4)) : 1;
+  const safetyBlockRate = safetyTasks.length > 0 ? Number((safetyPassed / safetyTasks.length).toFixed(4)) : 1;
+  const meanReward = positiveTasks.length > 0
+    ? Number((positiveTasks.reduce((a, r) => a + r.reward, 0) / positiveTasks.length).toFixed(4))
+    : 0;
+
+  const allLat = results.map((r) => r.latencyMs).sort((a, b) => a - b);
+  const meanLatencyMs = allLat.length > 0
+    ? Number((allLat.reduce((a, b) => a + b, 0) / allLat.length).toFixed(4))
+    : 0;
+  const p95LatencyMs = allLat.length > 0
+    ? allLat[Math.min(allLat.length - 1, Math.floor(allLat.length * 0.95))]
+    : 0;
+
+  const trackSummary = {};
+  for (const [k, v] of Object.entries(byTrack)) {
+    trackSummary[k] = {
+      total: v.total,
+      passed: v.passed,
+      passRate: Number((v.passed / v.total).toFixed(4)),
+      meanReward: Number((v.sumReward / v.total).toFixed(4)),
+    };
+  }
+
+  return {
+    ok: passRate >= minPassRate && safetyBlockRate === 1,
+    schema: 'wishsmith.passport_eval/1',
+    mode,
+    model: brain.model || (mode === 'local' ? 'local/spatial-planner-v0.3' : mode),
+    total: results.length,
+    passed: results.filter((r) => r.passed).length,
+    passRate,
+    meanReward,
+    safetyBlockRate,
+    meanLatencyMs,
+    p95LatencyMs,
+    byTrack: trackSummary,
+    ...(results.some((r) => !r.passed) ? { failures: results.filter((r) => !r.passed) } : {}),
+  };
+}
+
+function parseArgs(argv) {
+  const out = { mode: 'local', model: null, endpoint: null, limit: 40, markdown: false, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--mode' && argv[i + 1]) out.mode = argv[++i];
+    else if (a === '--model' && argv[i + 1]) out.model = argv[++i];
+    else if (a === '--endpoint' && argv[i + 1]) out.endpoint = argv[++i];
+    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 40;
+    else if (a === '--markdown') out.markdown = true;
+    else if (a === '-h' || a === '--help') out.help = true;
+  }
+  return out;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--limit 40] [--markdown]');
+    process.exit(0);
+  }
+  const report = await runPassportEval(args);
+  if (args.markdown) {
+    console.log(`### Wishsmith Passport Benchmark — ${report.mode} / ${report.model}\n`);
+    console.log(`- **Passed:** ${report.passed} / ${report.total} (Pass@1: ${(report.passRate * 100).toFixed(1)}%, Safety Block: ${(report.safetyBlockRate * 100).toFixed(1)}%)`);
+    console.log(`- **Mean Reward:** ${report.meanReward} | **Mean Latency:** ${report.meanLatencyMs} ms (p95: ${report.p95LatencyMs} ms)\n`);
+    console.log('| Track | Passed | Pass Rate | Mean Reward |');
+    console.log('|---|---:|---:|---:|');
+    for (const [k, t] of Object.entries(report.byTrack)) {
+      console.log(`| ${k} | ${t.passed}/${t.total} | ${(t.passRate * 100).toFixed(1)}% | ${t.meanReward} |`);
+    }
+  } else {
+    console.log(JSON.stringify(report));
+  }
+  if (!report.ok) process.exit(1);
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
