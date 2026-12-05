@@ -64,6 +64,11 @@
     { name: 'build_library', kind: 'community', description: '8x7 oak & slate village library with reading lanterns.' },
     { name: 'build_market_stall', kind: 'community', description: '6x5 open-air market stall with canopy & counter.' },
     { name: 'build_courtyard_fountain', kind: 'community', description: '7x7 plaza around stepped water fountain & spire.' },
+    { name: 'build_dungeon_gate', kind: 'community', description: '9x5 fortified stone arch gatehouse with bastions & lanterns.' },
+    { name: 'build_food_cafe', kind: 'community', description: '7x8 corner cafe bistro with glass windows, patio & lanterns.' },
+    { name: 'build_wizard_tower', kind: 'community', description: '5x5 arcane stone spire tower with beacon lantern.' },
+    { name: 'build_boat_house', kind: 'community', description: '7x8 waterside oak boathouse with mooring dock & lanterns.' },
+    { name: 'build_stone_arch_bridge', kind: 'community', description: '9x5 stepped stone arch bridge with parapets & lanterns.' },
   ];
 
   // World & visual state

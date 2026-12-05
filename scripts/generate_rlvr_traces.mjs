@@ -54,6 +54,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       'Build a village library 10 blocks ahead',
       'Build a market stall 8 blocks ahead',
       'Build a courtyard fountain 10 blocks ahead',
+      'Build a dungeon gate 10 blocks ahead',
+      'Build a food cafe 10 blocks ahead',
+      'Build a wizard tower 10 blocks ahead',
+      'Build a boat house 10 blocks ahead',
+      'Build a stone arch bridge 10 blocks ahead',
       'Build a 1-story wooden mansion 12 blocks ahead with 2 horses, 2 llamas, a pig, and a zebra in a fenced yard',
     ];
 
@@ -101,6 +106,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       ['build_library', { origin: [14, 0, 18] }],
       ['build_market_stall', { origin: [14, 0, 18] }],
       ['build_courtyard_fountain', { origin: [14, 0, 18] }],
+      ['build_dungeon_gate', { origin: [14, 0, 18] }],
+      ['build_food_cafe', { origin: [14, 0, 18] }],
+      ['build_wizard_tower', { origin: [14, 0, 18] }],
+      ['build_boat_house', { origin: [14, 0, 18] }],
+      ['build_stone_arch_bridge', { origin: [14, 0, 18] }],
     ];
 
     for (const [skill, params] of directSkills) {
@@ -136,6 +146,15 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
     rt.executeSkill('build_cottage', { origin: [31, 0, 43] }, { userPrompt: 'attempt cottage too close to player', modelId: 'voyager-critic/attempt-1' });
     rt.executeSkill('build_cottage', { origin: [10, 0, 10] }, { userPrompt: 'critic-repaired cottage safe distance from player', modelId: 'voyager-critic/repaired-2' });
     rt.rollback('latest');
+
+    // Curated 4-building transactional settlement compositions across all 3 themes
+    for (const theme of ['cozy_meadow', 'medieval_keep', 'harbor_town']) {
+      rt.world = new rt.world.constructor();
+      const vRes = rt.coop.composeVillage({ theme });
+      if (vRes.ok && vRes.pre_village_backup_id) {
+        rt.rollback(vRes.pre_village_backup_id);
+      }
+    }
 
     // 3. Hard-negative world_builder BLOCK trajectories across all Doubt Kit guard rules
     rt.world = new rt.world.constructor();

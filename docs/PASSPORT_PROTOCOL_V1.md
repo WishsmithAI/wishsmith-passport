@@ -53,6 +53,7 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `POST` | `/api/coop/register` | Register a co-op agent with explicit `[minX, minZ]..[maxX, maxZ]` yard bounds |
 | `POST` | `/api/coop/execute` | Execute an isolated build inside the agent's yard (`COOP-R2-YARD-VIOLATION` on escape) |
 | `POST` | `/api/coop/undo` | Roll back an individual co-op agent's most recent snapshot |
+| `POST` | `/api/compose-village` | Transactional 4-plot multi-agent settlement composition (`cozy_meadow`, `medieval_keep`, `harbor_town`) |
 
 ---
 
@@ -74,6 +75,7 @@ Every request message may include `"request_id"` for correlated async promises (
 - `coop_execute` `{ agent_id, skill, params, blueprint_id?, user_prompt? }`
 - `coop_undo` `{ agent_id }`
 - `coop_list` `{}`
+- `compose_village` `{ theme?, plots? }`
 
 ### Server -> Client Events & Replies
 - On connect: `hello` `{ schema: "wishsmith.passport/1", pantry_glb_enabled, skills, state }`

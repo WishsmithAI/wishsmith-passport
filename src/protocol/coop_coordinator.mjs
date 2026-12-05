@@ -6,6 +6,27 @@
 
 import { TokenBucket } from '../core/voxel_world.mjs';
 
+export const VILLAGE_THEMES = {
+  cozy_meadow: [
+    { agent_id: 'north_west', yard_bounds: { min: [2, 4], max: [20, 22] }, skill: 'build_cottage', params: { origin: [6, 0, 8] } },
+    { agent_id: 'north_east', yard_bounds: { min: [24, 4], max: [42, 22] }, skill: 'build_windmill', params: { origin: [28, 0, 8] } },
+    { agent_id: 'east_plaza', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_bakery', params: { origin: [48, 0, 8] } },
+    { agent_id: 'west_square', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_courtyard_fountain', params: { origin: [6, 0, 28] } },
+  ],
+  medieval_keep: [
+    { agent_id: 'keep_mason', yard_bounds: { min: [2, 4], max: [20, 22] }, skill: 'build_castle_keep', params: { origin: [6, 0, 8] } },
+    { agent_id: 'gate_warden', yard_bounds: { min: [24, 4], max: [42, 22] }, skill: 'build_dungeon_gate', params: { origin: [26, 0, 10] } },
+    { agent_id: 'mage_guild', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_wizard_tower', params: { origin: [48, 0, 8] } },
+    { agent_id: 'inn_keeper', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_tavern', params: { origin: [6, 0, 26] } },
+  ],
+  harbor_town: [
+    { agent_id: 'beacon_builder', yard_bounds: { min: [2, 4], max: [20, 22] }, skill: 'build_lighthouse', params: { origin: [6, 0, 8] } },
+    { agent_id: 'dock_wright', yard_bounds: { min: [24, 4], max: [42, 22] }, skill: 'build_boat_house', params: { origin: [28, 0, 8] } },
+    { agent_id: 'cafe_chef', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_food_cafe', params: { origin: [48, 0, 8] } },
+    { agent_id: 'bridge_mason', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_stone_arch_bridge', params: { origin: [6, 0, 28] } },
+  ],
+};
+
 export class CoopCoordinator {
   constructor(runtime) {
     this.runtime = runtime;
@@ -105,5 +126,74 @@ export class CoopCoordinator {
     const targetId = agent.historyBackupIds.pop() || 'latest';
     const rb = this.runtime.rollback(targetId);
     return { ...rb, agent_id: agentId };
+  }
+
+  composeVillage({ theme = 'cozy_meadow', plots = null } = {}) {
+    const chosenPlots = Array.isArray(plots) && plots.length > 0 ? plots : VILLAGE_THEMES[theme];
+    if (!Array.isArray(chosenPlots) || chosenPlots.length === 0) {
+      return {
+        ok: false,
+        code: 'COOP-UNKNOWN-THEME',
+        error: `Unknown village theme '${theme}'. Available: ${Object.keys(VILLAGE_THEMES).join(', ')}`,
+      };
+    }
+
+    const preBackup = this.runtime.backups.createBackup(this.runtime.world, {
+      reason: 'pre_village',
+      opId: `village_${theme}_${Date.now()}`,
+    });
+
+    const results = [];
+    let totalBlocks = 0;
+    for (let i = 0; i < chosenPlots.length; i++) {
+      const plot = chosenPlots[i];
+      try {
+        this.registerAgent({
+          agentId: plot.agent_id,
+          yardBounds: plot.yard_bounds,
+        });
+      } catch (err) {
+        this.runtime.rollback(preBackup.id);
+        return { ok: false, code: 'COOP-PLOT-INVALID', error: err.message, rolled_back_to: preBackup.id };
+      }
+
+      const res = this.executeAgentSkill(plot.agent_id, plot.skill, plot.params || {}, {
+        blueprintId: `bp_village_${plot.agent_id}_${Date.now()}_${i}`,
+        userPrompt: `compose_village:${theme}:${plot.skill}`,
+        modelId: `coop/village_${theme}`,
+      });
+      if (!res.ok) {
+        this.runtime.rollback(preBackup.id);
+        return {
+          ok: false,
+          theme,
+          failed_agent: plot.agent_id,
+          failed_skill: plot.skill,
+          error: res.error || res.code || 'Village plot execution failed',
+          findings: res.findings || [],
+          rolled_back_to: preBackup.id,
+          zobrist_hash: this.runtime.world.zobristHex(),
+        };
+      }
+      const changed = Number(res.blocks_changed ?? res.blocks_placed ?? 0);
+      totalBlocks += changed;
+      results.push({
+        agent_id: plot.agent_id,
+        skill: plot.skill,
+        blueprint_id: res.blueprint_id,
+        blocks_changed: changed,
+      });
+    }
+
+    return {
+      ok: true,
+      theme,
+      pre_village_backup_id: preBackup.id,
+      plots_built: results.length,
+      total_blocks: totalBlocks,
+      world_block_count: this.runtime.world.blockCount(),
+      zobrist_hash: this.runtime.world.zobristHex(),
+      results,
+    };
   }
 }

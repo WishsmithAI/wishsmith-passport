@@ -28,7 +28,7 @@ import { startPassportServer } from '../bin/passport-server.mjs';
 import { initPassportInProject } from '../bin/passport-init.mjs';
 import { PassportClient } from '../adapters/web/passport-client.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
-import { CoopCoordinator } from '../src/protocol/coop_coordinator.mjs';
+import { CoopCoordinator, VILLAGE_THEMES } from '../src/protocol/coop_coordinator.mjs';
 import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
 import { auditTraceFile } from '../bin/passport-replay.mjs';
 import { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from '../src/core/mesh_exporter.mjs';
@@ -261,7 +261,7 @@ async function main() {
       }
     });
 
-    await run('Expanded Voyager skills (30 total incl. launchpad, observatory, library, market, fountain) pass DoubtKitGuard 100/100', () => {
+    await run('Expanded Voyager skills (35 total incl. dungeon gate, cafe, wizard tower, boathouse, arch bridge) pass DoubtKitGuard 100/100', () => {
       const reg = new SkillRegistry();
       const w = new VoxelWorld();
       const communitySkills = [
@@ -288,6 +288,11 @@ async function main() {
         'build_library',
         'build_market_stall',
         'build_courtyard_fountain',
+        'build_dungeon_gate',
+        'build_food_cafe',
+        'build_wizard_tower',
+        'build_boat_house',
+        'build_stone_arch_bridge',
       ];
       for (const skillName of communitySkills) {
         const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
@@ -295,7 +300,7 @@ async function main() {
         assert.equal(guard.verdict, 'PASS', `${skillName} failed: ${JSON.stringify(guard.findings)}`);
         assert.equal(guard.score, 100);
       }
-      assert.ok(reg.listSkills().length >= 30, `Expected >= 30 skills, got ${reg.listSkills().length}`);
+      assert.ok(reg.listSkills().length >= 35, `Expected >= 35 skills, got ${reg.listSkills().length}`);
 
       const offlineSrc = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'offline_skills.js'), 'utf8');
       const win = {};
@@ -355,22 +360,22 @@ async function main() {
 
       if (process.env.PASSPORT_PANTRY_CATALOG && existsSync(process.env.PASSPORT_PANTRY_CATALOG)) {
         const pantry = new PantryResolver({ catalogPath: process.env.PASSPORT_PANTRY_CATALOG });
-        assert.ok(pantry.assets.size >= 370, `Expected >=370 Pantry v1.1.0 assets, got ${pantry.assets.size}`);
-        for (const term of ['cow', 'sheep', 'horse', 'llama', 'pig', 'zebra', 'kart', 'sofa', 'bookcase', 'chair', 'table', 'tree']) {
+        assert.ok(pantry.assets.size >= 500, `Expected >=500 Pantry v1.2.0 assets, got ${pantry.assets.size}`);
+        for (const term of ['cow', 'sheep', 'horse', 'llama', 'pig', 'zebra', 'kart', 'sofa', 'bookcase', 'chair', 'table', 'tree', 'dng_']) {
           assert.ok(pantry.searchAssets(term, { limit: 5 }).length > 0, `Expected search hit for ${term}`);
         }
         if (process.env.PASSPORT_PANTRY_ROOT && existsSync(process.env.PASSPORT_PANTRY_ROOT)) {
           const withGlb = [...pantry.assets.values()].filter((a) => Boolean(a.glb_path));
-          const step = Math.max(1, Math.floor(withGlb.length / 25));
+          const step = Math.max(1, Math.floor(withGlb.length / 40));
           let checkedGlbs = 0;
-          for (let i = 0; i < withGlb.length && checkedGlbs < 25; i += step) {
+          for (let i = 0; i < withGlb.length && checkedGlbs < 40; i += step) {
             const absGlb = resolve(process.env.PASSPORT_PANTRY_ROOT, withGlb[i].glb_path);
             assert.equal(existsSync(absGlb), true, `Missing GLB file ${absGlb}`);
             const check = inspectGlbFile(absGlb);
             assert.equal(check.godot4_compatible, true, `Incompatible GLB ${withGlb[i].id}: ${JSON.stringify(check)}`);
             checkedGlbs++;
           }
-          assert.ok(checkedGlbs >= 25, `Expected >=25 GLB checks, got ${checkedGlbs}`);
+          assert.ok(checkedGlbs >= 40, `Expected >=40 GLB checks, got ${checkedGlbs}`);
         }
       }
 
@@ -682,11 +687,11 @@ async function main() {
       assert.equal(emptyCheck.godot4_compatible, true);
       assert.equal(emptyCheck.triangles, 0);
 
-      // All 30/30 Voyager skills compile & export to grounded Godot 4 compatible GLBs
+      // All 35/35 Voyager skills compile & export to grounded Godot 4 compatible GLBs
       const allExportDir = join(tempRoot, 'exported_skills_glb');
       const allSummary = exportAllSkills(allExportDir, { format: 'glb' });
       assert.equal(allSummary.ok, true, `Export all skills failed: ${JSON.stringify(allSummary.failures)}`);
-      assert.ok(allSummary.total >= 30);
+      assert.ok(allSummary.total >= 35);
       assert.equal(allSummary.failed, 0);
 
       // passport-doctor validates Godot 4 project containing the freshly exported 30 GLBs
@@ -714,6 +719,59 @@ async function main() {
         assert.equal(netCheck.grounded_y0, true);
         assert.ok(netCheck.triangles > 200);
       } finally {
+        await srv.close();
+      }
+    });
+
+    await run('CoopCoordinator composeVillage builds 4-plot settlements across 3 themes with transactional rollback & GLB export', async () => {
+      for (const theme of Object.keys(VILLAGE_THEMES)) {
+        const rt = new PassportRuntime({ baseDir: join(tempRoot, `village_${theme}`), brainMode: 'local' });
+        const vRes = rt.coop.composeVillage({ theme });
+        assert.equal(vRes.ok, true, `composeVillage(${theme}) failed: ${JSON.stringify(vRes)}`);
+        assert.equal(vRes.plots_built, 4);
+        assert.ok(vRes.total_blocks > 300, `Expected >300 settlement blocks for ${theme}, got ${vRes.total_blocks}`);
+
+        const exported = exportWorldToGlb(rt.world, { objectName: `village_${theme}` });
+        const check = inspectGlbBuffer(exported.glbBuffer);
+        assert.equal(check.ok, true);
+        assert.equal(check.godot4_compatible, true);
+        assert.equal(check.grounded_y0, true);
+        assert.ok(check.triangles > 300);
+
+        const rb = rt.rollback(vRes.pre_village_backup_id);
+        assert.equal(rb.ok, true);
+        assert.equal(rt.world.zobristHex(), '0000000000000000');
+      }
+
+      // Live HTTP POST /api/compose-village + WebSocket PassportClient.composeVillage
+      const srv = await startPassportServer({
+        port: 0,
+        backupDir: join(tempRoot, 'backups_village'),
+        tracePath: join(tempRoot, 'traces_village.jsonl'),
+      });
+      const client = new PassportClient(srv.wsUrl);
+      try {
+        await client.connect();
+        const httpRes = await fetch(`http://127.0.0.1:${srv.port}/api/compose-village`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme: 'harbor_town' }),
+        });
+        assert.equal(httpRes.status, 200);
+        const httpJson = await httpRes.json();
+        assert.equal(httpJson.ok, true);
+        assert.equal(httpJson.plots_built, 4);
+
+        const rbHttp = await client.rollback(httpJson.pre_village_backup_id);
+        assert.equal(rbHttp.ok, true);
+        assert.equal(rbHttp.zobrist_hash, '0000000000000000');
+
+        const wsRes = await client.composeVillage('medieval_keep');
+        assert.equal(wsRes.ok, true);
+        assert.equal(wsRes.plots_built, 4);
+        assert.ok(srv.runtime.world.blockCount() > 300);
+      } finally {
+        client.close();
         await srv.close();
       }
     });

@@ -165,7 +165,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.5.0 · 30 VOYAGER SKILLS · BINARY .GLB + .OBJ EXPORTERS · DOCTOR + EXPORT CLIs · RLVR EXPLORER</div>
+    <div class="ver-pill">v1.6.0 · 35 VOYAGER SKILLS · 4-PLOT VILLAGE COMPOSER · 503 PANTRY GLBs · .GLB + .OBJ EXPORTERS</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -200,7 +200,7 @@ export function buildSite() {
       ${allSkillBadges}
     </div>
 
-    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.5.0)</h2>
+    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.6.0)</h2>
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
@@ -210,17 +210,18 @@ export function buildSite() {
         <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 36.99 ms)</strong></td></tr>
         <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0052 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
         <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.1 games validated)</strong></td></tr>
-        <tr><td>CC0 Pantry 3D Asset Catalog Compatibility</td><td><strong>377 / 377 uncompressed .glb assets (0 Draco, y=0 grounded)</strong></td></tr>
+        <tr><td>CC0 Pantry 3D Asset Catalog Compatibility</td><td><strong>503 / 503 uncompressed .glb assets (Pantry v1.2.0, 0 Draco, y=0 grounded)</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
-        <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (30/30 skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>
+        <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>
+        <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 3 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>) with atomic rollback</strong></td></tr>
       </tbody>
     </table>
 
     <h2>One-Command Bootstrapper, Doctor, Skill-to-GLB Exporter &amp; 6-Tool MCP Config</h2>
     <pre>node ./bin/passport-init.mjs /path/to/your-game-repo     # Godot 4.4+ / HTML5 / Unity
 node ./bin/passport-doctor.mjs /path/to/your-game-repo   # Verify hook, dispatch, adapter &amp; GLBs
-node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 30/30 Voyager skills to Godot 4 .GLB</pre>
+node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 35/35 Voyager skills to Godot 4 .GLB</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {
     "wishsmith-passport": {

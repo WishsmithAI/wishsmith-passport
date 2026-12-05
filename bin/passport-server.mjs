@@ -118,6 +118,7 @@ export async function startPassportServer(options = {}) {
             'POST /api/coop/register',
             'POST /api/coop/execute',
             'POST /api/coop/undo',
+            'POST /api/compose-village',
           ],
           ws_messages: [
             'hello',
@@ -134,6 +135,7 @@ export async function startPassportServer(options = {}) {
             'coop_execute',
             'coop_undo',
             'coop_list',
+            'compose_village',
           ],
           guard_codes: [
             'DK-NAN-01',
@@ -303,6 +305,14 @@ export async function startPassportServer(options = {}) {
         const result = runtime.coop.undoAgent(body.agent_id);
         return sendJson(result.ok ? 200 : 400, result);
       }
+      if (req.method === 'POST' && cleanUrl === '/api/compose-village') {
+        const body = await readJsonBody(req);
+        const result = runtime.coop.composeVillage({
+          theme: body.theme || 'cozy_meadow',
+          plots: body.plots || null,
+        });
+        return sendJson(result.ok ? 200 : 400, result);
+      }
       if (req.method === 'POST' && cleanUrl === '/api/patch-blueprint') {
         const body = await readJsonBody(req);
         const result = runtime.patchBlueprint(body.blueprint_id, body.patch || {}, {
@@ -412,6 +422,12 @@ export async function startPassportServer(options = {}) {
             ok: true,
             agents: runtime.coop.listAgents(),
           });
+        } else if (msg.type === 'compose_village') {
+          const result = runtime.coop.composeVillage({
+            theme: msg.theme || 'cozy_meadow',
+            plots: msg.plots || null,
+          });
+          wsHub.sendJson(socket, { type: 'coop_result', action: 'compose_village', request_id: msg.request_id || null, ...result });
         } else if (msg.type === 'patch_blueprint') {
           const result = runtime.patchBlueprint(msg.blueprint_id, msg.patch || {}, {
             userPrompt: msg.user_prompt || '',

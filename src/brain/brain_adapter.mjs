@@ -172,8 +172,13 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     };
   }
 
-  // Community skill requests (30 total Voyager skills)
+  // Community skill requests (35 total Voyager skills)
   for (const [rx, skill] of [
+    [/\b(?:stone\s+)?arch\s+bridge\b|\bstone\s+bridge\b/i, 'build_stone_arch_bridge'],
+    [/\bdungeon\s*gate\b|\bfortress\s*gate\b/i, 'build_dungeon_gate'],
+    [/\b(?:food\s*)?(?:cafe|bistro|coffee\s*shop|patisserie)\b/i, 'build_food_cafe'],
+    [/\b(?:wizard|mage|arcane)\s*tower\b/i, 'build_wizard_tower'],
+    [/\bboat\s*house\b/i, 'build_boat_house'],
     [/\bwindmill\b/i, 'build_windmill'],
     [/\btree\s*house\b/i, 'build_treehouse'],
     [/\bbridge\b/i, 'build_bridge'],

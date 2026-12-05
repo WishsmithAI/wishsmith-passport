@@ -9,6 +9,7 @@ export { PantryResolver, BUILTIN_PANTRY_ASSETS } from './core/pantry_resolver.mj
 export { TraceExporter } from './core/trace_exporter.mjs';
 export { inspectGlbBuffer, inspectGlbFile } from './core/glb_inspector.mjs';
 export { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from './core/mesh_exporter.mjs';
+export { VILLAGE_THEMES } from './protocol/coop_coordinator.mjs';
 
 export {
   lay_foundation,

@@ -105,6 +105,10 @@ export class PassportClient {
     return this._request({ type: 'coop_list' });
   }
 
+  composeVillage(theme = 'cozy_meadow', plots = null) {
+    return this._request({ type: 'compose_village', theme, plots });
+  }
+
   sendTelemetry(telemetry) {
     if (this.ws && this.ws.readyState === 1) {
       this.ws.send(JSON.stringify({ type: 'telemetry', ...telemetry }));

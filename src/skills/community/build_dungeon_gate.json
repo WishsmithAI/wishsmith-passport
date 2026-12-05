@@ -1,0 +1,23 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_dungeon_gate",
+  "description": "9x5 fortified stone dungeon gatehouse with twin grounded bastions, overhead stone arch bridge, dark trim battlements, and torch lanterns.",
+  "defaults": { "origin": [14, 0, 14] },
+  "steps": [
+    { "box": { "offset": [0, 0, 0], "size": [3, 6, 5], "kind": 1 } },
+    { "box": { "offset": [6, 0, 0], "size": [3, 6, 5], "kind": 1 } },
+    { "box": { "offset": [2, 4, 0], "size": [5, 2, 5], "kind": 1 } },
+    { "box": { "offset": [0, 6, 0], "size": [1, 1, 5], "kind": 3 } },
+    { "box": { "offset": [2, 6, 0], "size": [1, 1, 1], "kind": 3 } },
+    { "box": { "offset": [4, 6, 0], "size": [1, 1, 1], "kind": 3 } },
+    { "box": { "offset": [6, 6, 0], "size": [1, 1, 1], "kind": 3 } },
+    { "box": { "offset": [8, 6, 0], "size": [1, 1, 5], "kind": 3 } },
+    { "box": { "offset": [2, 6, 4], "size": [1, 1, 1], "kind": 3 } },
+    { "box": { "offset": [4, 6, 4], "size": [1, 1, 1], "kind": 3 } },
+    { "box": { "offset": [6, 6, 4], "size": [1, 1, 1], "kind": 3 } },
+    { "box": { "offset": [1, 6, 4], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [7, 6, 4], "size": [1, 1, 1], "kind": 11 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}
