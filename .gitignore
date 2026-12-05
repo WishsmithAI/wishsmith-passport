@@ -2,6 +2,8 @@ node_modules/
 saves/
 appdata/
 .cache/
+.wishsmith-cache/
+.godot/
 *.tmp
 *.log
 .DS_Store

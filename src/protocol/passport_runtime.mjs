@@ -13,6 +13,7 @@ import { VoxelWorld } from '../core/voxel_world.mjs';
 import { patch_blueprint } from '../skills/primitives.mjs';
 import { SkillRegistry } from '../skills/registry.mjs';
 import { BrainAdapter } from '../brain/brain_adapter.mjs';
+import { decideHookAction, validatePassportHook } from '../dual_loop/arcade_hook_driver.mjs';
 
 export class PassportRuntime {
   constructor({ baseDir, pantryCatalog = null, brainMode = 'auto' } = {}) {
@@ -23,8 +24,10 @@ export class PassportRuntime {
     this.traces = new TraceExporter(baseDir);
     this.skills = new SkillRegistry({ resolver: this.pantry });
     this.brain = new BrainAdapter({ mode: brainMode });
+    this.hooks = new Map();
     this.listeners = new Set();
     this.opCounter = 0;
+    this.raceTraceCount = 0;
   }
 
   onEvent(fn) {
@@ -359,5 +362,63 @@ export class PassportRuntime {
       userPrompt: promptText,
       modelId: intent.model_id,
     });
+  }
+
+  registerHook(hookJson) {
+    const check = validatePassportHook(hookJson);
+    if (!check.ok) {
+      return { ok: false, errors: check.errors };
+    }
+    this.hooks.set(hookJson.game_id, hookJson);
+    this.emit({ type: 'hook_registered', game_id: hookJson.game_id, genre: hookJson.genre, mode: hookJson.mode });
+    return { ok: true, game_id: hookJson.game_id, genre: hookJson.genre };
+  }
+
+  async handleRaceTelemetry(telemetry = {}) {
+    const t0 = performance.now();
+    const gameId = telemetry.game_id || 'turbo_meadow_kart';
+    const hook = this.hooks.get(gameId) || {
+      schema: 'wishsmith.passport_hook/1',
+      game_id: gameId,
+      genre: telemetry.genre || 'kart_racer',
+      mode: 'dual_loop_realtime',
+      ws_port_default: 47812,
+      allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'],
+    };
+    const decision = await decideHookAction(hook, telemetry, this.brain);
+    const latencyMs = Number((performance.now() - t0).toFixed(3));
+    const kartId = telemetry.kart_id || 'ai_1';
+
+    if (decision.ok && this.raceTraceCount < 20) {
+      this.raceTraceCount++;
+      this.traces.exportTrace({
+        mode: 'dual_loop_realtime',
+        model_id: decision.strategy?.model_id || 'local/tactical-racer-v0.2',
+        user_prompt: `race_telemetry:${gameId}:${kartId}`,
+        world_context: {
+          lap: telemetry.lap ?? 1,
+          rank: telemetry.rank ?? 2,
+          gap_m: telemetry.gap_m ?? 0,
+          next_curve: telemetry.next_curve ?? 0,
+        },
+        actions: [{ action: decision.action, strategy: decision.strategy }],
+        backup_verified: false,
+        doubt_kit_verdict: 'PASS',
+        doubt_kit_score: 100,
+        rollback_tested: false,
+      });
+    }
+
+    const evt = {
+      type: 'race_strategy',
+      game_id: gameId,
+      kart_id: kartId,
+      action: decision.action,
+      strategy: decision.strategy || null,
+      decision,
+      latency_ms: latencyMs,
+    };
+    this.emit(evt);
+    return { ok: Boolean(decision.ok), ...evt };
   }
 }

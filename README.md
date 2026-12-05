@@ -16,6 +16,17 @@
 
 ---
 
+## Verified 60 Hz Dual-Loop Co-Play Proof (Demo 2: Kart Racer · `wishsmith.passport_hook/1`)
+
+- **Layer 1 (`60 Hz` Reflex Kernel):** `0.06 ms` mean tick (`< 1 ms`), smooth Catmull-Rom spline steering, curvature-aware drifting, boost charge, overtake avoidance, and hard barrier clamping (`0` frame stalls).
+- **Layer 3 (`2 Hz` Async Tactical Brain):** Streams live `{ line, aggression, drift_style, boost_now, banter }` strategy packets over WebSocket (`60+` updates/race) while supporting all Arcade genres via `arcade_hook_driver.mjs`.
+
+| 1. Start Grid Behind Checkered Arch | 2. Mid-Race Drift & Boost (`0.08 ms` Reflex) |
+|---|---|
+| ![Start Grid](./docs/images/demo2_01_start_grid.png) | ![Mid-Race Drift](./docs/images/demo2_02_mid_race_drift.png) |
+
+---
+
 ## 3-Layer Voyager + Dual-Loop Architecture
 
 1. **Layer 1 — Deterministic 60 Hz Safety & Reflex Kernel (`src/core/`):**
@@ -24,7 +35,8 @@
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
-   - Community skills (`src/skills/community/*.json`): newly invented declarative skills are verified by `DoubtKitGuard` before saving.
+   - Community skills (`src/skills/community/*.json`): `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge` — newly invented declarative skills are verified by `DoubtKitGuard` (`100/100 PASS`) before saving.
+   - Binary glTF 2.0 Inspector (`src/core/glb_inspector.mjs`): validates Godot 4.4 compatibility (zero Draco, zero quantization, grounded `y=0` pivot).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
    - Pluggable support for **Ollama**, **Claude Code CLI** (with automatic circuit-breaker on rate-limit/403/ToS warnings), **OpenAI-compatible APIs** (runtime env vars only), and a zero-latency deterministic local spatial planner.
    - Exports `wishsmith.passport_trace/1` trajectories (`traces/passport_traces.jsonl`) including positive `PASS` builds and hard-negative `BLOCK` traps.
@@ -42,10 +54,11 @@ node ./test/run_tests.mjs
 # 2. Verify the 6-tool stdio MCP server (initialize -> tools/list -> build -> patch -> rollback)
 node ./bin/passport-mcp.mjs --self-test
 
-# 3. Run the live Chrome CDP E2E Demo 1 verification (generates real screenshots + traces)
+# 3. Run the live Chrome CDP E2E verifications (Demo 1 Voxel Sandbox + Demo 2 60 Hz Kart Racer)
 node ./test/e2e_demo1_cdp.mjs
+node ./test/e2e_demo2_cdp.mjs
 
-# 4. Launch Demo 1 Voxel & Pantry Sandbox + WebSocket server (http://127.0.0.1:47812/?live=1)
+# 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1)
 node ./bin/passport-server.mjs
 ```
 

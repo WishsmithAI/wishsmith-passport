@@ -1,0 +1,27 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_treehouse",
+  "description": "Grounded oak-trunk and stilt-supported 5x5 wooden treehouse cabin with lantern and pitched cedar roof.",
+  "defaults": {
+    "origin": [14, 0, 30]
+  },
+  "steps": [
+    { "box": { "offset": [2, 0, 2], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [0, 0, 0], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [4, 0, 0], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [0, 0, 4], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [4, 0, 4], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [0, 4, 0], "size": [5, 1, 5], "kind": 9 } },
+    {
+      "primitive": "build_walled_room",
+      "args": { "offset": [0, 5, 0], "w": 5, "h": 3, "d": 5, "wall_mat": "oak_wall", "trim_mat": "dark_trim", "door_side": "south", "windows": true }
+    },
+    { "box": { "offset": [2, 5, 4], "size": [1, 1, 1], "kind": 11 } },
+    {
+      "primitive": "build_gable_roof",
+      "args": { "offset": [0, 8, 0], "w": 5, "d": 5, "pitch": 1, "roof_mat": "cedar_roof", "gable_mat": "garden_turf", "chimney": false }
+    }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

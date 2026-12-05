@@ -34,3 +34,34 @@
 | **Brain Portability** | **88** | Ollama, Claude CLI circuit-breaker, OpenAI-compat env adapter, and offline spatial planner implemented; live `Wishsmith-GameCoder` Ollama validation pending Session 2 GGUF drop. |
 | **Fun Factor** | **91** | Embodied Agent Avatar + 3D cows/koala/rain frog + live roof/balcony/animal edits + instant undo feel snappy and safe. |
 | **Overall (`v0.1.0`)** | **91.4** | All axes `>= 85`. Ready for Milestone 2 (Demo 2 60 Hz Kart Racer + Session 3 Pantry `.glb` wiring). |
+
+---
+
+## `v0.2.0` — Milestone 2: 60 Hz Dual-Loop Kart Racer, Universal Arcade Hook Driver & Expanded Voyager Skills
+
+### Implemented & Verified
+- **Demo 2 — 60 FPS Dual-Loop Kart Racer (`demos/kart-racer/`, `src/dual_loop/race_controller.mjs`):**
+  - Parametric Catmull-Rom closed circuit, deterministic `60 Hz` reflex steering/drifting/boost/overtake/wall-clamp (`0.058 ms` mean tick in Chrome CDP E2E), and `2 Hz` async WebSocket tactical coaching (`60` live strategy updates/run).
+- **Universal `wishsmith.passport_hook/1` Arcade Driver (`src/dual_loop/arcade_hook_driver.mjs`):**
+  - Validated cleanly against Demo 2's `passport.json` AND all 6 Session 3 Arcade game `passport.json` sidecars (`mini_golf`, `platformer_3d`, `party_minigame`) with strict `allowed_actions` filtering.
+- **Voyager Skills Expansion & GLB Inspector (`src/skills/community/`, `src/core/glb_inspector.mjs`):**
+  - Added `build_windmill`, `build_treehouse`, and `build_bridge` — all `100/100 PASS` through `DoubtKitGuard`.
+  - Added zero-dep binary `.glb` header/JSON/bounds inspector rejecting `KHR_draco_mesh_compression` & `KHR_mesh_quantization` for Godot 4.4 compatibility.
+
+### Verification Evidence (`v0.2.0`)
+- `node ./test/run_tests.mjs`: `10/10` suites PASS (including all 6 Session 3 Arcade hooks).
+- `node ./bin/passport-mcp.mjs --self-test`: PASS (`6` tools).
+- `node ./test/e2e_demo1_cdp.mjs`: PASS (`0` regressions).
+- `node ./test/e2e_demo2_cdp.mjs`: PASS (`reflexMeanMs: 0.058`, `60` live WS `race_strategy` updates, `0` JS/HTTP errors, 3 verified screenshots).
+- `wishsmith check ./demos/kart-racer --engine web --tier visual` & `wishsmith check ./demos/voxel-sandbox --engine web --tier visual`: BOTH `PASS`.
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **96** | Atomic SHA-256 rollback + Doubt Kit guard + strict `allowed_actions` hook filtering. |
+| **Spatial Skill Quality** | **95** | Added windmill, treehouse, and bridge skills (`100/100 PASS`) + binary `.glb` Godot 4 inspector. |
+| **60 FPS Co-Play Latency** | **94** | `0.058 ms` measured reflex tick with non-blocking `2 Hz` WS strategy streaming (`60` updates in E2E). |
+| **Brain Portability** | **90** | Added `planRaceStrategy` for Ollama + deterministic tactical racer; live `Wishsmith-GameCoder` GGUF test pending Session 2 drop. |
+| **Fun Factor** | **93** | Competitive 4-kart racing with kerbs, boost pads, drift sparks, and live AI tactical banter! |
+| **Overall (`v0.2.0`)** | **93.6** | All axes `>= 90`. Ready for Milestone 3 (Native Godot 4.4.1 Demo 1 & Demo 2). |

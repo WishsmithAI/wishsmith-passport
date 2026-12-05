@@ -115,14 +115,32 @@ export async function startPassportServer(options = {}) {
         const result = runtime.skills.saveCommunitySkill(body);
         return sendJson(result.ok ? 200 : 400, result);
       }
+      if (req.method === 'POST' && cleanUrl === '/api/register-hook') {
+        const body = await readJsonBody(req);
+        const result = runtime.registerHook(body);
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/race-telemetry') {
+        const body = await readJsonBody(req);
+        const result = await runtime.handleRaceTelemetry(body);
+        return sendJson(result.ok ? 200 : 400, result);
+      }
     } catch (err) {
       return sendJson(500, { ok: false, error: err.message });
     }
 
-    // Static demo file serving
-    const relPath = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
-    const filePath = resolve(cfg.demoDir, relPath);
-    if (!filePath.startsWith(cfg.demoDir) || !existsSync(filePath)) {
+    // Multi-demo static serving (/kart-racer/ -> demos/kart-racer/, / -> cfg.demoDir)
+    if (cleanUrl === '/kart-racer') {
+      res.writeHead(302, { Location: '/kart-racer/' });
+      res.end();
+      return;
+    }
+    const isKartDemo = cleanUrl.startsWith('/kart-racer/');
+    const baseStaticDir = isKartDemo ? join(ROOT, 'demos', 'kart-racer') : cfg.demoDir;
+    const stripped = isKartDemo ? cleanUrl.slice('/kart-racer/'.length) : cleanUrl.replace(/^\/+/, '');
+    const relPath = !stripped ? 'index.html' : stripped;
+    const filePath = resolve(baseStaticDir, relPath);
+    if (!filePath.startsWith(baseStaticDir) || !existsSync(filePath)) {
       res.writeHead(404, { 'Content-Type': 'text/plain' });
       res.end('Not Found');
       return;
@@ -167,6 +185,12 @@ export async function startPassportServer(options = {}) {
           wsHub.sendJson(socket, { type: 'state', request_id: msg.request_id || null, state: runtime.getState() });
         } else if (msg.type === 'player_update') {
           runtime.setPlayerState({ pos: msg.pos, lookDir: msg.look_dir });
+        } else if (msg.type === 'register_hook') {
+          const result = runtime.registerHook(msg.hook);
+          wsHub.sendJson(socket, { type: 'hook_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'telemetry' || msg.type === 'arcade_telemetry') {
+          const result = await runtime.handleRaceTelemetry(msg);
+          wsHub.sendJson(socket, { ...result, request_id: msg.request_id || null });
         }
       } catch (err) {
         wsHub.sendJson(socket, { type: 'error', request_id: msg.request_id || null, error: err.message });

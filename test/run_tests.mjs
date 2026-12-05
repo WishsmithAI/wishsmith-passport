@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { VoxelWorld } from '../src/core/voxel_world.mjs';
 import { BackupManager } from '../src/core/backup_manager.mjs';
 import { validateBuildPlan } from '../src/core/doubt_kit_guard.mjs';
 import { PantryResolver } from '../src/core/pantry_resolver.mjs';
+import { inspectGlbBuffer } from '../src/core/glb_inspector.mjs';
 import {
   lay_foundation,
   build_walled_room,
@@ -19,10 +20,43 @@ import {
   patch_blueprint,
 } from '../src/skills/primitives.mjs';
 import { SkillRegistry } from '../src/skills/registry.mjs';
+import { BrainAdapter } from '../src/brain/brain_adapter.mjs';
+import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controller.mjs';
+import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
 import { PassportClient } from '../adapters/web/passport-client.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
+const ROOT = resolve(__dirname, '..');
+
+function makeSyntheticGlb({ draco = false } = {}) {
+  const verts = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const binBuf = Buffer.from(verts.buffer);
+  const jsonObj = {
+    asset: { version: '2.0' },
+    ...(draco ? { extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'] } : {}),
+    buffers: [{ byteLength: binBuf.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: binBuf.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+  };
+  let jsonStr = JSON.stringify(jsonObj);
+  while (Buffer.byteLength(jsonStr, 'utf8') % 4 !== 0) jsonStr += ' ';
+  const jsonBuf = Buffer.from(jsonStr, 'utf8');
+  const totalLen = 12 + 8 + jsonBuf.length + 8 + binBuf.length;
+  const out = Buffer.alloc(totalLen);
+  out.writeUInt32LE(0x46546c67, 0);
+  out.writeUInt32LE(2, 4);
+  out.writeUInt32LE(totalLen, 8);
+  out.writeUInt32LE(jsonBuf.length, 12);
+  out.writeUInt32LE(0x4e4f534a, 16);
+  jsonBuf.copy(out, 20);
+  const binHead = 20 + jsonBuf.length;
+  out.writeUInt32LE(binBuf.length, binHead);
+  out.writeUInt32LE(0x004e4942, binHead + 4);
+  binBuf.copy(out, binHead + 8);
+  return out;
+}
 
 async function main() {
   const tempRoot = mkdtempSync(join(tmpdir(), 'wishsmith-passport-unit-'));
@@ -212,6 +246,90 @@ async function main() {
         for (const tr of traces) {
           assert.equal(tr.schema, 'wishsmith.passport_trace/1');
         }
+      } finally {
+        client.close();
+        await srv.close();
+      }
+    });
+
+    await run('Expanded Voyager skills (windmill, treehouse, bridge) pass DoubtKitGuard 100/100', () => {
+      const reg = new SkillRegistry();
+      const w = new VoxelWorld();
+      for (const skillName of ['build_windmill', 'build_treehouse', 'build_bridge', 'build_garden_gazebo']) {
+        const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
+        const guard = validateBuildPlan(w, compiled.blocks, compiled.entities);
+        assert.equal(guard.verdict, 'PASS', `${skillName} failed: ${JSON.stringify(guard.findings)}`);
+        assert.equal(guard.score, 100);
+      }
+    });
+
+    await run('GLB Inspector validates uncompressed grounded .glb and rejects Draco', () => {
+      const okGlb = inspectGlbBuffer(makeSyntheticGlb({ draco: false }));
+      assert.equal(okGlb.ok, true);
+      assert.equal(okGlb.godot4_compatible, true);
+      assert.equal(okGlb.grounded_y0, true);
+      assert.equal(okGlb.triangles, 1);
+
+      const dracoGlb = inspectGlbBuffer(makeSyntheticGlb({ draco: true }));
+      assert.equal(dracoGlb.ok, false);
+      assert.equal(dracoGlb.hasDraco, true);
+    });
+
+    await run('RaceController 60 Hz reflex benchmark (<1ms/tick, lap completion, track bounds)', () => {
+      const { circuit, karts } = createRaceState();
+      const t0 = performance.now();
+      for (let tick = 0; tick < 1200; tick++) {
+        for (let i = 0; i < karts.length; i++) {
+          stepKartReflex(karts[i], circuit, { line: 'apex_hug', aggression: 0.85, drift_style: 'early', boost_now: tick % 180 === 0 }, 1 / 60, karts);
+          assert.ok(Number.isFinite(karts[i].x) && Number.isFinite(karts[i].z));
+        }
+      }
+      const meanPerTickMs = (performance.now() - t0) / 1200;
+      assert.ok(meanPerTickMs < 1.0, `Expected <1ms/tick, got ${meanPerTickMs.toFixed(3)}ms`);
+      assert.ok(karts.some((k) => k.lap >= 2), 'At least one kart should complete a lap within 1200 ticks');
+    });
+
+    await run('ArcadeHookDriver validates Demo 2 & sibling Arcade hooks + live WS race telemetry', async () => {
+      const brain = new BrainAdapter({ mode: 'local' });
+      const kartHook = JSON.parse(readFileSync(join(ROOT, 'demos', 'kart-racer', 'passport.json'), 'utf8'));
+      assert.equal(validatePassportHook(kartHook).ok, true);
+      const dec = await decideHookAction(kartHook, { rank: 2, gap_m: 6.0, next_curve: 0.1, boost_charge: 0.8 }, brain);
+      assert.equal(dec.ok, true);
+      assert.ok(kartHook.allowed_actions.includes(dec.action));
+
+      const dropsDir = process.env.PASSPORT_ARCADE_DROPS_DIR;
+      if (dropsDir && existsSync(dropsDir)) {
+        for (const f of readdirSync(dropsDir).filter((x) => x.endsWith('.json'))) {
+          const sidecar = JSON.parse(readFileSync(join(dropsDir, f), 'utf8'));
+          assert.equal(validatePassportHook(sidecar).ok, true, `Invalid hook ${f}`);
+          const d = await decideHookAction(sidecar, { rank: 2, gap_m: 4, next_curve: 0.2, boost_charge: 0.6 }, brain);
+          assert.equal(d.ok, true, `Driver failed on ${f}`);
+          assert.ok(sidecar.allowed_actions.includes(d.action), `Action ${d.action} not allowed in ${f}`);
+        }
+      }
+
+      const srvDir = join(tempRoot, 'live_race_srv');
+      const srv = await startPassportServer({ port: 0, baseDir: srvDir });
+      const client = new PassportClient(srv.wsUrl);
+      try {
+        await client.connect();
+        const regRes = await client._request({ type: 'register_hook', hook: kartHook });
+        assert.equal(regRes.ok, true);
+        const telRes = await client._request({
+          type: 'telemetry',
+          game_id: 'turbo_meadow_kart',
+          genre: 'kart_racer',
+          kart_id: 'ai_1',
+          lap: 1,
+          rank: 2,
+          gap_m: 5.5,
+          next_curve: 0.42,
+          boost_charge: 0.75,
+        });
+        assert.equal(telRes.ok, true);
+        assert.equal(telRes.strategy.line, 'apex_hug');
+        const traces = srv.runtime.traces.readTraces();
+        assert.ok(traces.some((t) => t.mode === 'dual_loop_realtime'));
       } finally {
         client.close();
         await srv.close();

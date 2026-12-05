@@ -108,18 +108,25 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     };
   }
 
-  // Gazebo skill request
-  if (/\bgazebo\b/i.test(low)) {
-    const distMatch = /(\d+)\s*(?:blocks?|meters?|m)\b/i.exec(low);
-    const dist = distMatch ? Math.max(4, Math.min(24, Number.parseInt(distMatch[1], 10))) : 10;
-    const tx = Math.round(playerPos[0] + lookDir[0] * dist) - 2;
-    const tz = Math.round(playerPos[2] + lookDir[2] * dist) - 5;
-    return {
-      action: 'execute_skill',
-      skill: 'build_garden_gazebo',
-      params: { origin: [Math.max(2, tx), 0, Math.max(2, tz)] },
-      model_id: 'local/spatial-planner-v0.1',
-    };
+  // Windmill / Treehouse / Bridge community skill requests
+  for (const [rx, skill] of [
+    [/\bwindmill\b/i, 'build_windmill'],
+    [/\btree\s*house\b/i, 'build_treehouse'],
+    [/\bbridge\b/i, 'build_bridge'],
+    [/\bgazebo\b/i, 'build_garden_gazebo'],
+  ]) {
+    if (rx.test(low)) {
+      const distMatch = /(\d+)\s*(?:blocks?|meters?|m)\b/i.exec(low);
+      const dist = distMatch ? Math.max(4, Math.min(24, Number.parseInt(distMatch[1], 10))) : 10;
+      const tx = Math.round(playerPos[0] + lookDir[0] * dist) - 3;
+      const tz = Math.round(playerPos[2] + lookDir[2] * dist) - 5;
+      return {
+        action: 'execute_skill',
+        skill,
+        params: { origin: [Math.max(2, tx), 0, Math.max(2, tz)] },
+        model_id: 'local/spatial-planner-v0.2',
+      };
+    }
   }
 
   // Mansion / house / cottage skill request
@@ -312,4 +319,94 @@ export class BrainAdapter {
       return null;
     }
   }
+
+  async planRaceStrategy(telemetry = {}) {
+    if (this.mode === 'ollama') {
+      const res = await this._tryOllamaRace(telemetry);
+      if (res) return res;
+    }
+    return planRaceStrategyLocal(telemetry);
+  }
+
+  async _tryOllamaRace(telemetry) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1200);
+      const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: this.ollamaModel,
+          stream: false,
+          format: 'json',
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Return strictly JSON: {"line":"inside"|"apex_hug"|"center"|"outside","aggression":0.2..1.0,"drift_style":"early"|"late"|"smooth"|"tight","boost_now":boolean,"banter":string}.',
+            },
+            { role: 'user', content: JSON.stringify(telemetry) },
+          ],
+        }),
+      });
+      clearTimeout(timer);
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      const parsed = JSON.parse(data?.message?.content || '{}');
+      if (parsed && parsed.line) {
+        return { ...parsed, model_id: `ollama/${this.ollamaModel}` };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+export function planRaceStrategyLocal(telemetry = {}) {
+  const rank = Number(telemetry.rank ?? 2);
+  const gapM = Number(telemetry.gap_m ?? 0);
+  const nextCurve = Number(telemetry.next_curve ?? 0);
+  const boostCharge = Number(telemetry.boost_charge ?? 0.5);
+  const curveMag = Math.abs(nextCurve);
+
+  if (curveMag >= 0.25) {
+    return {
+      line: 'apex_hug',
+      aggression: rank > 1 ? 0.88 : 0.72,
+      drift_style: curveMag > 0.38 ? 'early' : 'tight',
+      boost_now: false,
+      banter: nextCurve > 0 ? 'Clipping the inside apex!' : 'Power-sliding through the chicane!',
+      model_id: 'local/tactical-racer-v0.2',
+    };
+  }
+  if (rank > 1 && gapM >= 3.0) {
+    return {
+      line: 'inside',
+      aggression: 0.94,
+      drift_style: 'smooth',
+      boost_now: boostCharge >= 0.35,
+      banter: boostCharge >= 0.35 ? 'Nitro boost engaged — closing the gap!' : 'Drafting inside for the pass!',
+      model_id: 'local/tactical-racer-v0.2',
+    };
+  }
+  if (rank === 1) {
+    return {
+      line: 'center',
+      aggression: 0.62,
+      drift_style: 'smooth',
+      boost_now: boostCharge >= 0.78 && curveMag < 0.14,
+      banter: 'Holding clean defensive line in P1!',
+      model_id: 'local/tactical-racer-v0.2',
+    };
+  }
+  return {
+    line: 'outside',
+    aggression: 0.80,
+    drift_style: 'late',
+    boost_now: boostCharge >= 0.55 && curveMag < 0.15,
+    banter: 'Carrying exit speed down the straight!',
+    model_id: 'local/tactical-racer-v0.2',
+  };
 }
