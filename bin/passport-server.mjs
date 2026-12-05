@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectGlbBuffer, inspectGlbFile } from '../src/core/glb_inspector.mjs';
+import { diffWorldStates, VoxelWorld } from '../src/core/voxel_world.mjs';
 import { exportWorldToGlb, exportWorldToMtl, exportWorldToObj } from '../src/core/mesh_exporter.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
@@ -107,6 +108,7 @@ export async function startPassportServer(options = {}) {
             'GET /api/export-obj',
             'GET /api/export-mtl',
             'GET /api/export-glb',
+            'GET /api/diff',
             'POST /api/prompt',
             'POST /api/preview-skill',
             'POST /api/execute-skill',
@@ -159,6 +161,20 @@ export async function startPassportServer(options = {}) {
       }
       if (req.method === 'GET' && cleanUrl === '/api/backups') {
         return sendJson(200, { backups: runtime.backups.listBackups() });
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/diff') {
+        const fromParam = new URL(req.url, 'http://127.0.0.1').searchParams.get('from') || 'latest';
+        if (fromParam === 'empty') {
+          const diff = diffWorldStates(new VoxelWorld(), runtime.world);
+          return sendJson(200, { ok: true, from_backup_id: 'empty', ...diff });
+        }
+        const loaded = runtime.backups.loadBackup(fromParam);
+        if (!loaded.ok) {
+          const status = loaded.code === 'BACKUP_CHECKSUM_MISMATCH' || loaded.code === 'BACKUP_ZOBRIST_MISMATCH' ? 422 : 404;
+          return sendJson(status, loaded);
+        }
+        const diff = diffWorldStates(loaded.world, runtime.world);
+        return sendJson(200, { ok: true, from_backup_id: loaded.id, ...diff });
       }
       if (req.method === 'GET' && cleanUrl === '/api/pantry') {
         const q = new URL(req.url, 'http://127.0.0.1').searchParams.get('q') || '';

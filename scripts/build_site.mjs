@@ -165,7 +165,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.7.0 · 35 VOYAGER SKILLS · NL &amp; 1-CLICK VILLAGE COMPOSER · 503 PANTRY GLBs · GODOT 4.4.1 &amp; WEBGL</div>
+    <div class="ver-pill">v1.8.0 · 35 VOYAGER SKILLS · UNSLOTH SFT/DPO/GRPO RLVR COMPILER · WORLD DIFF API · TYPESCRIPT SDK</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -201,7 +201,7 @@ export function buildSite() {
       ${allSkillBadges}
     </div>
 
-    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.7.0)</h2>
+    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.8.0)</h2>
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
@@ -216,6 +216,7 @@ export function buildSite() {
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>
         <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 3 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>) with atomic rollback</strong></td></tr>
+        <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + <code>GET /api/diff</code> + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
       </tbody>
     </table>
 
@@ -223,7 +224,8 @@ export function buildSite() {
     <pre>node ./bin/passport-init.mjs /path/to/your-game-repo     # Godot 4.4+ / HTML5 / Unity
 node ./bin/passport-doctor.mjs /path/to/your-game-repo   # Verify hook, dispatch, adapter &amp; GLBs
 node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 35/35 Voyager skills to Godot 4 .GLB
-node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Export 4-building village GLB</pre>
+node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Export 4-building village GLB
+node ./bin/passport-rlvr-export.mjs --format all --out ./datasets      # Compile Unsloth SFT/DPO/GRPO JSONL</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {
     "wishsmith-passport": {

@@ -1,5 +1,10 @@
 # Changelog
 
+## `v1.8.0` — Unsloth RLVR Dataset Compiler (`passport-rlvr-export`), World Diff API (`GET /api/diff`) & Full TypeScript SDK (`types/index.d.ts`)
+- Added [`bin/passport-rlvr-export.mjs`](./bin/passport-rlvr-export.mjs) (`wishsmith-passport-rlvr` / `npm run export:rlvr`, wired into CI via `--verify-all`) compiling `wishsmith.passport_trace/1` trajectories (`212` canonical traces) into Unsloth/TRL-ready **ChatML SFT (`191` rows)**, **DPO preference pairs (`21` pairs with non-empty `blocked_codes`)**, and **GRPO online-reward prompts (`165` prompts)** for Session 2's `Wishsmith-GameCoder` trainer.
+- Added read-only `BackupManager.loadBackup()` (`src/core/backup_manager.mjs`), deterministic `diffWorldStates()` (`src/core/voxel_world.mjs`, re-exported from `src/index.mjs`), and `GET /api/diff?from=<backup_id|latest|empty>` on `bin/passport-server.mjs` without mutating backup manifest `restored` flags.
+- Added full TypeScript SDK declarations in [`types/index.d.ts`](./types/index.d.ts) (`package.json` `"types"` + `"exports"`) verified by `test/run_tests.mjs` **Suite 21** for **100% programmatic export parity** across all `47` symbols exported by `src/index.mjs`.
+
 ## `v1.7.0` — Natural-Language & 1-Click 4-Building Village Composer Across WebGL, CLI (`--theme`), Godot 4.4.1 & Unity
 - Added natural-language `compose_village` planning and schema validation (`src/brain/brain_adapter.mjs`, `src/protocol/passport_runtime.mjs`) mapping prompts like `"Compose a harbor town settlement"` or `"Build a medieval keep village"` cleanly across `cozy_meadow`, `medieval_keep`, and `harbor_town`.
 - Added `--theme <theme>` full-settlement export (`exportVillageToMesh`) to [`bin/passport-export.mjs`](./bin/passport-export.mjs) and upgraded `--verify-all` in CI to certify all **`35/35` Voyager skills** PLUS all **`3/3` 4-plot village themes** export into grounded Godot 4.4.1 `.glb` assets with `0` failures.

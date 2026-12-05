@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
 
-import { VoxelWorld } from '../src/core/voxel_world.mjs';
+import { VoxelWorld, diffWorldStates } from '../src/core/voxel_world.mjs';
 import { BackupManager } from '../src/core/backup_manager.mjs';
 import { validateBuildPlan } from '../src/core/doubt_kit_guard.mjs';
 import { PantryResolver } from '../src/core/pantry_resolver.mjs';
@@ -34,6 +34,7 @@ import { auditTraceFile } from '../bin/passport-replay.mjs';
 import { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from '../src/core/mesh_exporter.mjs';
 import { diagnoseProject } from '../bin/passport-doctor.mjs';
 import { exportAllSkills, exportSkillToMesh, exportVillageToMesh } from '../bin/passport-export.mjs';
+import { compileRlvrDatasets } from '../bin/passport-rlvr-export.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -807,6 +808,67 @@ async function main() {
       assert.equal(glbVillage.inspector.godot4_compatible, true);
       assert.equal(glbVillage.inspector.grounded_y0, true);
       assert.ok(glbVillage.stats.triangles > 800, `Expected >800 settlement triangles, got ${glbVillage.stats.triangles}`);
+    });
+
+    await run('Read-only loadBackup, diffWorldStates (/api/diff), RLVR SFT/DPO/GRPO compiler & 100% types/index.d.ts parity', async () => {
+      // 1. Read-only loadBackup + diffWorldStates + HTTP GET /api/diff
+      const srv = await startPassportServer({
+        port: 0,
+        backupDir: join(tempRoot, 'backups_diff'),
+        tracePath: join(tempRoot, 'traces_diff.jsonl'),
+      });
+      try {
+        const built = await srv.runtime.executeSkill('build_cottage', { origin: [16, 0, 16] });
+        assert.equal(built.ok, true);
+        const manifestBefore = srv.runtime.backups.listBackups();
+        assert.equal(manifestBefore[0].restored, false);
+
+        const loaded = srv.runtime.backups.loadBackup('latest');
+        assert.equal(loaded.ok, true);
+        assert.equal(loaded.block_count, 0);
+        assert.equal(srv.runtime.backups.listBackups()[0].restored, false, 'loadBackup must not mutate restored flag');
+
+        const localDiff = diffWorldStates(loaded.world, srv.runtime.world);
+        assert.equal(localDiff.identical, false);
+        assert.equal(localDiff.addedCount, srv.runtime.world.blockCount());
+        assert.equal(localDiff.removedCount, 0);
+
+        const diffRes = await fetch(`http://127.0.0.1:${srv.port}/api/diff?from=latest`);
+        assert.equal(diffRes.status, 200);
+        const diffJson = await diffRes.json();
+        assert.equal(diffJson.ok, true);
+        assert.equal(diffJson.identical, false);
+        assert.ok(diffJson.addedCount > 50);
+
+        const rb = srv.runtime.rollback(built.backup_id);
+        assert.equal(rb.ok, true);
+        const afterUndo = await (await fetch(`http://127.0.0.1:${srv.port}/api/diff?from=${encodeURIComponent(built.backup_id)}`)).json();
+        assert.equal(afterUndo.identical, true);
+        assert.equal(afterUndo.addedCount, 0);
+        assert.equal(afterUndo.removedCount, 0);
+      } finally {
+        await srv.close();
+      }
+
+      // 2. Unsloth ChatML SFT / DPO / GRPO compiler
+      const compiled = compileRlvrDatasets(join(ROOT, 'traces', 'passport_traces.jsonl'));
+      assert.equal(compiled.ok, true);
+      assert.ok(compiled.counts.chatml >= 150, `Expected >=150 ChatML SFT rows, got ${compiled.counts.chatml}`);
+      assert.ok(compiled.counts.dpo >= 20, `Expected >=20 DPO pairs, got ${compiled.counts.dpo}`);
+      assert.ok(compiled.counts.grpo >= 150, `Expected >=150 GRPO prompts, got ${compiled.counts.grpo}`);
+      for (const pair of compiled.dpo) {
+        assert.notEqual(pair.chosen, pair.rejected, 'DPO pair must have distinct chosen vs rejected actions');
+        assert.ok(pair.metadata.blocked_codes.length > 0);
+      }
+      JSON.parse(compiled.chatml[0].messages[2].content);
+
+      // 3. 100% programmatic export parity between src/index.mjs and types/index.d.ts
+      const sdkMod = await import('../src/index.mjs');
+      const dtsText = readFileSync(join(ROOT, 'types', 'index.d.ts'), 'utf8');
+      for (const exportName of Object.keys(sdkMod)) {
+        const declared = new RegExp(`\\b${exportName}\\b`).test(dtsText);
+        assert.equal(declared, true, `Missing TypeScript declaration for export '${exportName}' in types/index.d.ts`);
+      }
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

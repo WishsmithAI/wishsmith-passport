@@ -114,6 +114,7 @@ node ./bin/passport-init.mjs /path/to/your-game-repo
 node ./bin/passport-doctor.mjs /path/to/your-game-repo
 node ./bin/passport-export.mjs --skill build_mansion --out ./mansion.glb
 node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval_village.glb
+node ./bin/passport-rlvr-export.mjs --format all --out ./datasets
 ```
 
 Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, validates Godot 4.4.1 `.glb` compatibility (rejecting Draco/quantization), and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server. Demo 1 also exports any co-built voxel scene directly to centered/grounded binary `.glb` or face-culled Wavefront `.obj` / `.mtl` via **Export .GLB**, **Export .OBJ**, `GET /api/export-glb`, or `GET /api/export-obj`.
@@ -163,7 +164,7 @@ When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmit
 ## Drop-In Engine Adapters & Protocol Specs
 
 - **Formal Protocol Spec (`v1.0.0`):** [`docs/PASSPORT_PROTOCOL_V1.md`](./docs/PASSPORT_PROTOCOL_V1.md)
-- **Web / Node (`src/index.mjs` barrel):** [`adapters/web/passport-client.mjs`](./adapters/web/passport-client.mjs)
+- **Web / Node / TypeScript (`src/index.mjs` + `types/index.d.ts`):** [`adapters/web/passport-client.mjs`](./adapters/web/passport-client.mjs) · `GET /api/diff` (`diffWorldStates`) · `wishsmith-passport-rlvr` Unsloth SFT/DPO/GRPO dataset compiler
 - **Godot 4.4+:** [`adapters/godot4/PassportClient.gd`](./adapters/godot4/PassportClient.gd) + [`docs/GODOT4_PROTOCOL31_BRIDGE.md`](./docs/GODOT4_PROTOCOL31_BRIDGE.md) (live Godot 4.4.1 headless WS E2E verified via `node ./test/e2e_godot4_ws.mjs`)
 - **Unity:** [`adapters/unity/PassportClient.cs`](./adapters/unity/PassportClient.cs)
 - **Hook Contract:** [`demos/voxel-sandbox/passport.json`](./demos/voxel-sandbox/passport.json) (`wishsmith.passport_hook/1`)

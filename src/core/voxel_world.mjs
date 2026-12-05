@@ -275,3 +275,80 @@ export class VoxelWorld {
     return VoxelWorld.deserialize(this.serialize());
   }
 }
+
+function normalizeStateForDiff(worldOrSnap) {
+  if (!worldOrSnap) {
+    return { blocks: new Map(), entities: new Map(), zobrist: '0000000000000000' };
+  }
+  const blocks = new Map();
+  const rawBlocks = typeof worldOrSnap.getNonAirBlocks === 'function'
+    ? worldOrSnap.getNonAirBlocks()
+    : (worldOrSnap.blocks || []);
+  for (const b of rawBlocks) {
+    const [x, y, z, kind] = Array.isArray(b) ? b : [b.x, b.y, b.z, b.kind];
+    if (kind > 0) blocks.set(`${x},${y},${z}`, [x, y, z, kind]);
+  }
+  const entities = new Map();
+  const rawEnts = worldOrSnap.entities instanceof Map
+    ? [...worldOrSnap.entities.values()]
+    : (worldOrSnap.entities || []);
+  for (const ent of rawEnts) {
+    if (ent?.id) entities.set(ent.id, ent);
+  }
+  const zobrist = typeof worldOrSnap.zobristHex === 'function'
+    ? worldOrSnap.zobristHex()
+    : (worldOrSnap.zobrist_hash || '0000000000000000');
+  return { blocks, entities, zobrist };
+}
+
+/** Computes a bounded, deterministic block + entity diff between two world states. */
+export function diffWorldStates(beforeWorldOrSnap, afterWorldOrSnap, { sampleLimit = 64 } = {}) {
+  const before = normalizeStateForDiff(beforeWorldOrSnap);
+  const after = normalizeStateForDiff(afterWorldOrSnap);
+  let addedCount = 0;
+  let removedCount = 0;
+  let changedCount = 0;
+  const sampleOps = [];
+
+  for (const [key, [x, y, z, kindAfter]] of after.blocks) {
+    const prev = before.blocks.get(key);
+    if (!prev) {
+      addedCount++;
+      if (sampleOps.length < sampleLimit) sampleOps.push({ op: 'add', x, y, z, from: 0, to: kindAfter });
+    } else if (prev[3] !== kindAfter) {
+      changedCount++;
+      if (sampleOps.length < sampleLimit) sampleOps.push({ op: 'replace', x, y, z, from: prev[3], to: kindAfter });
+    }
+  }
+  for (const [key, [x, y, z, kindBefore]] of before.blocks) {
+    if (!after.blocks.has(key)) {
+      removedCount++;
+      if (sampleOps.length < sampleLimit) sampleOps.push({ op: 'remove', x, y, z, from: kindBefore, to: 0 });
+    }
+  }
+
+  const entitiesAdded = [...after.entities.keys()].filter((id) => !before.entities.has(id));
+  const entitiesRemoved = [...before.entities.keys()].filter((id) => !after.entities.has(id));
+  const netDelta = after.blocks.size - before.blocks.size;
+  const identical =
+    addedCount === 0 &&
+    removedCount === 0 &&
+    changedCount === 0 &&
+    entitiesAdded.length === 0 &&
+    entitiesRemoved.length === 0;
+
+  return {
+    identical,
+    beforeBlocks: before.blocks.size,
+    afterBlocks: after.blocks.size,
+    addedCount,
+    removedCount,
+    changedCount,
+    netDelta,
+    zobristFrom: before.zobrist,
+    zobristTo: after.zobrist,
+    entitiesAdded,
+    entitiesRemoved,
+    sampleOps,
+  };
+}

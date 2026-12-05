@@ -122,7 +122,7 @@ export class BackupManager {
     }
   }
 
-  restoreBackup(backupId = 'latest') {
+  _verifyBackupEntry(backupId = 'latest') {
     const manifest = this._readManifest();
     if (manifest.entries.length === 0) {
       return { ok: false, code: 'NO_BACKUP_FOUND', error: 'No backups exist yet.' };
@@ -169,19 +169,35 @@ export class BackupManager {
       };
     }
 
-    entry.restored = true;
-    this._writeManifestAtomic(manifest);
-
     return {
       ok: true,
-      id: entry.id,
-      sha256: actualSha,
-      bytes: Buffer.byteLength(raw, 'utf8'),
-      zobrist_hash: rebuilt.zobristHex(),
-      canonical_sha256: rebuilt.canonicalStateSha256(),
-      block_count: rebuilt.blockCount(),
-      entity_count: rebuilt.entities.size,
-      world: rebuilt,
+      manifest,
+      entry,
+      payload: {
+        ok: true,
+        id: entry.id,
+        sha256: actualSha,
+        bytes: Buffer.byteLength(raw, 'utf8'),
+        zobrist_hash: rebuilt.zobristHex(),
+        canonical_sha256: rebuilt.canonicalStateSha256(),
+        block_count: rebuilt.blockCount(),
+        entity_count: rebuilt.entities.size,
+        world: rebuilt,
+      },
     };
+  }
+
+  /** Read-only verified snapshot load (does not alter manifest restored flags). */
+  loadBackup(backupId = 'latest') {
+    const res = this._verifyBackupEntry(backupId);
+    return res.ok ? res.payload : res;
+  }
+
+  restoreBackup(backupId = 'latest') {
+    const res = this._verifyBackupEntry(backupId);
+    if (!res.ok) return res;
+    res.entry.restored = true;
+    this._writeManifestAtomic(res.manifest);
+    return res.payload;
   }
 }

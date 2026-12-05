@@ -1,0 +1,349 @@
+/**
+ * TypeScript SDK declarations for Wishsmith Agent Passport (wishsmith.passport/1)
+ */
+
+export type Vec3 = [number, number, number];
+export type CardinalSide = 'north' | 'south' | 'east' | 'west';
+
+export interface MaterialDef {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface VoxelOp {
+  x: number;
+  y: number;
+  z: number;
+  kind: number;
+}
+
+export interface EntitySpec {
+  id: string;
+  asset_id: string;
+  pos: Vec3;
+  yaw?: number;
+  bbox_m?: Vec3;
+  has_glb?: boolean;
+  [key: string]: unknown;
+}
+
+export interface Bounds3D {
+  min: Vec3;
+  max: Vec3;
+}
+
+export interface BlueprintRecord {
+  id: string;
+  skill: string;
+  params: Record<string, unknown>;
+  bounds: Bounds3D;
+  blocks: Array<[number, number, number, number]>;
+  entityIds: string[];
+}
+
+export interface SerializedWorld {
+  width: number;
+  depth: number;
+  height: number;
+  zobrist_hash: string;
+  player: { pos: Vec3; lookDir: Vec3 };
+  spawnPads: Array<{ x: number; z: number; radius: number }>;
+  blocks: Array<[number, number, number, number]>;
+  blueprints: BlueprintRecord[];
+  entities: EntitySpec[];
+}
+
+export interface DiffEntry {
+  op: 'add' | 'remove' | 'replace';
+  x: number;
+  y: number;
+  z: number;
+  from: number;
+  to: number;
+}
+
+export interface WorldDiffResult {
+  identical: boolean;
+  beforeBlocks: number;
+  afterBlocks: number;
+  addedCount: number;
+  removedCount: number;
+  changedCount: number;
+  netDelta: number;
+  zobristFrom: string;
+  zobristTo: string;
+  entitiesAdded: string[];
+  entitiesRemoved: string[];
+  sampleOps: DiffEntry[];
+}
+
+export declare const GRID_W: number;
+export declare const GRID_D: number;
+export declare const GRID_H: number;
+export declare const VOXEL_SIZE_M: number;
+export declare const KIND_MAX: number;
+export declare const MATERIALS: Record<number, MaterialDef>;
+export declare const MATERIAL_BY_NAME: Record<string, number>;
+
+export declare class TokenBucket {
+  constructor(ratePerSec?: number, burst?: number);
+  ratePerSec: number;
+  burst: number;
+  tokens: number;
+  lastMs: number;
+  refill(nowMs?: number): void;
+  tryConsume(count?: number, nowMs?: number): boolean;
+}
+
+export declare class VoxelWorld {
+  constructor(opts?: { width?: number; depth?: number; height?: number });
+  width: number;
+  depth: number;
+  height: number;
+  cells: Uint8Array;
+  zobrist: bigint;
+  nonAirCount: number;
+  player: { pos: Vec3; lookDir: Vec3 };
+  spawnPads: Array<{ x: number; z: number; radius: number }>;
+  blueprints: Map<string, BlueprintRecord>;
+  entities: Map<string, EntitySpec>;
+  rateLimiter: TokenBucket;
+  inBounds(x: number, y: number, z: number): boolean;
+  getBlock(x: number, y: number, z: number): number;
+  setBlock(x: number, y: number, z: number, kind: number): boolean;
+  hasFaceNeighbor(x: number, y: number, z: number): boolean;
+  isInPlayerColumn(x: number, z: number): boolean;
+  isOnSpawnPad(x: number, z: number): boolean;
+  checkRules(op: VoxelOp, opts?: { ignoreR6?: boolean }): { ok: boolean; code?: string; detail?: string };
+  blockCount(): number;
+  zobristHex(): string;
+  getNonAirBlocks(): Array<[number, number, number, number]>;
+  serialize(): SerializedWorld;
+  canonicalStateSha256(): string;
+  static deserialize(data: SerializedWorld): VoxelWorld;
+  clone(): VoxelWorld;
+}
+
+export declare function diffWorldStates(
+  beforeWorldOrSnap: VoxelWorld | SerializedWorld | null,
+  afterWorldOrSnap: VoxelWorld | SerializedWorld | null,
+  opts?: { sampleLimit?: number }
+): WorldDiffResult;
+
+export interface BackupResult {
+  ok: boolean;
+  id?: string;
+  sha256?: string;
+  bytes?: number;
+  zobrist_hash?: string;
+  canonical_sha256?: string;
+  block_count?: number;
+  entity_count?: number;
+  world?: VoxelWorld;
+  code?: string;
+  error?: string;
+}
+
+export declare class BackupManager {
+  constructor(baseDir: string);
+  baseDir: string;
+  backupsDir: string;
+  manifestPath: string;
+  listBackups(): Array<Record<string, unknown>>;
+  createBackup(world: VoxelWorld, opts?: { reason?: string; opId?: string; note?: string }): BackupResult;
+  loadBackup(backupId?: string): BackupResult;
+  restoreBackup(backupId?: string): BackupResult;
+}
+
+export interface GuardFinding {
+  severity: string;
+  code: string;
+  detail: string;
+  location?: unknown;
+}
+
+export declare function orderOpsBottomUpSupported(ops: VoxelOp[]): VoxelOp[];
+export declare function validateBuildPlan(
+  world: VoxelWorld,
+  rawOps: VoxelOp[],
+  entities?: EntitySpec[],
+  opts?: Record<string, unknown>
+): {
+  verdict: 'PASS' | 'BLOCK';
+  score: number;
+  findings: GuardFinding[];
+  removeOps: VoxelOp[];
+  orderedAddOps: VoxelOp[];
+};
+
+export declare const BUILTIN_PANTRY_ASSETS: Record<string, Record<string, unknown>>;
+export declare class PantryResolver {
+  constructor(opts?: { catalogPath?: string; customAssets?: Record<string, Record<string, unknown>> });
+  assets: Map<string, Record<string, unknown>>;
+  getAsset(assetId: string): Record<string, unknown> | null;
+  searchAssets(query?: string, opts?: { category?: string; limit?: number }): Array<Record<string, unknown>>;
+  resolvePlacement(assetId: string, pos: Vec3, opts?: { yaw?: number }): EntitySpec;
+}
+
+export declare class TraceExporter {
+  constructor(tracePath: string);
+  tracePath: string;
+  exportTrace(record: Record<string, unknown>): Record<string, unknown>;
+}
+
+export interface GlbInspection {
+  ok: boolean;
+  godot4_compatible?: boolean;
+  hasDraco?: boolean;
+  hasQuantization?: boolean;
+  triangles?: number;
+  minY?: number;
+  grounded_y0?: boolean;
+  bbox_m?: Vec3;
+  extensions?: string[];
+  error?: string;
+}
+
+export declare function inspectGlbBuffer(buf: Buffer): GlbInspection;
+export declare function inspectGlbFile(filePath: string): GlbInspection;
+
+export interface MeshExportStats {
+  blockCount: number;
+  totalCandidateFaces: number;
+  emittedFaces: number;
+  culledFaces: number;
+  cullRatioPct: number;
+  vertices: number;
+  triangles: number;
+  materialsUsed: string[];
+  boundsM: { min: Vec3; max: Vec3; size: Vec3 };
+  voxelSizeM: number;
+  zobrist: string | null;
+  bytes?: number;
+}
+
+export declare function exportWorldToMtl(opts?: { materials?: Record<number, MaterialDef> }): string;
+export declare function exportWorldToObj(
+  worldOrSnapshot: VoxelWorld | SerializedWorld,
+  opts?: { voxelSizeM?: number; mtllib?: string; objectName?: string; centerXZ?: boolean; groundToZero?: boolean }
+): { ok: boolean; objText: string; mtlText: string; stats: MeshExportStats };
+export declare function exportWorldToGlb(
+  worldOrSnapshot: VoxelWorld | SerializedWorld,
+  opts?: { voxelSizeM?: number; objectName?: string; centerXZ?: boolean; groundToZero?: boolean }
+): { ok: boolean; glbBuffer: Buffer; stats: MeshExportStats };
+
+export interface VillagePlotSpec {
+  agent_id: string;
+  yard_bounds: { min: [number, number]; max: [number, number] };
+  skill: string;
+  params: Record<string, unknown>;
+}
+export declare const VILLAGE_THEMES: Record<'cozy_meadow' | 'medieval_keep' | 'harbor_town', VillagePlotSpec[]>;
+
+export interface SkillCompileResult {
+  skill?: string;
+  blueprint_id?: string;
+  params?: Record<string, unknown>;
+  blocks: VoxelOp[];
+  entities: EntitySpec[];
+  bounds: Bounds3D;
+}
+
+export declare function lay_foundation(opts?: Record<string, unknown>): SkillCompileResult;
+export declare function build_walled_room(opts?: Record<string, unknown>): SkillCompileResult;
+export declare function build_gable_roof(opts?: Record<string, unknown>): SkillCompileResult;
+export declare function add_porch_or_balcony(opts?: Record<string, unknown>): SkillCompileResult;
+export declare function fence_pasture(opts?: Record<string, unknown>): SkillCompileResult;
+export declare function spawn_pantry_asset(opts?: Record<string, unknown>): EntitySpec;
+export declare function build_mansion(opts?: Record<string, unknown>): SkillCompileResult;
+export declare function patch_blueprint(
+  existingBp: BlueprintRecord,
+  patch: Record<string, unknown>,
+  resolver?: PantryResolver
+): { blueprint: BlueprintRecord; ops: VoxelOp[]; entities: EntitySpec[] };
+
+export declare const BUILTIN_PRIMITIVES: Record<string, (opts?: Record<string, unknown>) => SkillCompileResult | EntitySpec>;
+export declare class SkillRegistry {
+  constructor(opts?: { communityDir?: string; saveDir?: string; resolver?: PantryResolver });
+  listSkills(): Array<{ name: string; kind: string; description: string }>;
+  executeSkill(skillName: string, params?: Record<string, unknown>, blueprintId?: string | null): SkillCompileResult;
+  compileDeclarativeSkill(spec: Record<string, unknown>, params?: Record<string, unknown>, blueprintId?: string | null): SkillCompileResult;
+  saveCommunitySkill(spec: Record<string, unknown>, testOrigin?: Vec3): Record<string, unknown>;
+}
+
+export declare function planSpatialIntentLocal(promptText: string, worldContext?: Record<string, unknown>): Record<string, unknown>;
+export declare function planRaceStrategyLocal(telemetry?: Record<string, unknown>): Record<string, unknown>;
+export declare function sanitizeBuildIntent(raw: unknown, validSkillNames?: string[]): Record<string, unknown> | null;
+export declare function sanitizeRaceStrategy(raw: unknown): Record<string, unknown> | null;
+export declare class BrainAdapter {
+  constructor(opts?: { mode?: string; model?: string; endpoint?: string });
+  planBuildIntent(promptText: string, worldContext?: Record<string, unknown>, skillsList?: unknown[]): Promise<Record<string, unknown>>;
+  planRaceStrategy(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
+}
+
+export declare function validatePassportHook(hook: unknown): { ok: boolean; errors: string[] };
+export declare function decideHookAction(hook: Record<string, unknown>, telemetry?: Record<string, unknown>, brainAdapter?: BrainAdapter | null): Promise<Record<string, unknown>>;
+
+export declare function createCircuit(): Array<Record<string, number>>;
+export declare function sampleTrack(circuit: Array<Record<string, number>>, u: number): Record<string, number>;
+export declare function findNearestU(circuit: Array<Record<string, number>>, x: number, z: number): number;
+export declare function stepKartReflex(kart: Record<string, unknown>, circuit: Array<Record<string, number>>, strategy: Record<string, unknown>, dt: number, pack?: Array<Record<string, unknown>>): Record<string, unknown>;
+export declare function createRaceState(): { circuit: Array<Record<string, number>>; karts: Array<Record<string, unknown>> };
+
+export declare class CoopCoordinator {
+  constructor(runtime: PassportRuntime);
+  registerAgent(opts?: { agentId?: string; yardBounds?: { min: [number, number]; max: [number, number] }; ratePerSec?: number; burst?: number }): Record<string, unknown>;
+  listAgents(): Array<Record<string, unknown>>;
+  executeAgentSkill(agentId: string, skillName: string, params?: Record<string, unknown>, opts?: Record<string, unknown>): Record<string, unknown>;
+  undoAgent(agentId: string): Record<string, unknown>;
+  composeVillage(opts?: { theme?: string; plots?: VillagePlotSpec[] | null }): Record<string, unknown>;
+}
+
+export declare class PassportRuntime {
+  constructor(opts?: Record<string, unknown>);
+  world: VoxelWorld;
+  backups: BackupManager;
+  pantry: PantryResolver;
+  traces: TraceExporter;
+  skills: SkillRegistry;
+  brain: BrainAdapter;
+  coop: CoopCoordinator;
+  hooks: Map<string, Record<string, unknown>>;
+  onEvent(listener: (evt: Record<string, unknown>) => void): () => void;
+  getState(): Record<string, unknown>;
+  setPlayerState(opts?: { pos?: Vec3; lookDir?: Vec3 }): void;
+  previewSkill(skillName: string, params?: Record<string, unknown>): Record<string, unknown>;
+  executeSkill(skillName: string, params?: Record<string, unknown>, opts?: Record<string, unknown>): Record<string, unknown>;
+  executeRawOps(ops: VoxelOp[], entities?: EntitySpec[], opts?: Record<string, unknown>): Record<string, unknown>;
+  patchBlueprint(blueprintId: string, patch?: Record<string, unknown>, opts?: Record<string, unknown>): Record<string, unknown>;
+  rollback(backupId?: string): Record<string, unknown>;
+  handlePrompt(promptText: string, opts?: { playerPos?: Vec3 | null; lookDir?: Vec3 | null }): Promise<Record<string, unknown>>;
+  registerHook(hookJson: Record<string, unknown>): Record<string, unknown>;
+  handleRaceTelemetry(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
+}
+
+export declare function attachWebSocketServer(
+  httpServer: unknown,
+  handlers: { onConnection?: (socket: unknown) => void; onMessage?: (socket: unknown, msg: unknown) => void }
+): { clients: Set<unknown>; sendJson: (socket: unknown, data: unknown) => void; broadcast: (data: unknown) => void };
+
+export declare class PassportClient {
+  constructor(wsUrl?: string);
+  connect(timeoutMs?: number): Promise<Record<string, unknown>>;
+  on(eventType: string, cb: (msg: Record<string, unknown>) => void): () => void;
+  sendPrompt(prompt: string, opts?: { player_pos?: Vec3; look_dir?: Vec3 }): Promise<Record<string, unknown>>;
+  previewSkill(skill: string, params?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  executeSkill(skill: string, params?: Record<string, unknown>, opts?: { blueprint_id?: string; user_prompt?: string }): Promise<Record<string, unknown>>;
+  patchBlueprint(blueprint_id: string, patch?: Record<string, unknown>, user_prompt?: string): Promise<Record<string, unknown>>;
+  rollback(backup_id?: string): Promise<Record<string, unknown>>;
+  getState(): Promise<Record<string, unknown>>;
+  registerHook(hook: Record<string, unknown>): Promise<Record<string, unknown>>;
+  coopRegister(agent_id: string, yard_bounds: { min: [number, number]; max: [number, number] }): Promise<Record<string, unknown>>;
+  coopExecute(agent_id: string, skill: string, params?: Record<string, unknown>, opts?: { blueprint_id?: string; user_prompt?: string }): Promise<Record<string, unknown>>;
+  coopUndo(agent_id: string): Promise<Record<string, unknown>>;
+  coopList(): Promise<Record<string, unknown>>;
+  composeVillage(theme?: string, plots?: VillagePlotSpec[] | null): Promise<Record<string, unknown>>;
+  sendTelemetry(telemetry: Record<string, unknown>): Promise<Record<string, unknown>>;
+  close(): void;
+}
