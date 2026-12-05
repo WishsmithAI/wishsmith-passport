@@ -1,0 +1,19 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_animal_sanctuary",
+  "description": "13x6 timber animal sanctuary lodge with fenced meadow pasture, warm corner lanterns, and grounded red panda, koala, and capybara.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 6, "d": 6, "mat": "stone" } },
+    { "primitive": "build_walled_room", "args": { "offset": [0, 1, 0], "w": 6, "h": 4, "d": 6, "wall_mat": "oak_wall", "trim_mat": "dark_trim", "door_side": "east", "windows": true } },
+    { "primitive": "build_gable_roof", "args": { "offset": [0, 5, 0], "w": 6, "d": 6, "pitch": 1, "roof_mat": "cedar_roof", "gable_mat": "oak_wall", "chimney": false } },
+    { "primitive": "fence_pasture", "args": { "offset": [6, 0, 0], "w": 7, "d": 6, "gate_side": "south" } },
+    { "box": { "offset": [6, 2, 0], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [12, 2, 0], "size": [1, 1, 1], "kind": 11 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_red_panda", "offset": [8, 1, 2], "yaw": 0.4 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_koala", "offset": [10, 1, 2], "yaw": -0.35 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_capybara", "offset": [9, 1, 4], "yaw": 0.1 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

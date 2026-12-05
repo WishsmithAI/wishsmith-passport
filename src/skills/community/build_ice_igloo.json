@@ -1,0 +1,31 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_ice_igloo",
+  "description": "7x7 polar igloo shelter with stepped slate dome, doorway archway, summit beacon lantern, and two grounded arctic penguins.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 7, "d": 7, "mat": "stone" } },
+    { "box": { "offset": [1, 1, 1], "size": [5, 2, 1], "kind": 1 } },
+    { "box": { "offset": [1, 1, 2], "size": [1, 2, 3], "kind": 1 } },
+    { "box": { "offset": [5, 1, 2], "size": [1, 2, 3], "kind": 1 } },
+    { "box": { "offset": [1, 1, 5], "size": [2, 2, 1], "kind": 1 } },
+    { "box": { "offset": [4, 1, 5], "size": [2, 2, 1], "kind": 1 } },
+    { "box": { "offset": [3, 2, 5], "size": [1, 1, 1], "kind": 1 } },
+    { "box": { "offset": [2, 3, 1], "size": [3, 1, 1], "kind": 12 } },
+    { "box": { "offset": [2, 3, 5], "size": [3, 1, 1], "kind": 12 } },
+    { "box": { "offset": [1, 3, 2], "size": [1, 1, 3], "kind": 12 } },
+    { "box": { "offset": [5, 3, 2], "size": [1, 1, 3], "kind": 12 } },
+    { "box": { "offset": [2, 3, 2], "size": [3, 1, 1], "kind": 12 } },
+    { "box": { "offset": [2, 3, 4], "size": [3, 1, 1], "kind": 12 } },
+    { "box": { "offset": [2, 3, 3], "size": [1, 1, 1], "kind": 12 } },
+    { "box": { "offset": [4, 3, 3], "size": [1, 1, 1], "kind": 12 } },
+    { "box": { "offset": [2, 4, 3], "size": [3, 1, 1], "kind": 12 } },
+    { "box": { "offset": [3, 4, 2], "size": [1, 1, 1], "kind": 12 } },
+    { "box": { "offset": [3, 4, 4], "size": [1, 1, 1], "kind": 12 } },
+    { "box": { "offset": [3, 5, 3], "size": [1, 1, 1], "kind": 11 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_penguin", "offset": [1, 1, 6], "yaw": 0.3 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_penguin", "offset": [5, 1, 6], "yaw": -0.3 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

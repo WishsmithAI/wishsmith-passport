@@ -190,13 +190,43 @@ export class SkillRegistry {
       }
     }
 
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+    for (const b of blocks) {
+      if (b.x < minX) minX = b.x;
+      if (b.y < minY) minY = b.y;
+      if (b.z < minZ) minZ = b.z;
+      if (b.x > maxX) maxX = b.x;
+      if (b.y > maxY) maxY = b.y;
+      if (b.z > maxZ) maxZ = b.z;
+    }
+    if (!Number.isFinite(minX)) {
+      for (const e of entities) {
+        const [ex, ey, ez] = (e.pos || [ox, oy, oz]).map(Math.trunc);
+        if (ex < minX) minX = ex;
+        if (ey < minY) minY = ey;
+        if (ez < minZ) minZ = ez;
+        if (ex > maxX) maxX = ex;
+        if (ey > maxY) maxY = ey;
+        if (ez > maxZ) maxZ = ez;
+      }
+    }
+    if (!Number.isFinite(minX)) {
+      minX = ox; minY = oy; minZ = oz;
+      maxX = ox; maxY = oy; maxZ = oz;
+    }
+
     return {
       skill: spec.name,
       blueprint_id: blueprintId || `bp_${spec.name}_${Date.now()}`,
       params: merged,
       blocks,
       entities,
-      bounds: { min: [ox, oy, oz], max: [ox + 8, oy + 8, oz + 8] },
+      bounds: { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] },
     };
   }
 

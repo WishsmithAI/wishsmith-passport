@@ -25,6 +25,12 @@ export const VILLAGE_THEMES = {
     { agent_id: 'cafe_chef', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_food_cafe', params: { origin: [48, 0, 8] } },
     { agent_id: 'bridge_mason', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_stone_arch_bridge', params: { origin: [6, 0, 28] } },
   ],
+  enchanted_sanctuary: [
+    { agent_id: 'sanctuary_keeper', yard_bounds: { min: [2, 4], max: [20, 22] }, skill: 'build_animal_sanctuary', params: { origin: [5, 0, 8] } },
+    { agent_id: 'dragon_tamer', yard_bounds: { min: [24, 4], max: [42, 22] }, skill: 'build_dragon_roost', params: { origin: [28, 0, 8] } },
+    { agent_id: 'pond_gardener', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_koi_pond', params: { origin: [48, 0, 8] } },
+    { agent_id: 'apiary_keeper', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_beehive_apiary', params: { origin: [6, 0, 28] } },
+  ],
 };
 
 export class CoopCoordinator {

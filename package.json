@@ -1,6 +1,6 @@
 {
   "name": "wishsmith-passport",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Universal wishsmith.passport/1 runtime: Voyager executable spatial skill library with atomic SHA-256 backup/rollback and 60 Hz real-time AI co-play.",
   "type": "module",
   "main": "./src/index.mjs",

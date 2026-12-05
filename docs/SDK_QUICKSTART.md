@@ -49,7 +49,8 @@ const { glbBuffer, stats } = exportWorldToGlb(rt.world, { objectName: 'player_ma
 console.log(`GLB ready: ${stats.triangles} tris, ${stats.bytes} bytes`);
 
 // 4. Transactional 4-plot settlement + byte-identical undo
-const village = rt.coop.composeVillage({ theme: 'medieval_keep' });
+// Themes: 'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary'
+const village = rt.coop.composeVillage({ theme: 'enchanted_sanctuary' });
 rt.rollback(village.pre_village_backup_id);
 ```
 

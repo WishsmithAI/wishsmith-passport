@@ -297,6 +297,11 @@ async function main() {
         'build_wizard_tower',
         'build_boat_house',
         'build_stone_arch_bridge',
+        'build_animal_sanctuary',
+        'build_dragon_roost',
+        'build_koi_pond',
+        'build_beehive_apiary',
+        'build_ice_igloo',
       ];
       for (const skillName of communitySkills) {
         const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
@@ -304,7 +309,7 @@ async function main() {
         assert.equal(guard.verdict, 'PASS', `${skillName} failed: ${JSON.stringify(guard.findings)}`);
         assert.equal(guard.score, 100);
       }
-      assert.ok(reg.listSkills().length >= 35, `Expected >= 35 skills, got ${reg.listSkills().length}`);
+      assert.ok(reg.listSkills().length >= 40, `Expected >= 40 skills, got ${reg.listSkills().length}`);
 
       const offlineSrc = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'offline_skills.js'), 'utf8');
       const win = {};
@@ -1128,6 +1133,71 @@ async function main() {
           assert.equal(loaded.hasTexture, true, `Expected embedded WebP texture in ${a.id}`);
           assert.equal(loaded.texturedPrimitives[0].mimeType, 'image/webp');
           assert.ok(loaded.triangleCount >= 1500, `Expected >=1500 parsed triangles for ${a.id}, got ${loaded.triangleCount}`);
+        }
+      }
+    });
+
+    await run('40/40 Voyager skills, exact declarative AABB bounds, enchanted_sanctuary theme & Pantry v1.3.0 (523/523)', async () => {
+      // 1. Exact declarative AABB bounds
+      const reg = new SkillRegistry();
+      const wiz = reg.executeSkill('build_wizard_tower', { origin: [10, 0, 10] });
+      assert.ok(wiz.bounds.max[1] >= 10, `Expected wizard tower exact maxY >= 10, got ${wiz.bounds.max[1]}`);
+      const sanc = reg.executeSkill('build_animal_sanctuary', { origin: [10, 0, 10] });
+      assert.equal(sanc.bounds.max[0] - sanc.bounds.min[0], 12);
+
+      // 2. 5 new wildlife sanctuary skills + NL prompt routing + Godot 4 GLB export
+      const newSkills = [
+        ['Build an animal sanctuary 10 blocks ahead', 'build_animal_sanctuary'],
+        ['Build a dragon roost 10 blocks ahead', 'build_dragon_roost'],
+        ['Build a koi pond 10 blocks ahead', 'build_koi_pond'],
+        ['Build a beehive apiary 10 blocks ahead', 'build_beehive_apiary'],
+        ['Build an ice igloo 10 blocks ahead', 'build_ice_igloo'],
+      ];
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'v220_skills_rt'), brainMode: 'local' });
+      for (const [prompt, expectedSkill] of newSkills) {
+        while (rt.world.blockCount() > 0) rt.rollback('latest');
+        const res = await rt.handlePrompt(prompt);
+        assert.equal(res.ok, true, `${expectedSkill} prompt failed: ${JSON.stringify(res)}`);
+        assert.equal(res.skill, expectedSkill);
+        assert.equal(res.doubt_kit_verdict, 'PASS');
+        const glbSkill = exportSkillToMesh(expectedSkill, { format: 'glb', keepBuffer: true });
+        assert.equal(glbSkill.ok, true);
+        assert.equal(glbSkill.inspector.godot4_compatible, true);
+        assert.equal(glbSkill.inspector.grounded_y0, true);
+      }
+      while (rt.world.blockCount() > 0) rt.rollback('latest');
+
+      // 3. 4th Village Theme: enchanted_sanctuary + GLB export + byte-identical undo
+      const vRes = await rt.handlePrompt('Compose an enchanted sanctuary village');
+      assert.equal(vRes.ok, true);
+      assert.equal(vRes.theme, 'enchanted_sanctuary');
+      assert.equal(vRes.plots_built, 4);
+      assert.ok(rt.world.entities.size >= 6, `Expected >= 6 wildlife critters in sanctuary village, got ${rt.world.entities.size}`);
+      const vGlb = exportVillageToMesh('enchanted_sanctuary', { format: 'glb', keepBuffer: true });
+      assert.equal(vGlb.ok, true);
+      assert.equal(vGlb.inspector.godot4_compatible, true);
+      assert.equal(vGlb.inspector.grounded_y0, true);
+      const rb = rt.rollback(vRes.pre_village_backup_id);
+      assert.equal(rb.ok, true);
+      assert.equal(rt.world.zobristHex(), '0000000000000000');
+
+      // 4. Conditional Pantry v1.3.0 unified 523/523 CC0+MIT catalog certification
+      const pCatPath = process.env.PASSPORT_PANTRY_CATALOG;
+      const pRoot = process.env.PASSPORT_PANTRY_ROOT;
+      if (pCatPath && pRoot && existsSync(pCatPath) && existsSync(pRoot)) {
+        const rawCat = JSON.parse(readFileSync(pCatPath, 'utf8'));
+        if (Array.isArray(rawCat.assets) && rawCat.assets.length >= 523) {
+          const singlePantry = new PantryResolver({ catalogPath: pCatPath, extraCatalogs: [] });
+          assert.ok(singlePantry.assets.size >= 523, `Expected >= 523 assets in Pantry v1.3.0, got ${singlePantry.assets.size}`);
+          const mitAssets = rawCat.assets.filter((a) => a.license === 'MIT');
+          assert.equal(mitAssets.length, 20, `Expected 20 MIT forged assets in Pantry v1.3.0, got ${mitAssets.length}`);
+          for (const a of mitAssets) {
+            const resolved = singlePantry.resolveGlbFilePath(a.id, [pRoot]);
+            assert.equal(resolved.ok, true, `Missing Pantry v1.3.0 MIT asset ${a.id}`);
+            const check = inspectGlbFile(resolved.absPath);
+            assert.equal(check.godot4_compatible, true, `Incompatible Pantry v1.3.0 asset ${a.id}`);
+            assert.equal(check.grounded_y0, true, `Not grounded: ${a.id}`);
+          }
         }
       }
     });

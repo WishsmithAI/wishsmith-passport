@@ -35,7 +35,7 @@ const ANIMAL_PATTERNS = [
 ];
 
 const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);
-const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town']);
+const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary']);
 const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
 const VALID_DRIFT_STYLES = new Set(['early', 'late', 'smooth', 'tight']);
 
@@ -189,11 +189,13 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
   }
 
   // Multi-building settlement / themed village composition cues
-  if (/\b(?:compose|build|create|make)\b.*\b(?:village|settlement|town)\b/i.test(low) || /\b(?:cozy\s*meadow|medieval\s*keep\s*village|harbor\s*town)\b/i.test(low)) {
+  if (/\b(?:compose|build|create|make)\b.*\b(?:village|settlement|town)\b/i.test(low) || /\b(?:cozy\s*meadow|medieval\s*keep\s*village|harbor\s*town|enchanted\s*sanctuary(?:\s*village)?)\b/i.test(low)) {
     const theme = /\b(medieval|keep|fortress|castle|dungeon|wizard)\b/i.test(low)
       ? 'medieval_keep'
       : /\b(harbor|port|coastal|dock|boat|lighthouse)\b/i.test(low)
       ? 'harbor_town'
+      : /\b(sanctuary|enchanted|wildlife|creature|critter)\b/i.test(low)
+      ? 'enchanted_sanctuary'
       : 'cozy_meadow';
     return {
       action: 'compose_village',
@@ -202,8 +204,13 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     };
   }
 
-  // Community skill requests (35 total Voyager skills)
+  // Community skill requests (40 total Voyager skills)
   for (const [rx, skill] of [
+    [/\b(?:animal\s*)?sanctuary\b/i, 'build_animal_sanctuary'],
+    [/\bdragon\s*roost\b/i, 'build_dragon_roost'],
+    [/\bkoi\s*pond\b|\bgarden\s*pond\b/i, 'build_koi_pond'],
+    [/\b(?:bee\s*hive|apiary)\b/i, 'build_beehive_apiary'],
+    [/\b(?:ice\s*)?igloo\b/i, 'build_ice_igloo'],
     [/\b(?:stone\s+)?arch\s+bridge\b|\bstone\s+bridge\b/i, 'build_stone_arch_bridge'],
     [/\bdungeon\s*gate\b|\bfortress\s*gate\b/i, 'build_dungeon_gate'],
     [/\b(?:food\s*)?(?:cafe|bistro|coffee\s*shop|patisserie)\b/i, 'build_food_cafe'],

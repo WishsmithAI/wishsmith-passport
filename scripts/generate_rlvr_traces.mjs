@@ -59,6 +59,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       'Build a wizard tower 10 blocks ahead',
       'Build a boat house 10 blocks ahead',
       'Build a stone arch bridge 10 blocks ahead',
+      'Build an animal sanctuary 10 blocks ahead',
+      'Build a dragon roost 10 blocks ahead',
+      'Build a koi pond 10 blocks ahead',
+      'Build a beehive apiary 10 blocks ahead',
+      'Build an ice igloo 10 blocks ahead',
       'Build a 1-story wooden mansion 12 blocks ahead with 2 horses, 2 llamas, a pig, and a zebra in a fenced yard',
     ];
 
@@ -111,6 +116,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       ['build_wizard_tower', { origin: [14, 0, 18] }],
       ['build_boat_house', { origin: [14, 0, 18] }],
       ['build_stone_arch_bridge', { origin: [14, 0, 18] }],
+      ['build_animal_sanctuary', { origin: [14, 0, 18] }],
+      ['build_dragon_roost', { origin: [14, 0, 18] }],
+      ['build_koi_pond', { origin: [14, 0, 18] }],
+      ['build_beehive_apiary', { origin: [14, 0, 18] }],
+      ['build_ice_igloo', { origin: [14, 0, 18] }],
     ];
 
     for (const [skill, params] of directSkills) {
@@ -147,8 +157,8 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
     rt.executeSkill('build_cottage', { origin: [10, 0, 10] }, { userPrompt: 'critic-repaired cottage safe distance from player', modelId: 'voyager-critic/repaired-2' });
     rt.rollback('latest');
 
-    // Curated 4-building transactional settlement compositions across all 3 themes
-    for (const theme of ['cozy_meadow', 'medieval_keep', 'harbor_town']) {
+    // Curated 4-building transactional settlement compositions across all 4 themes
+    for (const theme of ['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary']) {
       rt.world = new rt.world.constructor();
       const vRes = rt.coop.composeVillage({ theme });
       if (vRes.ok && vRes.pre_village_backup_id) {

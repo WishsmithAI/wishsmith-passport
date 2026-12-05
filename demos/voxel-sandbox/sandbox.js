@@ -18,6 +18,7 @@
   const btnVillageTheme = document.getElementById('btn-village-theme');
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
+  const skillFilter = document.getElementById('skill-filter');
 
   const MATERIAL_COLORS = {
     1: [0.55, 0.60, 0.68], // stone
@@ -70,6 +71,11 @@
     { name: 'build_wizard_tower', kind: 'community', description: '5x5 arcane stone spire tower with beacon lantern.' },
     { name: 'build_boat_house', kind: 'community', description: '7x8 waterside oak boathouse with mooring dock & lanterns.' },
     { name: 'build_stone_arch_bridge', kind: 'community', description: '9x5 stepped stone arch bridge with parapets & lanterns.' },
+    { name: 'build_animal_sanctuary', kind: 'community', description: '13x6 timber animal sanctuary lodge & pasture with red panda, koala & capybara.' },
+    { name: 'build_dragon_roost', kind: 'community', description: '7x7 basalt dragon roost with stepped parapet beacon & baby dragon.' },
+    { name: 'build_koi_pond', kind: 'community', description: '7x7 tranquil garden koi pond with plank footbridge, axolotl & rain frog.' },
+    { name: 'build_beehive_apiary', kind: 'community', description: '7x6 fenced garden apiary meadow with golden hives, bee & fox.' },
+    { name: 'build_ice_igloo', kind: 'community', description: '7x7 polar igloo shelter with stepped slate dome & two arctic penguins.' },
   ];
 
   // World & visual state
@@ -111,7 +117,11 @@
 
   function renderSkillsDrawer() {
     skillsList.innerHTML = '';
-    for (const sk of state.skills) {
+    const q = (skillFilter?.value || '').trim().toLowerCase();
+    const list = q
+      ? state.skills.filter((sk) => `${sk.name} ${sk.description || ''} ${sk.kind}`.toLowerCase().includes(q))
+      : state.skills;
+    for (const sk of list) {
       const div = document.createElement('div');
       div.className = 'skill-row';
       const title = document.createElement('strong');
@@ -661,6 +671,16 @@
   }
 
   const COMMUNITY_MATCHERS = [
+    [/\b(?:animal\s*)?sanctuary\b/i, 'build_animal_sanctuary'],
+    [/\bdragon\s*roost\b/i, 'build_dragon_roost'],
+    [/\bkoi\s*pond\b|\bgarden\s*pond\b/i, 'build_koi_pond'],
+    [/\b(?:bee\s*hive|apiary)\b/i, 'build_beehive_apiary'],
+    [/\b(?:ice\s*)?igloo\b/i, 'build_ice_igloo'],
+    [/\b(?:stone\s+)?arch\s+bridge\b|\bstone\s+bridge\b/i, 'build_stone_arch_bridge'],
+    [/\bdungeon\s*gate\b|\bfortress\s*gate\b/i, 'build_dungeon_gate'],
+    [/\b(?:food\s*)?(?:cafe|bistro|coffee\s*shop|patisserie)\b/i, 'build_food_cafe'],
+    [/\b(?:wizard|mage|arcane)\s*tower\b/i, 'build_wizard_tower'],
+    [/\bboat\s*house\b/i, 'build_boat_house'],
     [/\bwindmill\b/i, 'build_windmill'],
     [/\btree\s*house\b/i, 'build_treehouse'],
     [/\bbridge\b/i, 'build_bridge'],
@@ -988,6 +1008,12 @@
         { skill: 'build_food_cafe', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
         { skill: 'build_stone_arch_bridge', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
       ],
+      enchanted_sanctuary: [
+        { skill: 'build_animal_sanctuary', origin: [5, 0, 8], yard: [2, 4, 20, 22] },
+        { skill: 'build_dragon_roost', origin: [28, 0, 8], yard: [24, 4, 42, 22] },
+        { skill: 'build_koi_pond', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
+        { skill: 'build_beehive_apiary', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
+      ],
     };
     const plots = THEMES[theme] || THEMES.medieval_keep;
     state.previewBox = null;
@@ -1011,13 +1037,16 @@
       blueprints: structuredClone(state.blueprints),
     });
     const nextBps = [];
+    const nextEntities = [];
     for (let i = 0; i < plots.length; i++) {
       const tr = translateOfflineSkill(plots[i].skill, plots[i].origin);
       if (tr) {
         state.pendingOps.push(...tr.blocks);
+        if (Array.isArray(tr.entities)) nextEntities.push(...tr.entities);
         nextBps.push({ id: `bp_village_${theme}_${i}`, bounds: tr.bounds });
       }
     }
+    state.entities = nextEntities;
     state.blueprints = nextBps;
     state.backupId = `pre_village_${theme}`;
     state.zobrist = `village_${theme.slice(0, 8)}`;
@@ -1090,8 +1119,8 @@
     btnCoopVillage.addEventListener('click', runCoopVillage);
   }
   if (btnVillageTheme) {
-    const themeOrder = ['medieval_keep', 'harbor_town', 'cozy_meadow'];
-    const labels = { medieval_keep: 'Medieval', harbor_town: 'Harbor', cozy_meadow: 'Meadow' };
+    const themeOrder = ['medieval_keep', 'harbor_town', 'cozy_meadow', 'enchanted_sanctuary'];
+    const labels = { medieval_keep: 'Medieval', harbor_town: 'Harbor', cozy_meadow: 'Meadow', enchanted_sanctuary: 'Sanctuary' };
     let tIdx = 0;
     btnVillageTheme.addEventListener('click', () => {
       const theme = themeOrder[tIdx];
@@ -1100,6 +1129,9 @@
       btnVillageTheme.textContent = `Compose: ${labels[nextTheme]}`;
       composeVillage(theme);
     });
+  }
+  if (skillFilter) {
+    skillFilter.addEventListener('input', () => renderSkillsDrawer());
   }
 
   function exportBuildObj({ download = true } = {}) {
@@ -1329,7 +1361,7 @@
   }
 
   window.addEventListener('keydown', (e) => {
-    if (document.activeElement === promptInput) return;
+    if (document.activeElement === promptInput || document.activeElement === skillFilter) return;
     state.keys.add(e.key.toLowerCase());
     if (e.key === ' ' && state.player.y === 0) {
       state.player.y = 0.65;
