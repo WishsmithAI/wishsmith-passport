@@ -1,6 +1,7 @@
 node_modules/
 saves/
 appdata/
+site/
 .cache/
 .wishsmith-cache/
 .godot/

@@ -26,6 +26,8 @@ import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controlle
 import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
 import { PassportClient } from '../adapters/web/passport-client.mjs';
+import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
+import { CoopCoordinator } from '../src/protocol/coop_coordinator.mjs';
 import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
@@ -372,9 +374,32 @@ async function main() {
 
       const traceOut = join(tempRoot, 'rlvr_check.jsonl');
       const res = await generateRlvrTraces(traceOut);
-      assert.ok(res.total >= 60, `Expected >= 60 traces, got ${res.total}`);
-      assert.ok(res.passCount >= 40);
-      assert.ok(res.blockCount >= 15);
+      assert.ok(res.total >= 110, `Expected >= 110 traces, got ${res.total}`);
+      assert.ok(res.passCount >= 85);
+      assert.ok(res.blockCount >= 18);
+    });
+
+    await run('CoopCoordinator isolates multi-agent yards, blocks collisions, and rolls back cleanly', () => {
+      const coopDir = join(tempRoot, 'coop_srv');
+      const rt = new PassportRuntime({ baseDir: coopDir, brainMode: 'local' });
+      const coop = new CoopCoordinator(rt);
+      coop.registerAgent({ agentId: 'west_builder', yardBounds: { min: [4, 4], max: [26, 28] } });
+      coop.registerAgent({ agentId: 'east_builder', yardBounds: { min: [36, 4], max: [58, 28] } });
+
+      const wRes = coop.executeAgentSkill('west_builder', 'build_cottage', { origin: [8, 0, 8] });
+      assert.equal(wRes.ok, true);
+      const eRes = coop.executeAgentSkill('east_builder', 'build_windmill', { origin: [42, 0, 10] });
+      assert.equal(eRes.ok, true);
+
+      const badCross = coop.executeAgentSkill('west_builder', 'build_barn', { origin: [38, 0, 10] });
+      assert.equal(badCross.ok, false);
+      assert.equal(badCross.code, 'COOP-R2-YARD-VIOLATION');
+
+      const rbEast = coop.undoAgent('east_builder');
+      assert.equal(rbEast.ok, true);
+      const rbWest = coop.undoAgent('west_builder');
+      assert.equal(rbWest.ok, true);
+      assert.equal(rbWest.block_count, 0);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

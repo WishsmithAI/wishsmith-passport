@@ -122,3 +122,30 @@
 | **Brain Portability** | **93** | `75`-trace RLVR corpus exported cleanly for Session 2 `Wishsmith-GameCoder` training + 7 Arcade genres. |
 | **Fun Factor** | **95** | Rich architectural library (mansion, barn, lighthouse, watchtower, windmill, treehouse, bridge, cottage) + 60 Hz racer across WebGL & Godot 4.4.1. |
 | **Overall (`v0.4.0`)** | **95.6** | All axes `>= 93`. Ready for Milestone 5 planning! |
+
+---
+
+## `v0.5.0` — Milestone 5: 16-Genre / 45-Game Arcade Driver, Multi-Agent Co-Op Coordinator, Pages Hub & CI
+
+### Implemented & Verified
+- **Full 16-Genre / 45-Game Arcade Hook Driver (`src/dual_loop/arcade_hook_driver.mjs`):** Added strictly `allowed_actions`-constrained policies for `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, and `homeschool_portal` (45/45 Session 3 Arcade hooks verified).
+- **Multi-Agent Co-Op Coordinator (`src/protocol/coop_coordinator.mjs`):** Concurrent 1–4 agent yard isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, and per-agent SHA-256 rollback.
+- **110-Trace RLVR Corpus (`scripts/generate_rlvr_traces.mjs`):** Expanded to `110` verified `wishsmith.passport_trace/1` traces (`90` PASS across 15 Voyager skills, multi-agent co-op, & all 16 Arcade genres + `20` hard-negative `BLOCK` traps).
+- **GitHub Pages Hub & Free CI (`.github/workflows/ci.yml`, `pages.yml`, `scripts/build_site.mjs`):** Zero-CDN interactive showcase bundling both offline WebGL demos; site preview visually inspected.
+
+### Verification Evidence (`v0.5.0`)
+- `node ./test/run_tests.mjs`: `12/12` suites PASS (all 45 Session 3 Arcade hooks across 16 genres, 106-asset Pantry catalog, `CoopCoordinator`, 110-trace RLVR factory).
+- `node ./bin/passport-mcp.mjs --self-test`: PASS (`6` tools).
+- `node ./scripts/bench_passport.mjs`: `ok: true` (`0.0024 ms` 4-kart reflex, `1.98 ms` 10k Zobrist edits, `8.90 ms` SHA-256 backup+restore).
+- `wishsmith check` Web visual QA (`site/demos/voxel-sandbox` & `site/demos/kart-racer`): BOTH `PASS`.
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **98** | Multi-agent `COOP-R2-YARD-VIOLATION` yard isolation + `8.90 ms` atomic SHA-256 restore + `20` verified `BLOCK` traps. |
+| **Spatial Skill Quality** | **96** | `15/15` Voyager skills + concurrent multi-agent building without collisions. |
+| **60 FPS Co-Play Latency** | **97** | `0.0024 ms` 4-kart reflex tick across 5,000 simulated ticks. |
+| **Brain Portability** | **95** | `16/16` Arcade genres (`45/45` games) + `110`-trace RLVR dataset. |
+| **Fun Factor** | **96** | Live GitHub Pages showcase hub with instant playable WebGL demos + co-op agents! |
+| **Overall (`v0.5.0`)** | **96.4** | All axes `>= 95`. Ready for Milestone 6 (`passport-init` + live CC0 `.glb` Pantry streaming). |

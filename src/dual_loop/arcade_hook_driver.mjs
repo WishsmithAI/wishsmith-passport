@@ -189,6 +189,159 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
     };
   }
 
+  if (genre === 'maze_adventure') {
+    const action = telemetry.has_key && allowed.has('seek_exit')
+      ? 'seek_exit'
+      : !telemetry.has_key && allowed.has('seek_key')
+      ? 'seek_key'
+      : allowed.has('move_vector')
+      ? 'move_vector'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      move_vector: telemetry.goal_dir || [0, 0, -1],
+      ...(allowed.has('chat_callout') ? { callout: telemetry.has_key ? 'Heading for the exit gate!' : 'Searching for the temple key!' } : {}),
+    };
+  }
+
+  if (genre === 'fishing_pond') {
+    const action = telemetry.bite_active && allowed.has('reel_in')
+      ? 'reel_in'
+      : !telemetry.line_cast && allowed.has('cast_line')
+      ? 'cast_line'
+      : allowed.has('move_dock')
+      ? 'move_dock'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      cast_power: 0.72,
+      ...(allowed.has('chat_callout') ? { callout: telemetry.bite_active ? 'Fish on the line — reeling in!' : 'Casting toward the ripples!' } : {}),
+    };
+  }
+
+  if (genre === 'rhythm_beat') {
+    const laneIdx = Math.max(0, Math.min(3, Math.trunc(telemetry.next_lane ?? 1)));
+    const laneAct = `hit_lane_${laneIdx}`;
+    const action = allowed.has(laneAct) ? laneAct : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      lane: laneIdx,
+    };
+  }
+
+  if (genre === 'puzzle_sokoban') {
+    const dir = String(telemetry.next_step || 'step_up');
+    const action = allowed.has(dir)
+      ? dir
+      : allowed.has('step_up')
+      ? 'step_up'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      step: action,
+    };
+  }
+
+  if (genre === 'space_shooter') {
+    const action = telemetry.incoming_projectile && allowed.has('dodge_threat')
+      ? 'dodge_threat'
+      : telemetry.enemy_in_sight !== false && allowed.has('fire_laser')
+      ? 'fire_laser'
+      : allowed.has('move_vector')
+      ? 'move_vector'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      move_vector: telemetry.dodge_vec || [0.8, 0, 0],
+      ...(allowed.has('chat_callout') ? { callout: 'Evasive roll & laser barrage!' } : {}),
+    };
+  }
+
+  if (genre === 'glider_rings') {
+    const dy = Number(telemetry.ring_dy ?? 1.2);
+    const action = Math.abs(dy) < 0.4 && allowed.has('boost_glide')
+      ? 'boost_glide'
+      : dy >= 0 && allowed.has('pitch_up')
+      ? 'pitch_up'
+      : allowed.has('pitch_down')
+      ? 'pitch_down'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      pitch_delta: dy >= 0 ? 0.35 : -0.35,
+      ...(allowed.has('chat_callout') ? { callout: 'Threading the next sky ring!' } : {}),
+    };
+  }
+
+  if (genre === 'soccer_brawl') {
+    const action = telemetry.own_goal_threat && allowed.has('defend_goal')
+      ? 'defend_goal'
+      : telemetry.ball_close && allowed.has('dash_kick')
+      ? 'dash_kick'
+      : allowed.has('move_vector')
+      ? 'move_vector'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      move_vector: telemetry.ball_dir || [0, 0, -1],
+      ...(allowed.has('chat_callout') ? { callout: 'Lining up the power shot!' } : {}),
+    };
+  }
+
+  if (genre === 'voxel_builder_mini') {
+    const action = allowed.has('place_block')
+      ? 'place_block'
+      : allowed.has('select_material')
+      ? 'select_material'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      pos: telemetry.build_pos || [2, 0, 2],
+      material: Number(telemetry.material ?? 2),
+    };
+  }
+
+  if (genre === 'homeschool_portal') {
+    const action = telemetry.at_station && allowed.has('submit_choice')
+      ? 'submit_choice'
+      : allowed.has('walk_to_station')
+      ? 'walk_to_station'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      station_index: Number(telemetry.station_index ?? 0),
+      choice_index: Number(telemetry.best_choice ?? 0),
+      ...(allowed.has('chat_callout') ? { callout: 'Let us solve the next learning station!' } : {}),
+    };
+  }
+
   return {
     ok: true,
     game_id: hook.game_id,

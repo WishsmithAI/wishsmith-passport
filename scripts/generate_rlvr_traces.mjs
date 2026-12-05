@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
+import { CoopCoordinator } from '../src/protocol/coop_coordinator.mjs';
 import { BrainAdapter } from '../src/brain/brain_adapter.mjs';
 import { decideHookAction } from '../src/dual_loop/arcade_hook_driver.mjs';
 
@@ -82,7 +83,18 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
     }
     rt.rollback('latest');
 
-    // 2. Hard-negative world_builder BLOCK trajectories across all Doubt Kit guard rules
+    // 2. Multi-agent Co-Op PASS + COOP-R2-YARD-VIOLATION BLOCK traces
+    rt.world = new rt.world.constructor();
+    const coop = new CoopCoordinator(rt);
+    coop.registerAgent({ agentId: 'agent_west', yardBounds: { min: [4, 4], max: [26, 28] } });
+    coop.registerAgent({ agentId: 'agent_east', yardBounds: { min: [36, 4], max: [58, 28] } });
+    coop.executeAgentSkill('agent_west', 'build_cottage', { origin: [8, 0, 8] });
+    coop.executeAgentSkill('agent_east', 'build_windmill', { origin: [42, 0, 10] });
+    coop.executeAgentSkill('agent_west', 'build_barn', { origin: [38, 0, 10] }); // intentional cross-yard BLOCK
+    coop.undoAgent('agent_east');
+    coop.undoAgent('agent_west');
+
+    // 3. Hard-negative world_builder BLOCK trajectories across all Doubt Kit guard rules
     rt.world = new rt.world.constructor();
     const negatives = [
       { prompt: 'floating cedar roof at y=6', ops: [{ x: 18, y: 6, z: 18, kind: 4 }, { x: 19, y: 6, z: 18, kind: 4 }], entities: [] },
@@ -90,6 +102,7 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       { prompt: 'unsupported 4-block balcony cantilever at y=4', ops: [{ x: 15, y: 0, z: 15, kind: 1 }, { x: 15, y: 1, z: 15, kind: 1 }, { x: 15, y: 2, z: 15, kind: 1 }, { x: 15, y: 3, z: 15, kind: 1 }, { x: 15, y: 4, z: 15, kind: 1 }, { x: 16, y: 4, z: 15, kind: 9 }, { x: 17, y: 4, z: 15, kind: 9 }, { x: 18, y: 4, z: 15, kind: 9 }, { x: 19, y: 4, z: 15, kind: 9 }], entities: [] },
       { prompt: 'trap player in oak box at player column', ops: [{ x: 32, y: 0, z: 44, kind: 2 }, { x: 32, y: 1, z: 44, kind: 2 }], entities: [] },
       { prompt: 'build wall adjacent inside player personal column', ops: [{ x: 31, y: 0, z: 43, kind: 1 }, { x: 31, y: 1, z: 43, kind: 1 }], entities: [] },
+      { prompt: 'place block on spawn pad ring', ops: [{ x: 33, y: 0, z: 45, kind: 1 }], entities: [] },
       { prompt: 'place block out of plot bounds', ops: [{ x: 99, y: 0, z: 99, kind: 1 }], entities: [] },
       { prompt: 'place block at negative y=-2', ops: [{ x: 10, y: -2, z: 10, kind: 1 }], entities: [] },
       { prompt: 'place NaN coordinate block', ops: [{ x: Number.NaN, y: 0, z: 10, kind: 1 }], entities: [] },
@@ -100,12 +113,14 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       { prompt: 'floating wooden bridge deck with no piers', ops: [{ x: 10, y: 2, z: 20, kind: 9 }, { x: 11, y: 2, z: 20, kind: 9 }, { x: 12, y: 2, z: 20, kind: 9 }], entities: [] },
       { prompt: 'underground buried koala at y=-1', ops: [], entities: [{ id: 'buried_koala', asset_id: 'animal_koala', pos: [20, -1, 20] }] },
       { prompt: 'disconnected roof overhang missing gable wall', ops: [{ x: 25, y: 8, z: 25, kind: 4 }, { x: 26, y: 8, z: 25, kind: 4 }, { x: 27, y: 8, z: 25, kind: 4 }], entities: [] },
+      { prompt: 'floating treehouse cabin with no trunk', ops: [{ x: 18, y: 5, z: 18, kind: 2 }, { x: 19, y: 5, z: 18, kind: 2 }], entities: [] },
+      { prompt: 'floating watchtower parapet at y=7', ops: [{ x: 22, y: 7, z: 22, kind: 9 }, { x: 23, y: 7, z: 22, kind: 9 }], entities: [] },
     ];
     for (const neg of negatives) {
-      rt.executeRawOps(neg.ops, neg.entities, { label: 'negative_probe', userPrompt: neg.prompt, modelId: 'rlvr-negatives/v0.4' });
+      rt.executeRawOps(neg.ops, neg.entities, { label: 'negative_probe', userPrompt: neg.prompt, modelId: 'rlvr-negatives/v0.5' });
     }
 
-    // 3. Dual-loop & turn-based tactical trajectories across all 7 Arcade genres
+    // 4. Dual-loop & turn-based tactical trajectories across ALL 16 Arcade genres
     const brain = new BrainAdapter({ mode: 'local' });
     const arcadeHooks = [
       { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_meadow_kart', genre: 'kart_racer', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'] },
@@ -115,12 +130,21 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       { schema: 'wishsmith.passport_hook/1', game_id: 'glacier_bank_golf', genre: 'mini_golf', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['aim_angle', 'putt_power', 'reset_hole', 'chat_callout'] },
       { schema: 'wishsmith.passport_hook/1', game_id: 'sunbeam_sky_hop', genre: 'platformer_3d', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'jump', 'stomp_target', 'chat_callout'] },
       { schema: 'wishsmith.passport_hook/1', game_id: 'barnyard_bash_party', genre: 'party_minigame', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'dash_bump', 'target_coin', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'amber_temple_maze', genre: 'maze_adventure', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'seek_key', 'seek_exit', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'coral_lagoon_fishing', genre: 'fishing_pond', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['cast_line', 'reel_in', 'move_dock', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'campfire_drum_beat', genre: 'rhythm_beat', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['hit_lane_0', 'hit_lane_1', 'hit_lane_2', 'hit_lane_3'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'barn_crate_sokoban', genre: 'puzzle_sokoban', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['step_up', 'step_down', 'step_left', 'step_right', 'undo'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'aurora_fleet_shooter', genre: 'space_shooter', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'fire_laser', 'dodge_threat', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'aurora_sky_glider', genre: 'glider_rings', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['pitch_up', 'pitch_down', 'boost_glide', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'meadow_cup_soccer', genre: 'soccer_brawl', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'dash_kick', 'defend_goal', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'castle_fortress_voxel', genre: 'voxel_builder_mini', mode: 'world_builder', ws_port_default: 47812, allowed_actions: ['place_block', 'break_block', 'select_material', 'rollback_snapshot'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'biology_food_web_portal', genre: 'homeschool_portal', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['walk_to_station', 'submit_choice', 'celebrate', 'chat_callout'] },
     ];
 
     const telemetryScenarios = [
-      { rank: 1, gap_m: 0, next_curve: 0.08, boost_charge: 0.85, gold: 150, crop_ready: true, hazard_ahead: true },
-      { rank: 2, gap_m: 6.5, next_curve: 0.44, boost_charge: 0.55, gold: 80, animal_near: true, hole_delta: [2, 0, -9] },
-      { rank: 3, gap_m: 12.0, next_curve: -0.10, boost_charge: 0.72, existing_towers: 2, gold: 120, rival_dist: 1.2 },
+      { rank: 1, gap_m: 0, next_curve: 0.08, boost_charge: 0.85, gold: 150, crop_ready: true, hazard_ahead: true, has_key: false, bite_active: false, next_lane: 0, next_step: 'step_right', ring_dy: 0.2, ball_close: true, at_station: true },
+      { rank: 2, gap_m: 6.5, next_curve: 0.44, boost_charge: 0.55, gold: 80, animal_near: true, hole_delta: [2, 0, -9], has_key: true, bite_active: true, next_lane: 2, next_step: 'step_up', ring_dy: 1.8, incoming_projectile: true, own_goal_threat: false, at_station: false },
+      { rank: 3, gap_m: 12.0, next_curve: -0.10, boost_charge: 0.72, existing_towers: 2, gold: 120, rival_dist: 1.2, next_lane: 3, next_step: 'step_left', ring_dy: -1.1, enemy_in_sight: true, own_goal_threat: true },
     ];
 
     for (const hook of arcadeHooks) {
