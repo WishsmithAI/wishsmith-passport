@@ -8,8 +8,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectGlbFile } from '../src/core/glb_inspector.mjs';
-import { exportWorldToMtl, exportWorldToObj } from '../src/core/mesh_exporter.mjs';
+import { inspectGlbBuffer, inspectGlbFile } from '../src/core/glb_inspector.mjs';
+import { exportWorldToGlb, exportWorldToMtl, exportWorldToObj } from '../src/core/mesh_exporter.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
 
@@ -106,6 +106,7 @@ export async function startPassportServer(options = {}) {
             'GET /api/coop/agents',
             'GET /api/export-obj',
             'GET /api/export-mtl',
+            'GET /api/export-glb',
             'POST /api/prompt',
             'POST /api/preview-skill',
             'POST /api/execute-skill',
@@ -218,6 +219,36 @@ export async function startPassportServer(options = {}) {
           'Cache-Control': 'no-store',
         });
         res.end(exported.objText);
+        return;
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/export-glb') {
+        const exported = exportWorldToGlb(runtime.world, {
+          objectName: 'wishsmith_passport_build',
+        });
+        const check = inspectGlbBuffer(exported.glbBuffer);
+        if (!check.godot4_compatible) {
+          return sendJson(500, { ok: false, error: 'Generated GLB failed Godot 4.4 compatibility validation' });
+        }
+        const urlObj = new URL(req.url, 'http://127.0.0.1');
+        if (urlObj.searchParams.get('format') === 'json') {
+          return sendJson(200, {
+            ok: true,
+            filename: 'passport_world.glb',
+            stats: exported.stats,
+            inspector: check,
+            glb_base64: exported.glbBuffer.toString('base64'),
+          });
+        }
+        res.writeHead(200, {
+          'Content-Type': 'model/gltf-binary',
+          'Content-Disposition': 'attachment; filename="passport_world.glb"',
+          'X-Passport-Triangles': String(exported.stats.triangles),
+          'X-Passport-Culled-Faces': String(exported.stats.culledFaces),
+          'X-Passport-Bytes': String(exported.stats.bytes),
+          'X-Passport-Zobrist': String(exported.stats.zobrist || ''),
+          'Cache-Control': 'no-store',
+        });
+        res.end(exported.glbBuffer);
         return;
       }
       if (req.method === 'POST' && cleanUrl === '/api/prompt') {

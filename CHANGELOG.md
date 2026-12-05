@@ -1,5 +1,12 @@
 # Changelog
 
+## `v1.5.0` — Binary glTF 2.0 (`.GLB`) Voxel Exporter, Procedural 30-Skill-to-GLB CLI (`passport-export`) & Non-Destructive Trace Hygiene
+- Added [`exportWorldToGlb`](./src/core/mesh_exporter.mjs) (re-exported from `src/index.mjs`, sharing hidden-face culling cleanly with `exportWorldToObj`) to emit zero-dependency, uncompressed, centered (`X/Z = 0`), grounded (`minY = 0.0`) glTF 2.0 binary `.glb` assets with PBR materials (glass `BLEND`, lantern emissive, 0 Draco, 0 mesh quantization) plus `GET /api/export-glb` on `bin/passport-server.mjs`.
+- Added 1-click **Export .GLB** (`#btn-export-glb`, `exportBuildGlb()`) to Demo 1 (`demos/voxel-sandbox/`) enabling instant offline/live binary `.glb` downloads verified round-trip through `window.WishsmithGlbLoader.parseGlbArrayBuffer` in `test/e2e_coop_village_cdp.mjs`.
+- Added [`bin/passport-export.mjs`](./bin/passport-export.mjs) (`wishsmith-passport-export` / `npm run export:skill`) compiling & validating all `30/30` Voyager skills into Godot 4.4.1 compatible `.glb` / `.obj` assets via `inspectGlbBuffer()` (`--verify-all` wired into `.github/workflows/ci.yml`).
+- Fixed non-destructive RLVR trace hygiene in `test/e2e_demo1_cdp.mjs` & `test/e2e_demo2_cdp.mjs` (`PASSPORT_WRITE_REPO_TRACES=1` opt-in so full `181`-trace corpus is never overwritten during CDP verification) and aligned `hasQuantization` reporting in `bin/passport-doctor.mjs`.
+- Expanded `test/run_tests.mjs` to `18/18` suites (Suite 18 verifying `.GLB` export, browser parser round-trip, `30/30` skill batch export, `passport-doctor` strict inspection, and live `GET /api/export-glb`).
+
 ## `v1.4.0` — Face-Culled Voxel-to-OBJ/MTL 3D Mesh Exporter & `passport-doctor` Game Diagnostic CLI
 - Added [`src/core/mesh_exporter.mjs`](./src/core/mesh_exporter.mjs) (`exportWorldToObj`, `exportWorldToMtl`, re-exported via `src/index.mjs`) with 6-neighbor hidden-face culling, `0.75 m` voxel pitch, vertex deduplication, material grouping (`mat_1_stone`..`mat_12_slate_roof`), `50%` interior face culling on solid clusters, and `GET /api/export-obj` + `GET /api/export-mtl` endpoints on `bin/passport-server.mjs`.
 - Added 1-click **Export .OBJ** button (`#btn-export-obj`, `exportBuildObj()`) to Demo 1 (`demos/voxel-sandbox/`) supporting both live server and static Pages offline builds with identical `mat_<id>_<name>` material groups, verified live via Chrome CDP in `test/e2e_coop_village_cdp.mjs`.

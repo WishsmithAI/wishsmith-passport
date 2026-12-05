@@ -31,8 +31,9 @@ import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { CoopCoordinator } from '../src/protocol/coop_coordinator.mjs';
 import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
 import { auditTraceFile } from '../bin/passport-replay.mjs';
-import { exportWorldToObj, exportWorldToMtl } from '../src/core/mesh_exporter.mjs';
+import { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from '../src/core/mesh_exporter.mjs';
 import { diagnoseProject } from '../bin/passport-doctor.mjs';
+import { exportAllSkills, exportSkillToMesh } from '../bin/passport-export.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -641,6 +642,80 @@ async function main() {
       assert.equal(badRep.ok, false);
       assert.ok(badRep.errors.some((e) => e.includes('passport.json')));
       assert.ok(badRep.errors.some((e) => e.includes('Incompatible GLB')));
+    });
+
+    await run('exportWorldToGlb & passport-export produce grounded Godot 4 GLBs across all 30 skills + /api/export-glb', async () => {
+      const castleRes = exportSkillToMesh('build_castle_keep', { format: 'glb', keepBuffer: true });
+      assert.equal(castleRes.ok, true);
+      assert.equal(castleRes.inspector.godot4_compatible, true);
+      assert.equal(castleRes.inspector.grounded_y0, true);
+      assert.equal(castleRes.inspector.hasDraco, false);
+      assert.equal(castleRes.inspector.hasQuantization, false);
+      assert.equal(castleRes.inspector.triangles, castleRes.stats.triangles);
+      assert.ok(castleRes.stats.culledFaces > 0);
+      assert.ok(castleRes.stats.bytes > 500);
+
+      // Verify browser glb_loader.js round-trips the generated binary GLB cleanly
+      const glbWin = {};
+      new Script(readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'glb_loader.js'), 'utf8')).runInNewContext({
+        window: glbWin,
+        TextDecoder,
+        DataView,
+        Uint8Array,
+        Uint32Array,
+        Uint16Array,
+        Float32Array,
+        Math,
+      });
+      const ab = castleRes.glbBuffer.buffer.slice(
+        castleRes.glbBuffer.byteOffset,
+        castleRes.glbBuffer.byteOffset + castleRes.glbBuffer.byteLength
+      );
+      const parsedBrowser = glbWin.WishsmithGlbLoader.parseGlbArrayBuffer(ab, 1.0);
+      assert.equal(parsedBrowser.triangleCount, castleRes.stats.triangles);
+
+      // Empty world produces valid minimal GLB v2
+      const emptyGlb = exportWorldToGlb(new VoxelWorld());
+      assert.equal(emptyGlb.ok, true);
+      const emptyCheck = inspectGlbBuffer(emptyGlb.glbBuffer);
+      assert.equal(emptyCheck.ok, true);
+      assert.equal(emptyCheck.godot4_compatible, true);
+      assert.equal(emptyCheck.triangles, 0);
+
+      // All 30/30 Voyager skills compile & export to grounded Godot 4 compatible GLBs
+      const allExportDir = join(tempRoot, 'exported_skills_glb');
+      const allSummary = exportAllSkills(allExportDir, { format: 'glb' });
+      assert.equal(allSummary.ok, true, `Export all skills failed: ${JSON.stringify(allSummary.failures)}`);
+      assert.ok(allSummary.total >= 30);
+      assert.equal(allSummary.failed, 0);
+
+      // passport-doctor validates Godot 4 project containing the freshly exported 30 GLBs
+      writeFileSync(join(allExportDir, 'project.godot'), 'config_version=5\n', 'utf8');
+      initPassportInProject(allExportDir, { engine: 'godot4', genre: 'world_builder' });
+      const docCheck = await diagnoseProject(allExportDir, { strictAdapter: true });
+      assert.equal(docCheck.ok, true, `Doctor failed on exported GLB folder: ${JSON.stringify(docCheck.errors)}`);
+      assert.ok(docCheck.checks.some((c) => c.id === 'glb_assets' && c.detail.includes('GLB(s) Godot-compatible')));
+
+      // Live HTTP /api/export-glb binary + JSON endpoints
+      const srv = await startPassportServer({
+        port: 0,
+        backupDir: join(tempRoot, 'backups_glb'),
+        tracePath: join(tempRoot, 'traces_glb.jsonl'),
+      });
+      try {
+        await srv.runtime.executeSkill('build_mansion', { origin: [27, 0, 26], stories: 2, porch: true, yard: true });
+        const binRes = await fetch(`http://127.0.0.1:${srv.port}/api/export-glb`);
+        assert.equal(binRes.status, 200);
+        assert.equal(binRes.headers.get('content-type'), 'model/gltf-binary');
+        const netBuf = Buffer.from(await binRes.arrayBuffer());
+        const netCheck = inspectGlbBuffer(netBuf);
+        assert.equal(netCheck.ok, true);
+        assert.equal(netCheck.godot4_compatible, true);
+        assert.equal(netCheck.grounded_y0, true);
+        assert.ok(netCheck.triangles > 200);
+      } finally {
+        await srv.close();
+      }
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

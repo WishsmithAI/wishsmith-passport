@@ -14,6 +14,7 @@
   const btnPreviewMode = document.getElementById('btn-preview-mode');
   const btnCoopVillage = document.getElementById('btn-coop-village');
   const btnExportObj = document.getElementById('btn-export-obj');
+  const btnExportGlb = document.getElementById('btn-export-glb');
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
 
@@ -934,6 +935,163 @@
     btnExportObj.addEventListener('click', () => exportBuildObj({ download: true }));
   }
 
+  function exportBuildGlb({ download = true } = {}) {
+    const blocks = [...state.blocks.values()].filter((b) => b.kind > 0);
+    const matNames = ['', 'stone', 'oak_wall', 'dark_trim', 'cedar_roof', 'glass', 'door', 'fence_post', 'garden_turf', 'porch_plank', 'chimney_brick', 'lantern', 'slate_roof'];
+    const pad4 = (bytes, fill) => {
+      const rem = bytes.length % 4;
+      if (rem === 0) return bytes;
+      const out = new Uint8Array(bytes.length + (4 - rem));
+      out.set(bytes);
+      out.fill(fill, bytes.length);
+      return out;
+    };
+    const buildGlb = (gltfObj, chunks) => {
+      const jsonPadded = pad4(new TextEncoder().encode(JSON.stringify(gltfObj)), 0x20);
+      let binLen = 0;
+      for (const c of chunks) binLen += c.byteLength;
+      const binPadded = pad4(new Uint8Array(binLen), 0x00);
+      let bOff = 0;
+      for (const c of chunks) { binPadded.set(c, bOff); bOff += c.byteLength; }
+      const hasBin = binPadded.byteLength > 0;
+      const total = 12 + 8 + jsonPadded.byteLength + (hasBin ? 8 + binPadded.byteLength : 0);
+      const out = new Uint8Array(total);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(0, 0x46546c67, true);
+      dv.setUint32(4, 2, true);
+      dv.setUint32(8, total, true);
+      dv.setUint32(12, jsonPadded.byteLength, true);
+      dv.setUint32(16, 0x4e4f534a, true);
+      out.set(jsonPadded, 20);
+      if (hasBin) {
+        const binHdr = 20 + jsonPadded.byteLength;
+        dv.setUint32(binHdr, binPadded.byteLength, true);
+        dv.setUint32(binHdr + 4, 0x004e4942, true);
+        out.set(binPadded, binHdr + 8);
+      }
+      return out;
+    };
+    if (blocks.length === 0) {
+      const bytes = buildGlb({ asset: { version: '2.0', generator: 'Wishsmith Passport Web' }, scene: 0, scenes: [{ nodes: [] }] }, []);
+      return { ok: true, blockCount: 0, triangles: 0, culledFaces: 0, bytes: bytes.byteLength, arrayBuffer: bytes.buffer };
+    }
+    const lookup = new Map();
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const b of blocks) {
+      lookup.set(`${b.x},${b.y},${b.z}`, b.kind);
+      if (b.x < minX) minX = b.x; if (b.y < minY) minY = b.y; if (b.z < minZ) minZ = b.z;
+      if (b.x > maxX) maxX = b.x; if (b.y > maxY) maxY = b.y; if (b.z > maxZ) maxZ = b.z;
+    }
+    const cxOff = ((minX + maxX + 1) * 0.5) * 0.75;
+    const czOff = ((minZ + maxZ + 1) * 0.5) * 0.75;
+    const faces = [
+      { dx: 1, dy: 0, dz: 0, n: [1, 0, 0], c: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]] },
+      { dx: -1, dy: 0, dz: 0, n: [-1, 0, 0], c: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]] },
+      { dx: 0, dy: 1, dz: 0, n: [0, 1, 0], c: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]] },
+      { dx: 0, dy: -1, dz: 0, n: [0, -1, 0], c: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]] },
+      { dx: 0, dy: 0, dz: 1, n: [0, 0, 1], c: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]] },
+      { dx: 0, dy: 0, dz: -1, n: [0, 0, -1], c: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]] },
+    ];
+    const groups = new Map();
+    let culledFaces = 0;
+    let emittedFaces = 0;
+    for (const b of blocks) {
+      const isGlass = b.kind === 5;
+      for (let i = 0; i < faces.length; i++) {
+        const f = faces[i];
+        const nk = lookup.get(`${b.x + f.dx},${b.y + f.dy},${b.z + f.dz}`) || 0;
+        if (nk > 0 && (nk !== 5 || isGlass)) { culledFaces++; continue; }
+        emittedFaces++;
+        if (!groups.has(b.kind)) groups.set(b.kind, []);
+        groups.get(b.kind).push({ b, f });
+      }
+    }
+    const primitives = [];
+    const gltfMats = [];
+    const accessors = [];
+    const bufferViews = [];
+    const binChunks = [];
+    let binOff = 0;
+    const pushView = (ta, target) => {
+      const u8 = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength);
+      const id = bufferViews.length;
+      bufferViews.push({ buffer: 0, byteOffset: binOff, byteLength: u8.byteLength, target });
+      binChunks.push(u8);
+      binOff += u8.byteLength;
+      return id;
+    };
+    for (const k of [...groups.keys()].sort((a, b) => a - b)) {
+      const list = groups.get(k);
+      const pos = new Float32Array(list.length * 12);
+      const norm = new Float32Array(list.length * 12);
+      const idx = new Uint32Array(list.length * 6);
+      let bMinX = Infinity, bMinY = Infinity, bMinZ = Infinity;
+      let bMaxX = -Infinity, bMaxY = -Infinity, bMaxZ = -Infinity;
+      for (let q = 0; q < list.length; q++) {
+        const { b, f } = list[q];
+        const vBase = q * 4;
+        for (let c = 0; c < 4; c++) {
+          const vx = (b.x + f.c[c][0]) * 0.75 - cxOff;
+          const vy = (b.y - minY + f.c[c][1]) * 0.75;
+          const vz = (b.z + f.c[c][2]) * 0.75 - czOff;
+          const p = (vBase + c) * 3;
+          pos[p] = vx; pos[p + 1] = vy; pos[p + 2] = vz;
+          norm[p] = f.n[0]; norm[p + 1] = f.n[1]; norm[p + 2] = f.n[2];
+          if (vx < bMinX) bMinX = vx; if (vy < bMinY) bMinY = vy; if (vz < bMinZ) bMinZ = vz;
+          if (vx > bMaxX) bMaxX = vx; if (vy > bMaxY) bMaxY = vy; if (vz > bMaxZ) bMaxZ = vz;
+        }
+        const iBase = q * 6;
+        idx[iBase] = vBase; idx[iBase + 1] = vBase + 1; idx[iBase + 2] = vBase + 2;
+        idx[iBase + 3] = vBase; idx[iBase + 4] = vBase + 2; idx[iBase + 5] = vBase + 3;
+      }
+      const pView = pushView(pos, 34962);
+      const nView = pushView(norm, 34962);
+      const iView = pushView(idx, 34963);
+      const pAcc = accessors.length;
+      accessors.push({ bufferView: pView, componentType: 5126, count: list.length * 4, type: 'VEC3', min: [bMinX, bMinY, bMinZ], max: [bMaxX, bMaxY, bMaxZ] });
+      const nAcc = accessors.length;
+      accessors.push({ bufferView: nView, componentType: 5126, count: list.length * 4, type: 'VEC3' });
+      const iAcc = accessors.length;
+      accessors.push({ bufferView: iView, componentType: 5125, count: list.length * 6, type: 'SCALAR' });
+      const col = MATERIAL_COLORS[k] || [0.8, 0.8, 0.8];
+      const mIdx = gltfMats.length;
+      gltfMats.push({
+        name: `mat_${k}_${matNames[k] || `kind_${k}`}`,
+        pbrMetallicRoughness: { baseColorFactor: [col[0], col[1], col[2], k === 5 ? 0.48 : 1.0], metallicFactor: 0.04, roughnessFactor: 0.82 },
+        ...(k === 5 ? { alphaMode: 'BLEND', doubleSided: true } : {}),
+        ...(k === 11 ? { emissiveFactor: [col[0], col[1], col[2]] } : {}),
+      });
+      primitives.push({ attributes: { POSITION: pAcc, NORMAL: nAcc }, indices: iAcc, material: mIdx });
+    }
+    const glbBytes = buildGlb({
+      asset: { version: '2.0', generator: 'Wishsmith Agent Passport (wishsmith.passport/1)' },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'wishsmith_passport_build', mesh: 0 }],
+      meshes: [{ name: 'wishsmith_passport_build', primitives }],
+      materials: gltfMats,
+      accessors,
+      bufferViews,
+      buffers: [{ byteLength: binOff }],
+    }, binChunks);
+    const triangles = emittedFaces * 2;
+    if (download && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([glbBytes], { type: 'model/gltf-binary' }));
+      a.download = 'passport_world.glb';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setToast(`Exported .GLB: ${triangles} tris (${glbBytes.byteLength} B, Godot 4 ready)`);
+    return { ok: true, blockCount: blocks.length, triangles, culledFaces, bytes: glbBytes.byteLength, arrayBuffer: glbBytes.buffer };
+  }
+
+  if (btnExportGlb) {
+    btnExportGlb.addEventListener('click', () => exportBuildGlb({ download: true }));
+  }
+
   window.addEventListener('keydown', (e) => {
     if (document.activeElement === promptInput) return;
     state.keys.add(e.key.toLowerCase());
@@ -1160,6 +1318,7 @@
     previewSkill,
     runCoopVillage,
     exportBuildObj,
+    exportBuildGlb,
     clickUndo: triggerUndo,
     setCameraAngle: (yaw, pitch, dist) => {
       if (typeof yaw === 'number') state.camera.yaw = yaw;

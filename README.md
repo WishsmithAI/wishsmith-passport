@@ -107,14 +107,15 @@ node ./scripts/build_site.mjs
 
 ## One-Command Drop-In Bootstrapper (`passport-init`) & Live CC0 `.glb` Pantry Streaming
 
-Drop `wishsmith.passport/1` into ANY existing **Godot 4.4+**, **HTML5/Web**, or **Unity** repo in one command, then verify hooks, adapters, and GLBs with `passport-doctor`:
+Drop `wishsmith.passport/1` into ANY existing **Godot 4.4+**, **HTML5/Web**, or **Unity** repo in one command, verify with `passport-doctor`, and batch-export any Voyager skill to grounded Godot 4.4+ binary `.glb` or `.obj`:
 
 ```bash
 node ./bin/passport-init.mjs /path/to/your-game-repo
 node ./bin/passport-doctor.mjs /path/to/your-game-repo
+node ./bin/passport-export.mjs --skill build_mansion --out ./mansion.glb
 ```
 
-Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, validates Godot 4.4.1 `.glb` compatibility (rejecting Draco/quantization), and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server. Demo 1 also exports any co-built voxel scene directly to face-culled, material-grouped Wavefront `.obj` / `.mtl` via **Export .OBJ** or `GET /api/export-obj`.
+Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, validates Godot 4.4.1 `.glb` compatibility (rejecting Draco/quantization), and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server. Demo 1 also exports any co-built voxel scene directly to centered/grounded binary `.glb` or face-culled Wavefront `.obj` / `.mtl` via **Export .GLB**, **Export .OBJ**, `GET /api/export-glb`, or `GET /api/export-obj`.
 
 When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmith-pantry v1.1.0` bundle (**377/377** verified `.glb`s across animals, furniture, space, nature, vehicles, and props), Demo 1 streams real uncompressed `.glb` animals (`animal_cow`, `animal_sheep`, `animal_horse`, `animal_llama`, `animal_pig`, `animal_pug`, `animal_zebra`, etc.) live into WebGL:
 

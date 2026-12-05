@@ -137,7 +137,7 @@ export async function diagnoseProject(targetDir = '.', { strictAdapter = false }
   for (const glb of glbFiles) {
     const info = inspectGlbFile(glb);
     if (!info.ok || !info.godot4_compatible) {
-      badGlbs.push(`${relative(absDir, glb)} (${info.error || `draco=${info.hasDraco}, quant=${info.hasMeshQuantization}`})`);
+      badGlbs.push(`${relative(absDir, glb)} (${info.error || `draco=${info.hasDraco}, quant=${info.hasQuantization}`})`);
     }
   }
   if (badGlbs.length > 0) {

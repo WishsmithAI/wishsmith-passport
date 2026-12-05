@@ -251,8 +251,10 @@ async function main() {
     assert.equal(blocked.ok, false);
     assert.equal(blocked.verdict, 'BLOCK');
 
-    // Copy generated traces into repo traces/passport_traces.jsonl
-    copyFileSync(srv.runtime.traces.tracePath, join(ROOT, 'traces', 'passport_traces.jsonl'));
+    // Optionally update repo traces/passport_traces.jsonl only when explicitly requested
+    if (process.env.PASSPORT_WRITE_REPO_TRACES === '1') {
+      copyFileSync(srv.runtime.traces.tracePath, join(ROOT, 'traces', 'passport_traces.jsonl'));
+    }
 
     assert.deepEqual(jsErrors, [], `Unexpected JS errors: ${jsErrors.join('; ')}`);
     assert.deepEqual(failedHttp, [], `Unexpected failed HTTP requests: ${failedHttp.join('; ')}`);

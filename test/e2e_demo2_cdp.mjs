@@ -171,9 +171,9 @@ async function main() {
     assert.deepEqual(jsErrors, [], `Unexpected JS errors: ${jsErrors.join('; ')}`);
     assert.deepEqual(failedHttp, [], `Unexpected HTTP errors: ${failedHttp.join('; ')}`);
 
-    // Append new dual_loop_realtime traces into traces/passport_traces.jsonl
+    // Optionally append new dual_loop_realtime traces into traces/passport_traces.jsonl
     const raceTraces = readFileSync(srv.runtime.traces.tracePath, 'utf8').trim();
-    if (raceTraces) {
+    if (raceTraces && process.env.PASSPORT_WRITE_REPO_TRACES === '1') {
       appendFileSync(join(ROOT, 'traces', 'passport_traces.jsonl'), `${raceTraces}\n`, 'utf8');
     }
 

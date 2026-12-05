@@ -189,6 +189,16 @@ async function main() {
     assert.ok(objExport.culledFaces > 0, `Expected face culling > 0, got ${objExport.culledFaces}`);
     assert.equal(objExport.hasMat, true);
 
+    const glbExport = await evalJs(`(() => {
+      const r = window.__PASSPORT_SANDBOX__.exportBuildGlb({ download: false });
+      const parsed = window.WishsmithGlbLoader.parseGlbArrayBuffer(r.arrayBuffer, 1.0);
+      return { ok: r.ok, bytes: r.bytes, triangles: r.triangles, parsedTriangles: parsed.triangleCount };
+    })()`);
+    assert.equal(glbExport.ok, true);
+    assert.ok(glbExport.bytes > 200, `Expected GLB > 200 bytes, got ${glbExport.bytes}`);
+    assert.ok(glbExport.triangles > 100, `Expected >100 exported GLB triangles, got ${glbExport.triangles}`);
+    assert.equal(glbExport.parsedTriangles, glbExport.triangles);
+
     // 3. Undo both Co-Op builds back to initial 0000000000000000 Zobrist state
     await evalJs(`document.getElementById('btn-undo').click()`);
     await sleep(300);

@@ -41,6 +41,7 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `GET` | `/api/coop/agents` | List registered multi-agent co-op builders and yard bounds |
 | `GET` | `/api/export-obj` | Export the current world as a face-culled, grounded Wavefront `.obj` mesh (`0.75m` voxel scale; optional `?format=json`) |
 | `GET` | `/api/export-mtl` | Export the Wavefront `.mtl` material palette (`mat_1_stone`..`mat_12_slate_roof`) |
+| `GET` | `/api/export-glb` | Export the current world as a centered (`X/Z=0`), grounded (`minY=0.0`), uncompressed binary glTF 2.0 `.glb` ready for Godot 4.4+ / Three.js |
 | `POST` | `/api/prompt` | Plan (Layer 3 + Critic retry) and execute/patch/rollback from natural language |
 | `POST` | `/api/preview-skill` | Dry-run compile & `DoubtKitGuard` check (`dry_run: true`, zero world/backup mutation) |
 | `POST` | `/api/execute-skill` | Execute a named Voyager skill with mandatory SHA-256 backup |
