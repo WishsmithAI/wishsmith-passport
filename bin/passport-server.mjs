@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+/**
+ * Wishsmith Agent Passport Server (wishsmith.passport/1)
+ * Serves Demo 1 Voxel & Pantry Sandbox over HTTP + real-time WebSocket protocol.
+ */
+
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
+import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
+
+const __dirname = resolve(fileURLToPath(import.meta.url), '..');
+const ROOT = resolve(__dirname, '..');
+
+const MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
+
+function parseArgs(argv) {
+  const out = {
+    port: Number(process.env.PASSPORT_PORT || 47812),
+    host: '127.0.0.1',
+    baseDir: ROOT,
+    demoDir: join(ROOT, 'demos', 'voxel-sandbox'),
+    brain: process.env.PASSPORT_BRAIN || 'auto',
+  };
+  for (let i = 2; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--port' && argv[i + 1]) out.port = Number(argv[++i]);
+    else if (a === '--base-dir' && argv[i + 1]) out.baseDir = resolve(argv[++i]);
+    else if (a === '--demo-dir' && argv[i + 1]) out.demoDir = resolve(argv[++i]);
+    else if (a === '--brain' && argv[i + 1]) out.brain = argv[++i];
+  }
+  return out;
+}
+
+async function readJsonBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  return raw ? JSON.parse(raw) : {};
+}
+
+export async function startPassportServer(options = {}) {
+  const cfg = {
+    port: options.port ?? 47812,
+    host: options.host ?? '127.0.0.1',
+    baseDir: options.baseDir ? resolve(options.baseDir) : ROOT,
+    demoDir: options.demoDir ? resolve(options.demoDir) : join(ROOT, 'demos', 'voxel-sandbox'),
+    brain: options.brain ?? 'auto',
+  };
+
+  const runtime = new PassportRuntime({ baseDir: cfg.baseDir, brainMode: cfg.brain });
+
+  const server = createServer(async (req, res) => {
+    const cleanUrl = (req.url || '/').split('?')[0].split('#')[0];
+
+    const sendJson = (status, obj) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(obj));
+    };
+
+    try {
+      if (req.method === 'GET' && cleanUrl === '/api/state') {
+        return sendJson(200, runtime.getState());
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/skills') {
+        return sendJson(200, { schema: 'wishsmith.passport_skills/1', skills: runtime.skills.listSkills() });
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/backups') {
+        return sendJson(200, { backups: runtime.backups.listBackups() });
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/pantry') {
+        const q = new URL(req.url, 'http://127.0.0.1').searchParams.get('q') || '';
+        return sendJson(200, { assets: runtime.pantry.searchAssets(q, { limit: 20 }) });
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/prompt') {
+        const body = await readJsonBody(req);
+        const result = await runtime.handlePrompt(body.prompt || '', {
+          playerPos: body.player_pos,
+          lookDir: body.look_dir,
+        });
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/execute-skill') {
+        const body = await readJsonBody(req);
+        const result = runtime.executeSkill(body.skill, body.params || {}, {
+          blueprintId: body.blueprint_id,
+          userPrompt: body.user_prompt || '',
+        });
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/patch-blueprint') {
+        const body = await readJsonBody(req);
+        const result = runtime.patchBlueprint(body.blueprint_id, body.patch || {}, {
+          userPrompt: body.user_prompt || '',
+        });
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/rollback') {
+        const body = await readJsonBody(req);
+        const result = runtime.rollback(body.backup_id || 'latest');
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/save-skill') {
+        const body = await readJsonBody(req);
+        const result = runtime.skills.saveCommunitySkill(body);
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+    } catch (err) {
+      return sendJson(500, { ok: false, error: err.message });
+    }
+
+    // Static demo file serving
+    const relPath = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
+    const filePath = resolve(cfg.demoDir, relPath);
+    if (!filePath.startsWith(cfg.demoDir) || !existsSync(filePath)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not Found');
+      return;
+    }
+    const mime = MIME_MAP[extname(filePath).toLowerCase()] || 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+    res.end(readFileSync(filePath));
+  });
+
+  const wsHub = attachWebSocketServer(server, {
+    onConnection(socket) {
+      wsHub.sendJson(socket, {
+        type: 'hello',
+        schema: 'wishsmith.passport/1',
+        skills: runtime.skills.listSkills(),
+        state: runtime.getState(),
+      });
+    },
+    async onMessage(socket, msg) {
+      try {
+        if (msg.type === 'prompt') {
+          const result = await runtime.handlePrompt(msg.prompt || '', {
+            playerPos: msg.player_pos,
+            lookDir: msg.look_dir,
+          });
+          wsHub.sendJson(socket, { type: 'prompt_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'execute_skill') {
+          const result = runtime.executeSkill(msg.skill, msg.params || {}, {
+            blueprintId: msg.blueprint_id,
+            userPrompt: msg.user_prompt || '',
+          });
+          wsHub.sendJson(socket, { type: 'skill_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'patch_blueprint') {
+          const result = runtime.patchBlueprint(msg.blueprint_id, msg.patch || {}, {
+            userPrompt: msg.user_prompt || '',
+          });
+          wsHub.sendJson(socket, { type: 'patch_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'rollback') {
+          const result = runtime.rollback(msg.backup_id || 'latest');
+          wsHub.sendJson(socket, { type: 'rollback_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'get_state') {
+          wsHub.sendJson(socket, { type: 'state', request_id: msg.request_id || null, state: runtime.getState() });
+        } else if (msg.type === 'player_update') {
+          runtime.setPlayerState({ pos: msg.pos, lookDir: msg.look_dir });
+        }
+      } catch (err) {
+        wsHub.sendJson(socket, { type: 'error', request_id: msg.request_id || null, error: err.message });
+      }
+    },
+  });
+
+  runtime.onEvent((evt) => {
+    wsHub.broadcast(evt);
+  });
+
+  await new Promise((resListen) => server.listen(cfg.port, cfg.host, resListen));
+  const actualPort = server.address().port;
+
+  return {
+    server,
+    runtime,
+    port: actualPort,
+    url: `http://${cfg.host}:${actualPort}/?live=1`,
+    wsUrl: `ws://${cfg.host}:${actualPort}/`,
+    close: () =>
+      new Promise((resClose) => {
+        for (const c of wsHub.clients) c.destroy();
+        server.close(() => resClose());
+      }),
+  };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const cfg = parseArgs(process.argv);
+  const srv = await startPassportServer(cfg);
+  console.log(`Wishsmith Passport Server (wishsmith.passport/1) listening on ${srv.url}`);
+  console.log(`WebSocket endpoint: ${srv.wsUrl}`);
+}

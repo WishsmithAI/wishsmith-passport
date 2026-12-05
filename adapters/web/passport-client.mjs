@@ -1,0 +1,93 @@
+/**
+ * Wishsmith Agent Passport — Zero-Dependency Web/Node Client (wishsmith.passport/1)
+ */
+
+export class PassportClient {
+  constructor(wsUrl = 'ws://127.0.0.1:47812/') {
+    this.wsUrl = wsUrl;
+    this.ws = null;
+    this.listeners = new Set();
+    this._reqCounter = 1;
+    this._pending = new Map();
+  }
+
+  onEvent(handler) {
+    this.listeners.add(handler);
+    return () => this.listeners.delete(handler);
+  }
+
+  connect() {
+    return new Promise((resolve, reject) => {
+      const WS = globalThis.WebSocket;
+      if (!WS) {
+        reject(new Error('WebSocket global not available in this runtime'));
+        return;
+      }
+      this.ws = new WS(this.wsUrl);
+      this.ws.addEventListener('open', () => resolve(this), { once: true });
+      this.ws.addEventListener('error', (err) => reject(err), { once: true });
+      this.ws.addEventListener('message', (evt) => {
+        let msg;
+        try {
+          msg = JSON.parse(String(evt.data));
+        } catch {
+          return;
+        }
+        if (msg.request_id && this._pending.has(msg.request_id)) {
+          const resolver = this._pending.get(msg.request_id);
+          this._pending.delete(msg.request_id);
+          resolver(msg);
+        }
+        for (const fn of this.listeners) fn(msg);
+      });
+    });
+  }
+
+  _request(payload, timeoutMs = 15000) {
+    if (!this.ws || this.ws.readyState !== 1) {
+      return Promise.reject(new Error('PassportClient is not connected'));
+    }
+    const request_id = `req_${this._reqCounter++}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this._pending.delete(request_id);
+        reject(new Error(`Passport request timeout: ${payload.type}`));
+      }, timeoutMs);
+      this._pending.set(request_id, (msg) => {
+        clearTimeout(timer);
+        resolve(msg);
+      });
+      this.ws.send(JSON.stringify({ ...payload, request_id }));
+    });
+  }
+
+  sendPrompt(prompt, { player_pos, look_dir } = {}) {
+    return this._request({ type: 'prompt', prompt, player_pos, look_dir });
+  }
+
+  executeSkill(skill, params = {}, { blueprint_id, user_prompt } = {}) {
+    return this._request({ type: 'execute_skill', skill, params, blueprint_id, user_prompt });
+  }
+
+  patchBlueprint(blueprint_id, patch = {}, user_prompt = '') {
+    return this._request({ type: 'patch_blueprint', blueprint_id, patch, user_prompt });
+  }
+
+  rollback(backup_id = 'latest') {
+    return this._request({ type: 'rollback', backup_id });
+  }
+
+  getState() {
+    return this._request({ type: 'get_state' });
+  }
+
+  sendTelemetry(telemetry) {
+    if (this.ws && this.ws.readyState === 1) {
+      this.ws.send(JSON.stringify({ type: 'telemetry', ...telemetry }));
+    }
+  }
+
+  close() {
+    if (this.ws) this.ws.close();
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+saves/
+appdata/
+.cache/
+*.tmp
+*.log
+.DS_Store

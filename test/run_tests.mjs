@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { VoxelWorld } from '../src/core/voxel_world.mjs';
+import { BackupManager } from '../src/core/backup_manager.mjs';
+import { validateBuildPlan } from '../src/core/doubt_kit_guard.mjs';
+import { PantryResolver } from '../src/core/pantry_resolver.mjs';
+import {
+  lay_foundation,
+  build_walled_room,
+  build_gable_roof,
+  add_porch_or_balcony,
+  fence_pasture,
+  spawn_pantry_asset,
+  build_mansion,
+  patch_blueprint,
+} from '../src/skills/primitives.mjs';
+import { SkillRegistry } from '../src/skills/registry.mjs';
+import { startPassportServer } from '../bin/passport-server.mjs';
+import { PassportClient } from '../adapters/web/passport-client.mjs';
+
+const __dirname = resolve(fileURLToPath(import.meta.url), '..');
+
+async function main() {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'wishsmith-passport-unit-'));
+  let passed = 0;
+  const run = async (name, fn) => {
+    await fn();
+    passed++;
+    console.log(`PASS: ${name}`);
+  };
+
+  try {
+    await run('VoxelWorld determinism, Zobrist XOR reversibility & R1..R8 rules', () => {
+      const w = new VoxelWorld();
+      const z0 = w.zobristHex();
+      w.setBlock(10, 0, 10, 2);
+      assert.notEqual(w.zobristHex(), z0);
+      w.setBlock(10, 0, 10, 0);
+      assert.equal(w.zobristHex(), z0);
+
+      assert.equal(w.checkRules({ x: -1, y: 0, z: 0, kind: 1 }).code, 'R1');
+      assert.equal(w.checkRules({ x: 32, y: 0, z: 44, kind: 1 }).code, 'R7');
+      assert.equal(w.checkRules({ x: 10, y: 5, z: 10, kind: 1 }).code, 'R6');
+    });
+
+    await run('BackupManager atomic verify-before-rename + tamper detection + rollback', () => {
+      const bm = new BackupManager(tempRoot);
+      const w = new VoxelWorld();
+      w.setBlock(12, 0, 12, 1);
+      w.setBlock(12, 1, 12, 2);
+      const b1 = bm.createBackup(w, { reason: 'pre_agent', opId: 't1' });
+      assert.equal(b1.ok, true);
+      assert.match(b1.sha256, /^[a-f0-9]{64}$/);
+      assert.equal(existsSync(b1.path), true);
+
+      // Mutate and restore
+      w.setBlock(15, 0, 15, 4);
+      const rest = bm.restoreBackup(b1.id);
+      assert.equal(rest.ok, true);
+      assert.equal(rest.zobrist_hash, b1.zobrist_hash);
+      assert.equal(rest.world.blockCount(), 2);
+
+      // Tamper backup and ensure checksum mismatch refuses restore
+      const tampered = `${readFileSync(b1.path, 'utf8')} `;
+      writeFileSync(b1.path, tampered, 'utf8');
+      const bad = bm.restoreBackup(b1.id);
+      assert.equal(bad.ok, false);
+      assert.equal(bad.code, 'BACKUP_CHECKSUM_MISMATCH');
+    });
+
+    await run('DoubtKitGuard blocks floating roofs, unsupported overhangs, and player trapping', () => {
+      const w = new VoxelWorld();
+
+      // Floating roof at y=6 with no walls
+      const floatGuard = validateBuildPlan(w, [
+        { x: 10, y: 6, z: 10, kind: 4 },
+        { x: 11, y: 6, z: 10, kind: 4 },
+      ]);
+      assert.equal(floatGuard.verdict, 'BLOCK');
+      assert.ok(floatGuard.findings.some((f) => f.code === 'DK-FLOAT-01'));
+
+      // Unsupported 4-block cantilever slab at y=3 from a single column
+      const overhangOps = [
+        { x: 20, y: 0, z: 20, kind: 1 },
+        { x: 20, y: 1, z: 20, kind: 1 },
+        { x: 20, y: 2, z: 20, kind: 1 },
+        { x: 20, y: 3, z: 20, kind: 1 },
+        { x: 21, y: 3, z: 20, kind: 9 },
+        { x: 22, y: 3, z: 20, kind: 9 },
+        { x: 23, y: 3, z: 20, kind: 9 },
+        { x: 24, y: 3, z: 20, kind: 9 },
+      ];
+      const overhangGuard = validateBuildPlan(w, overhangOps);
+      assert.equal(overhangGuard.verdict, 'BLOCK');
+      assert.ok(overhangGuard.findings.some((f) => f.code === 'DK-OVERHANG-01'));
+
+      // Player column protection
+      const trapGuard = validateBuildPlan(w, [{ x: 32, y: 0, z: 44, kind: 2 }]);
+      assert.equal(trapGuard.verdict, 'BLOCK');
+      assert.ok(trapGuard.findings.some((f) => f.code === 'DK-R7-PLAYER-COLUMN'));
+    });
+
+    await run('Voyager Skill Primitives + Mansion composition + live patch pass DoubtKitGuard', () => {
+      const w = new VoxelWorld();
+      const pantry = new PantryResolver();
+      assert.ok(lay_foundation({ origin: [5, 0, 5], w: 4, d: 4 }).blocks.length === 16);
+      assert.ok(build_walled_room({ origin: [5, 1, 5], w: 6, h: 3, d: 6 }).blocks.length > 20);
+      assert.ok(build_gable_roof({ origin: [5, 4, 5], w: 6, d: 6 }).blocks.length > 10);
+      assert.ok(add_porch_or_balcony({ bounds: { min: [5, 0, 5], max: [10, 6, 10] }, side: 'south', floor_level: 0 }).blocks.length > 10);
+      assert.ok(fence_pasture({ origin: [14, 0, 5], w: 6, d: 6 }).blocks.length > 20);
+      const cow = spawn_pantry_asset({ asset_id: 'animal_cow', pos: [16, 0, 7], resolver: pantry });
+      assert.equal(cow.pivot_grounded_y, 0);
+
+      const mansion = build_mansion({
+        origin: [27, 0, 26],
+        stories: 2,
+        porch: true,
+        yard: true,
+        animals: ['animal_cow', 'animal_cow', 'animal_koala'],
+        resolver: pantry,
+      });
+      const guard1 = validateBuildPlan(w, mansion.blocks, mansion.entities);
+      assert.equal(guard1.verdict, 'PASS', JSON.stringify(guard1.findings));
+      assert.equal(guard1.score, 100);
+
+      // Apply then test patch_blueprint
+      const wBuilt = w.clone();
+      for (const b of mansion.blocks) wBuilt.setBlock(b.x, b.y, b.z, b.kind);
+      wBuilt.blueprints.set(mansion.blueprint_id, {
+        id: mansion.blueprint_id,
+        skill: 'build_mansion',
+        params: mansion.params,
+        bounds: mansion.bounds,
+        blocks: mansion.blocks.map((b) => [b.x, b.y, b.z, b.kind]),
+        entityIds: mansion.entities.map((e) => e.id),
+      });
+      const patched = patch_blueprint(wBuilt.blueprints.get(mansion.blueprint_id), {
+        taller_roof: true,
+        balcony: true,
+        balcony_side: 'south',
+        add_porch_animals: ['animal_rain_frog'],
+      }, pantry);
+      const guard2 = validateBuildPlan(wBuilt, patched.ops, patched.entities);
+      assert.equal(guard2.verdict, 'PASS', JSON.stringify(guard2.findings));
+      assert.ok(patched.blueprint.bounds.max[1] > mansion.bounds.max[1]);
+      assert.ok(patched.entities.some((e) => e.asset_id === 'animal_rain_frog'));
+    });
+
+    await run('SkillRegistry saves verified community skill and blocks unsafe floating skill', () => {
+      const commDir = join(tempRoot, 'skills_comm');
+      const reg = new SkillRegistry({ communityDir: commDir });
+
+      const good = reg.saveCommunitySkill({
+        name: 'build_stone_pedestal',
+        description: 'Grounded 3x3 stone pedestal with glowing lantern.',
+        steps: [
+          { primitive: 'lay_foundation', args: { offset: [0, 0, 0], w: 3, d: 3, mat: 'stone' } },
+          { box: { offset: [1, 1, 1], size: [1, 1, 1], kind: 11 } },
+        ],
+      });
+      assert.equal(good.ok, true, JSON.stringify(good));
+
+      const bad = reg.saveCommunitySkill({
+        name: 'build_floating_trap',
+        description: 'Unsafe floating box.',
+        steps: [{ box: { offset: [0, 5, 0], size: [2, 1, 2], kind: 4 } }],
+      });
+      assert.equal(bad.ok, false);
+      assert.equal(bad.verdict, 'BLOCK');
+    });
+
+    await run('Live passport-server HTTP + WebSocket + PassportClient full build/patch/rollback + trace schema', async () => {
+      const srvDir = join(tempRoot, 'live_srv');
+      const srv = await startPassportServer({ port: 0, baseDir: srvDir });
+      const client = new PassportClient(srv.wsUrl);
+      try {
+        await client.connect();
+        const st0 = await client.getState();
+        const initZob = st0.state.zobrist_hash;
+
+        const r1 = await client.sendPrompt(
+          'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard'
+        );
+        assert.equal(r1.ok, true);
+        assert.equal(r1.doubt_kit_verdict, 'PASS');
+        assert.ok(r1.state.block_count > 250);
+        assert.equal(r1.state.entities.filter((e) => e.asset_id === 'animal_cow').length, 2);
+        assert.equal(r1.state.entities.filter((e) => e.asset_id === 'animal_koala').length, 1);
+
+        const r2 = await client.sendPrompt(
+          'Make the roof taller, add a second-floor balcony facing me, and add a rain frog by the porch'
+        );
+        assert.equal(r2.ok, true);
+        assert.equal(r2.blueprint_id, r1.blueprint_id);
+        assert.ok(r2.state.entities.some((e) => e.asset_id === 'animal_rain_frog'));
+
+        const rb1 = await client.rollback('latest');
+        assert.equal(rb1.ok, true);
+        assert.equal(rb1.zobrist_hash, r1.zobrist_after);
+
+        const rb2 = await client.rollback('latest');
+        assert.equal(rb2.ok, true);
+        assert.equal(rb2.zobrist_hash, initZob);
+        assert.equal(rb2.block_count, 0);
+
+        const traces = srv.runtime.traces.readTraces();
+        assert.ok(traces.length >= 4);
+        for (const tr of traces) {
+          assert.equal(tr.schema, 'wishsmith.passport_trace/1');
+        }
+      } finally {
+        client.close();
+        await srv.close();
+      }
+    });
+
+    console.log(`\nAll ${passed} unit & integration test suites passed.`);
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -1,0 +1,363 @@
+/**
+ * Core Wishsmith Passport Runtime (wishsmith.passport/1)
+ * Connects Layer 1 (VoxelWorld + BackupManager + DoubtKitGuard + TraceExporter),
+ * Layer 2 (SkillRegistry + patch_blueprint), and Layer 3 (BrainAdapter).
+ * Enforces mandatory atomic SHA-256 backup BEFORE mutation and Doubt Kit grounding guard.
+ */
+
+import { BackupManager } from '../core/backup_manager.mjs';
+import { validateBuildPlan } from '../core/doubt_kit_guard.mjs';
+import { PantryResolver } from '../core/pantry_resolver.mjs';
+import { TraceExporter } from '../core/trace_exporter.mjs';
+import { VoxelWorld } from '../core/voxel_world.mjs';
+import { patch_blueprint } from '../skills/primitives.mjs';
+import { SkillRegistry } from '../skills/registry.mjs';
+import { BrainAdapter } from '../brain/brain_adapter.mjs';
+
+export class PassportRuntime {
+  constructor({ baseDir, pantryCatalog = null, brainMode = 'auto' } = {}) {
+    this.baseDir = baseDir;
+    this.world = new VoxelWorld();
+    this.backups = new BackupManager(baseDir);
+    this.pantry = new PantryResolver({ catalogPath: pantryCatalog });
+    this.traces = new TraceExporter(baseDir);
+    this.skills = new SkillRegistry({ resolver: this.pantry });
+    this.brain = new BrainAdapter({ mode: brainMode });
+    this.listeners = new Set();
+    this.opCounter = 0;
+  }
+
+  onEvent(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  emit(event) {
+    for (const fn of this.listeners) {
+      try {
+        fn(event);
+      } catch {
+        // ignore listener failure
+      }
+    }
+  }
+
+  getState() {
+    const backups = this.backups.listBackups();
+    return {
+      schema: 'wishsmith.passport_state/1',
+      zobrist_hash: this.world.zobristHex(),
+      canonical_sha256: this.world.canonicalStateSha256(),
+      block_count: this.world.blockCount(),
+      entity_count: this.world.entities.size,
+      player: this.world.player,
+      blocks: this.world.getNonAirBlocks(),
+      entities: [...this.world.entities.values()],
+      blueprints: [...this.world.blueprints.values()].map((bp) => ({
+        id: bp.id,
+        skill: bp.skill,
+        bounds: bp.bounds,
+        params: bp.params,
+        block_count: (bp.blocks || []).length,
+        entity_count: (bp.entityIds || []).length,
+      })),
+      latest_backup: backups[0] || null,
+      backup_count: backups.length,
+    };
+  }
+
+  setPlayerState({ pos, lookDir } = {}) {
+    if (Array.isArray(pos) && pos.length === 3 && pos.every(Number.isFinite)) {
+      this.world.player.pos = pos.map(Number);
+    }
+    if (Array.isArray(lookDir) && lookDir.length === 3 && lookDir.every(Number.isFinite)) {
+      this.world.player.lookDir = lookDir.map(Number);
+    }
+  }
+
+  _commitBuild({
+    opId,
+    blueprintId,
+    skillName,
+    params,
+    bounds,
+    ops,
+    entities,
+    removeEntityIds = [],
+    userPrompt = '',
+    followupEdit = null,
+    modelId = 'local/spatial-planner-v0.1',
+  }) {
+    const zobristBefore = this.world.zobristHex();
+
+    // 1. Doubt Kit pre-commit grounding & safety guard
+    const guard = validateBuildPlan(this.world, ops, entities);
+    if (guard.verdict !== 'PASS') {
+      this.traces.exportTrace({
+        mode: 'world_builder',
+        model_id: modelId,
+        user_prompt: userPrompt || skillName,
+        world_context: {
+          player_pos: this.world.player.pos,
+          facing: this.world.player.lookDir,
+          ground_y: 0,
+        },
+        actions: [{ skill: skillName, params }],
+        backup_verified: false,
+        doubt_kit_verdict: 'BLOCK',
+        doubt_kit_score: guard.score,
+        findings: guard.findings,
+        rollback_tested: false,
+        zobrist_before: zobristBefore,
+        zobrist_after: zobristBefore,
+      });
+      this.emit({ type: 'guard_blocked', op_id: opId, verdict: 'BLOCK', score: guard.score, findings: guard.findings });
+      return {
+        ok: false,
+        code: 'DOUBT_KIT_BLOCKED',
+        verdict: 'BLOCK',
+        score: guard.score,
+        findings: guard.findings,
+      };
+    }
+
+    // 2. Mandatory Atomic SHA-256 Backup BEFORE World Mutation
+    const backup = this.backups.createBackup(this.world, {
+      reason: 'pre_agent',
+      opId,
+      note: userPrompt || `${skillName}:${blueprintId}`,
+    });
+    if (!backup.ok) {
+      return {
+        ok: false,
+        code: backup.code || 'BACKUP_FAILED',
+        error: backup.error || 'Atomic backup failed; mutation aborted.',
+      };
+    }
+
+    // 3. Apply removals then R6-ordered progressive additions
+    this.emit({
+      type: 'build_started',
+      op_id: opId,
+      blueprint_id: blueprintId,
+      skill: skillName,
+      backup_id: backup.id,
+      backup_sha256: backup.sha256,
+      total_ops: guard.removeOps.length + guard.orderedAddOps.length,
+    });
+
+    for (const op of guard.removeOps) {
+      this.world.setBlock(op.x, op.y, op.z, 0);
+    }
+    for (const op of guard.orderedAddOps) {
+      this.world.setBlock(op.x, op.y, op.z, op.kind);
+    }
+
+    for (const oldEntId of removeEntityIds) {
+      this.world.entities.delete(oldEntId);
+    }
+    for (const ent of entities) {
+      this.world.entities.set(ent.id, structuredClone(ent));
+    }
+
+    const storedBp = this.world.blueprints.get(blueprintId);
+    const bpBlocks =
+      storedBp && skillName === 'patch_blueprint'
+        ? storedBp.newFullBlocks
+        : guard.orderedAddOps.map((b) => [b.x, b.y, b.z, b.kind]);
+
+    this.world.blueprints.set(blueprintId, {
+      id: blueprintId,
+      skill: skillName === 'patch_blueprint' && storedBp ? storedBp.skill : skillName,
+      params,
+      bounds,
+      blocks: bpBlocks,
+      entityIds: entities.map((e) => e.id),
+    });
+
+    const zobristAfter = this.world.zobristHex();
+
+    // Stream blocks in deterministic batches for 60 Hz embodied avatar placement
+    const allOps = [...guard.removeOps, ...guard.orderedAddOps];
+    const BATCH_SIZE = 64;
+    for (let i = 0; i < allOps.length; i += BATCH_SIZE) {
+      this.emit({
+        type: 'block_batch',
+        op_id: opId,
+        blueprint_id: blueprintId,
+        ops: allOps.slice(i, i + BATCH_SIZE),
+      });
+    }
+    for (const ent of entities) {
+      this.emit({ type: 'entity_spawned', op_id: opId, entity: ent });
+    }
+
+    this.traces.exportTrace({
+      mode: 'world_builder',
+      model_id: modelId,
+      user_prompt: userPrompt || `${skillName} ${JSON.stringify(params)}`,
+      world_context: {
+        player_pos: this.world.player.pos,
+        facing: this.world.player.lookDir,
+        ground_y: 0,
+      },
+      actions: [{ skill: skillName, blueprint_id: blueprintId, params }],
+      backup_verified: true,
+      doubt_kit_verdict: 'PASS',
+      doubt_kit_score: guard.score,
+      rollback_tested: false,
+      ...(followupEdit ? { user_followup_edit: followupEdit } : {}),
+      zobrist_before: zobristBefore,
+      zobrist_after: zobristAfter,
+    });
+
+    const result = {
+      ok: true,
+      op_id: opId,
+      blueprint_id: blueprintId,
+      skill: skillName,
+      backup_id: backup.id,
+      backup_sha256: backup.sha256,
+      doubt_kit_verdict: 'PASS',
+      doubt_kit_score: guard.score,
+      blocks_changed: allOps.length,
+      entities_spawned: entities.length,
+      zobrist_before: zobristBefore,
+      zobrist_after: zobristAfter,
+      state: this.getState(),
+    };
+
+    this.emit({ type: 'build_completed', ...result });
+    return result;
+  }
+
+  executeSkill(skillName, params = {}, { blueprintId = null, userPrompt = '', modelId = 'local/spatial-planner-v0.1' } = {}) {
+    const opId = `op_${++this.opCounter}`;
+    const compiled = this.skills.executeSkill(skillName, params, blueprintId || `bp_${++this.opCounter}`);
+    return this._commitBuild({
+      opId,
+      blueprintId: compiled.blueprint_id,
+      skillName,
+      params: compiled.params,
+      bounds: compiled.bounds,
+      ops: compiled.blocks || [],
+      entities: compiled.entities || [],
+      userPrompt,
+      modelId,
+    });
+  }
+
+  executeRawOps(ops = [], entities = [], { label = 'raw_build', userPrompt = '', modelId = 'external/agent' } = {}) {
+    const opId = `op_${++this.opCounter}`;
+    const blueprintId = `bp_${label}_${opId}`;
+    return this._commitBuild({
+      opId,
+      blueprintId,
+      skillName: label,
+      params: {},
+      bounds: { min: [0, 0, 0], max: [0, 0, 0] },
+      ops,
+      entities,
+      userPrompt,
+      modelId,
+    });
+  }
+
+  patchBlueprint(blueprintId, patch = {}, { userPrompt = '', modelId = 'local/spatial-planner-v0.1' } = {}) {
+    const existing = this.world.blueprints.get(blueprintId);
+    if (!existing) {
+      return { ok: false, code: 'BLUEPRINT_NOT_FOUND', error: `Blueprint '${blueprintId}' not found.` };
+    }
+    const opId = `op_${++this.opCounter}`;
+    const patched = patch_blueprint(existing, patch, this.pantry);
+
+    // Temporarily keep track of full block list so stored blueprint stays exact
+    existing.newFullBlocks = patched.blueprint.blocks.map((b) => [b.x, b.y, b.z, b.kind]);
+
+    const res = this._commitBuild({
+      opId,
+      blueprintId: existing.id,
+      skillName: 'patch_blueprint',
+      params: patched.blueprint.params,
+      bounds: patched.blueprint.bounds,
+      ops: patched.ops,
+      entities: patched.entities,
+      removeEntityIds: existing.entityIds || [],
+      userPrompt,
+      followupEdit: userPrompt || JSON.stringify(patch),
+      modelId,
+    });
+
+    if (!res.ok) {
+      delete existing.newFullBlocks;
+    }
+    return res;
+  }
+
+  rollback(backupId = 'latest') {
+    const restored = this.backups.restoreBackup(backupId);
+    if (!restored.ok) {
+      return restored;
+    }
+    const zobristBefore = this.world.zobristHex();
+    this.world = restored.world;
+
+    this.traces.exportTrace({
+      mode: 'world_builder',
+      model_id: 'system/atomic-rollback',
+      user_prompt: `rollback:${restored.id}`,
+      world_context: { player_pos: this.world.player.pos, facing: this.world.player.lookDir, ground_y: 0 },
+      actions: [{ action: 'rollback', backup_id: restored.id }],
+      backup_verified: true,
+      doubt_kit_verdict: 'PASS',
+      doubt_kit_score: 100,
+      rollback_tested: true,
+      zobrist_before: zobristBefore,
+      zobrist_after: restored.zobrist_hash,
+    });
+
+    const payload = {
+      ok: true,
+      type: 'rollback_completed',
+      backup_id: restored.id,
+      sha256: restored.sha256,
+      zobrist_hash: restored.zobrist_hash,
+      canonical_sha256: restored.canonical_sha256,
+      block_count: restored.block_count,
+      entity_count: restored.entity_count,
+      state: this.getState(),
+    };
+    this.emit(payload);
+    return payload;
+  }
+
+  async handlePrompt(promptText, { playerPos = null, lookDir = null } = {}) {
+    if (playerPos || lookDir) {
+      this.setPlayerState({ pos: playerPos, lookDir });
+    }
+    const worldContext = {
+      player_pos: this.world.player.pos,
+      look_dir: this.world.player.lookDir,
+      blueprints: [...this.world.blueprints.values()].map((bp) => ({
+        id: bp.id,
+        skill: bp.skill,
+        bounds: bp.bounds,
+        params: bp.params,
+      })),
+    };
+    const intent = await this.brain.planBuildIntent(promptText, worldContext, this.skills.listSkills());
+    if (intent.action === 'rollback') {
+      return this.rollback('latest');
+    }
+    if (intent.action === 'patch_blueprint') {
+      return this.patchBlueprint(intent.blueprint_id, intent.patch, {
+        userPrompt: promptText,
+        modelId: intent.model_id,
+      });
+    }
+    return this.executeSkill(intent.skill || 'build_mansion', intent.params || {}, {
+      userPrompt: promptText,
+      modelId: intent.model_id,
+    });
+  }
+}

@@ -1,0 +1,101 @@
+class_name PassportClient
+extends Node
+
+## Wishsmith Agent Passport — Godot 4.4+ Drop-In Client (wishsmith.passport/1)
+## Connects over WebSocketPeer to passport-server.mjs with zero blocking of the 60 Hz frame loop.
+
+signal passport_connected(server_info: Dictionary)
+signal passport_disconnected()
+signal build_started(info: Dictionary)
+signal block_batch_received(ops: Array, blueprint_id: String)
+signal entity_spawned(entity: Dictionary)
+signal build_completed(result: Dictionary)
+signal rollback_requested(snapshot: Dictionary)
+signal race_strategy_received(strategy: Dictionary)
+signal guard_blocked(findings: Array)
+
+@export var ws_url: String = "ws://127.0.0.1:47812/"
+@export var auto_connect: bool = false
+
+var _peer: WebSocketPeer = WebSocketPeer.new()
+var _connected: bool = false
+
+func _ready() -> void:
+	if auto_connect:
+		connect_passport(ws_url)
+
+func connect_passport(url: String = "") -> Error:
+	if url != "":
+		ws_url = url
+	_peer = WebSocketPeer.new()
+	var err: Error = _peer.connect_to_url(ws_url)
+	return err
+
+func disconnect_passport() -> void:
+	_peer.close()
+	_connected = false
+
+func _process(_delta: float) -> void:
+	var state: int = _peer.get_ready_state()
+	if state == WebSocketPeer.STATE_CLOSED:
+		if _connected:
+			_connected = false
+			passport_disconnected.emit()
+		return
+
+	_peer.poll()
+	state = _peer.get_ready_state()
+	if state == WebSocketPeer.STATE_OPEN:
+		if not _connected:
+			_connected = true
+		while _peer.get_available_packet_count() > 0:
+			var raw: String = _peer.get_packet().get_string_from_utf8()
+			_handle_packet(raw)
+
+func _handle_packet(raw: String) -> void:
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var msg: Dictionary = parsed
+	var msg_type: String = str(msg.get("type", ""))
+
+	match msg_type:
+		"hello":
+			passport_connected.emit(msg)
+		"build_started":
+			build_started.emit(msg)
+		"block_batch":
+			block_batch_received.emit(msg.get("ops", []), str(msg.get("blueprint_id", "")))
+		"entity_spawned":
+			entity_spawned.emit(msg.get("entity", {}))
+		"build_completed":
+			build_completed.emit(msg)
+		"rollback_completed", "rollback_result":
+			rollback_requested.emit(msg)
+		"race_strategy":
+			race_strategy_received.emit(msg)
+		"guard_blocked":
+			guard_blocked.emit(msg.get("findings", []))
+
+func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) -> void:
+	_send_json({
+		"type": "prompt",
+		"prompt": prompt_text,
+		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
+		"look_dir": [look_dir.x, look_dir.y, look_dir.z],
+	})
+
+func request_rollback(backup_id: String = "latest") -> void:
+	_send_json({
+		"type": "rollback",
+		"backup_id": backup_id,
+	})
+
+func send_telemetry(telemetry: Dictionary) -> void:
+	var payload: Dictionary = telemetry.duplicate()
+	payload["type"] = "telemetry"
+	_send_json(payload)
+
+func _send_json(data: Dictionary) -> void:
+	if _peer.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_peer.send_text(JSON.stringify(data))

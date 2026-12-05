@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="wishsmith-kid-safe" content="true" />
+  <title>Wishsmith Passport — Co-Op Voxel &amp; Pantry Sandbox</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #8ecae6;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #gl-canvas {
+      display: block;
+      width: 1280px;
+      height: 720px;
+    }
+    .bar-top {
+      position: fixed;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .bar-top > * { pointer-events: auto; }
+    .pill {
+      background: rgba(15, 23, 42, 0.86);
+      border: 1.5px solid rgba(56, 189, 248, 0.7);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    #hud-title {
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    #hud-stats {
+      color: #fef08a;
+      border-color: rgba(250, 204, 21, 0.7);
+      font-variant-numeric: tabular-nums;
+    }
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    button {
+      border: 1.5px solid #38bdf8;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+    button:hover { background: rgba(30, 58, 138, 0.95); }
+    button:active { transform: scale(0.97); }
+    #btn-undo {
+      border-color: #fb7185;
+      background: rgba(136, 19, 55, 0.9);
+    }
+    #btn-undo:hover { background: rgba(190, 18, 60, 0.95); }
+    #btn-send {
+      border-color: #34d399;
+      background: rgba(6, 95, 70, 0.92);
+    }
+    .bar-bottom {
+      position: fixed;
+      bottom: 10px;
+      left: 12px;
+      right: 12px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #prompt-input {
+      flex: 1;
+      min-width: 240px;
+      height: 36px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(125, 211, 252, 0.8);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 13px;
+      outline: none;
+    }
+    #prompt-input::placeholder { color: #94a3b8; }
+    #agent-toast {
+      border-color: rgba(52, 211, 153, 0.8);
+      color: #a7f3d0;
+      max-width: 310px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #skills-drawer {
+      display: none;
+      position: fixed;
+      top: 62px;
+      right: 12px;
+      width: 310px;
+      max-height: 580px;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.93);
+      border: 1.5px solid rgba(56, 189, 248, 0.75);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+    #skills-drawer h3 {
+      font-size: 14px;
+      color: #7dd3fc;
+      margin-bottom: 8px;
+    }
+    .skill-row {
+      padding: 7px 8px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.8);
+      margin-bottom: 6px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .skill-row strong { color: #fde047; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas" width="1280" height="720"></canvas>
+
+  <div class="bar-top">
+    <div id="hud-title" class="pill" data-hud="true">Wishsmith Passport · Voxel &amp; Pantry Sandbox</div>
+    <div id="hud-stats" class="pill" data-hud="true">Zobrist: 0000000000000000 | Blocks: 0 | Animals: 0 | Backup: ready</div>
+    <div class="btn-group">
+      <button id="btn-undo" type="button">Undo Agent</button>
+      <button id="btn-wireframe" type="button">Wireframe: ON</button>
+      <button id="btn-skills" type="button">Skills</button>
+    </div>
+  </div>
+
+  <div id="skills-drawer">
+    <h3>Voyager Spatial Skill Library</h3>
+    <div id="skills-list"></div>
+  </div>
+
+  <div class="bar-bottom">
+    <button id="btn-demo-build" type="button">Build Mansion</button>
+    <button id="btn-demo-edit" type="button">Live Edit</button>
+    <input
+      id="prompt-input"
+      type="text"
+      placeholder="Ask Agent: Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard"
+    />
+    <button id="btn-send" type="button">Build</button>
+    <div id="agent-toast" class="pill" data-hud="true">WASD Move · Q/E Orbit · Ready</div>
+  </div>
+
+  <script src="./sandbox.js"></script>
+</body>
+</html>

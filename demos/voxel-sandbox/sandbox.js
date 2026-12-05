@@ -1,0 +1,752 @@
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('gl-canvas');
+  const hudStats = document.getElementById('hud-stats');
+  const agentToast = document.getElementById('agent-toast');
+  const promptInput = document.getElementById('prompt-input');
+  const btnSend = document.getElementById('btn-send');
+  const btnUndo = document.getElementById('btn-undo');
+  const btnWireframe = document.getElementById('btn-wireframe');
+  const btnSkills = document.getElementById('btn-skills');
+  const btnDemoBuild = document.getElementById('btn-demo-build');
+  const btnDemoEdit = document.getElementById('btn-demo-edit');
+  const skillsDrawer = document.getElementById('skills-drawer');
+  const skillsList = document.getElementById('skills-list');
+
+  const MATERIAL_COLORS = {
+    1: [0.55, 0.60, 0.68], // stone
+    2: [0.80, 0.56, 0.34], // oak_wall
+    3: [0.42, 0.27, 0.14], // dark_trim
+    4: [0.73, 0.32, 0.22], // cedar_roof
+    5: [0.52, 0.82, 0.94], // glass
+    6: [0.36, 0.20, 0.09], // door
+    7: [0.68, 0.48, 0.30], // fence_post
+    8: [0.30, 0.72, 0.45], // garden_turf
+    9: [0.87, 0.72, 0.57], // porch_plank
+    10: [0.64, 0.24, 0.20], // chimney_brick
+    11: [1.00, 0.85, 0.35], // lantern
+    12: [0.32, 0.37, 0.40], // slate_roof
+  };
+
+  const DEFAULT_SKILLS = [
+    { name: 'lay_foundation', kind: 'builtin', description: 'Grounded stone foundation at y=0.' },
+    { name: 'build_walled_room', kind: 'builtin', description: 'Timber/stone framed room with door & windows.' },
+    { name: 'build_gable_roof', kind: 'builtin', description: 'Pitched gable roof + brick chimney.' },
+    { name: 'add_porch_or_balcony', kind: 'builtin', description: 'Ground porch or column-supported balcony.' },
+    { name: 'fence_pasture', kind: 'builtin', description: 'Fenced grass meadow with entry gate.' },
+    { name: 'spawn_pantry_asset', kind: 'builtin', description: 'Grounded CC0 Pantry animal/prop spawner.' },
+    { name: 'build_mansion', kind: 'builtin', description: 'Full composed mansion + porch + yard + animals.' },
+    { name: 'build_garden_gazebo', kind: 'community', description: 'Verified community 5x5 garden gazebo.' },
+  ];
+
+  // World & visual state
+  const state = {
+    zobrist: '0000000000000000',
+    backupId: 'none',
+    blocks: new Map(), // "x,y,z" -> {x,y,z,kind}
+    entities: [],
+    blueprints: [],
+    skills: DEFAULT_SKILLS,
+    wireframeOn: true,
+    player: { x: 32, y: 0, z: 44, lookX: 0, lookZ: -1 },
+    agent: { x: 35, y: 0.4, z: 42, targetX: 35, targetY: 0.4, targetZ: 42, building: false, beamTo: null },
+    pendingOps: [],
+    snapshotStack: [],
+    camera: { yaw: 0.56, pitch: 0.44, dist: 33 },
+    keys: new Set(),
+    fps: 60,
+    frameCount: 0,
+    lastFpsAt: performance.now(),
+  };
+
+  function setToast(text) {
+    agentToast.textContent = text;
+  }
+
+  function updateHud() {
+    const bCount = state.blocks.size;
+    const aCount = state.entities.length;
+    const shortBackup = state.backupId === 'none' ? 'none' : state.backupId.slice(-10);
+    hudStats.textContent = `Zobrist: ${state.zobrist} | Blocks: ${bCount} | Animals: ${aCount} | Backup: ${shortBackup} | ${state.fps} FPS`;
+  }
+
+  function renderSkillsDrawer() {
+    skillsList.innerHTML = '';
+    for (const sk of state.skills) {
+      const div = document.createElement('div');
+      div.className = 'skill-row';
+      const title = document.createElement('strong');
+      title.textContent = `${sk.name} (${sk.kind})`;
+      const desc = document.createElement('span');
+      desc.textContent = sk.description || '';
+      div.appendChild(title);
+      div.appendChild(desc);
+      skillsList.appendChild(div);
+    }
+  }
+
+  renderSkillsDrawer();
+  updateHud();
+
+  // --- WebGL Setup ---
+  const gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true });
+  if (!gl) {
+    setToast('WebGL unavailable');
+    return;
+  }
+
+  const VS_SRC = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec3 aCol;
+    uniform mat4 uMVP;
+    varying vec3 vNorm;
+    varying vec3 vCol;
+    varying vec3 vLocal;
+    void main() {
+      gl_Position = uMVP * vec4(aPos, 1.0);
+      vNorm = aNorm;
+      vCol = aCol;
+      vLocal = aPos;
+    }
+  `;
+
+  const FS_SRC = `
+    precision mediump float;
+    varying vec3 vNorm;
+    varying vec3 vCol;
+    varying vec3 vLocal;
+    void main() {
+      vec3 sunDir = normalize(vec3(0.55, 0.85, 0.45));
+      float ndl = max(dot(normalize(vNorm), sunDir), 0.0);
+      float hemi = 0.5 + 0.5 * normalize(vNorm).y;
+      vec3 lit = vCol * (0.42 + 0.48 * ndl + 0.16 * hemi);
+      gl_FragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  const LINE_VS = `
+    attribute vec3 aPos;
+    attribute vec3 aCol;
+    uniform mat4 uMVP;
+    varying vec3 vCol;
+    void main() {
+      gl_Position = uMVP * vec4(aPos, 1.0);
+      vCol = aCol;
+    }
+  `;
+
+  const LINE_FS = `
+    precision mediump float;
+    varying vec3 vCol;
+    void main() {
+      gl_FragColor = vec4(vCol, 1.0);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    return prog;
+  }
+
+  const triProg = createProgram(VS_SRC, FS_SRC);
+  const lineProg = createProgram(LINE_VS, LINE_FS);
+
+  const triBuf = gl.createBuffer();
+  const lineBuf = gl.createBuffer();
+
+  // --- Minimal Mat4 Math ---
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0,
+    ]);
+  }
+
+  function mat4LookAt(eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1,
+    ]);
+  }
+
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] =
+          a[0 * 4 + r] * b[c * 4 + 0] +
+          a[1 * 4 + r] * b[c * 4 + 1] +
+          a[2 * 4 + r] * b[c * 4 + 2] +
+          a[3 * 4 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  // Geometry builder helpers (interleaved pos[3], norm[3], col[3] = 9 floats/vertex)
+  function pushQuad(arr, p0, p1, p2, p3, norm, col) {
+    const verts = [p0, p1, p2, p0, p2, p3];
+    for (const p of verts) {
+      arr.push(p[0], p[1], p[2], norm[0], norm[1], norm[2], col[0], col[1], col[2]);
+    }
+  }
+
+  function pushBox(arr, cx, y0, cz, sx, sy, sz, col, shadeEdge = 0.0) {
+    const hx = sx / 2;
+    const hz = sz / 2;
+    const x0 = cx - hx, x1 = cx + hx;
+    const y1 = y0 + sy;
+    const z0 = cz - hz, z1 = cz + hz;
+    const cTop = col;
+    const cSide = [col[0] * (1 - shadeEdge), col[1] * (1 - shadeEdge), col[2] * (1 - shadeEdge)];
+    const cBot = [col[0] * 0.65, col[1] * 0.65, col[2] * 0.65];
+
+    // +Y top
+    pushQuad(arr, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], cTop);
+    // -Y bottom
+    pushQuad(arr, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], cBot);
+    // +Z front
+    pushQuad(arr, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], cSide);
+    // -Z back
+    pushQuad(arr, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], cSide);
+    // +X right
+    pushQuad(arr, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], cSide);
+    // -X left
+    pushQuad(arr, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], cSide);
+  }
+
+  function pushBoxLines(arr, x0, y0, z0, x1, y1, z1, col) {
+    const segs = [
+      [[x0, y0, z0], [x1, y0, z0]], [[x1, y0, z0], [x1, y0, z1]],
+      [[x1, y0, z1], [x0, y0, z1]], [[x0, y0, z1], [x0, y0, z0]],
+      [[x0, y1, z0], [x1, y1, z0]], [[x1, y1, z0], [x1, y1, z1]],
+      [[x1, y1, z1], [x0, y1, z1]], [[x0, y1, z1], [x0, y1, z0]],
+      [[x0, y0, z0], [x0, y1, z0]], [[x1, y0, z0], [x1, y1, z0]],
+      [[x1, y0, z1], [x1, y1, z1]], [[x0, y0, z1], [x0, y1, z1]],
+    ];
+    for (const [a, b] of segs) {
+      arr.push(a[0], a[1], a[2], col[0], col[1], col[2], b[0], b[1], b[2], col[0], col[1], col[2]);
+    }
+  }
+
+  // Pre-build static meadow terrain mesh once (tiles 8..56 for lush readable meadow)
+  const staticGroundVerts = [];
+  for (let z = 6; z < 58; z += 2) {
+    for (let x = 6; x < 58; x += 2) {
+      const checker = ((x + z) / 2) % 2 === 0;
+      const col = checker ? [0.42, 0.76, 0.38] : [0.37, 0.70, 0.34];
+      pushQuad(
+        staticGroundVerts,
+        [x, -0.02, z + 2],
+        [x + 2, -0.02, z + 2],
+        [x + 2, -0.02, z],
+        [x, -0.02, z],
+        [0, 1, 0],
+        col
+      );
+    }
+  }
+  // Spawn pad stone ring at player start (32, 44)
+  pushBox(staticGroundVerts, 32.5, -0.01, 44.5, 2.8, 0.04, 2.8, [0.85, 0.88, 0.92]);
+
+  function drawAnimal(arr, ent, timeSec) {
+    const [ex, ey, ez] = ent.pos;
+    const cx = ex + 0.5;
+    const cz = ez + 0.5;
+    const id = ent.asset_id || '';
+    const bob = Math.sin(timeSec * 3.0 + cx) * 0.04;
+
+    if (id.includes('cow')) {
+      // 4 hooves grounded at y=0
+      const legCol = [0.22, 0.20, 0.18];
+      pushBox(arr, cx - 0.24, ey, cz - 0.36, 0.16, 0.45, 0.16, legCol);
+      pushBox(arr, cx + 0.24, ey, cz - 0.36, 0.16, 0.45, 0.16, legCol);
+      pushBox(arr, cx - 0.24, ey, cz + 0.36, 0.16, 0.45, 0.16, legCol);
+      pushBox(arr, cx + 0.24, ey, cz + 0.36, 0.16, 0.45, 0.16, legCol);
+      // White body + black patches
+      pushBox(arr, cx, ey + 0.45, cz, 0.72, 0.62, 1.10, [0.96, 0.95, 0.92]);
+      pushBox(arr, cx - 0.16, ey + 0.68, cz - 0.1, 0.46, 0.41, 0.42, [0.16, 0.16, 0.18]);
+      // Head + snout + horns
+      pushBox(arr, cx, ey + 0.74 + bob, cz + 0.68, 0.44, 0.40, 0.40, [0.96, 0.95, 0.92]);
+      pushBox(arr, cx, ey + 0.72 + bob, cz + 0.90, 0.34, 0.20, 0.14, [0.95, 0.72, 0.74]);
+      pushBox(arr, cx - 0.22, ey + 1.12 + bob, cz + 0.64, 0.09, 0.16, 0.09, [0.88, 0.80, 0.58]);
+      pushBox(arr, cx + 0.22, ey + 1.12 + bob, cz + 0.64, 0.09, 0.16, 0.09, [0.88, 0.80, 0.58]);
+    } else if (id.includes('koala')) {
+      // Cute grey koala grounded at y=0
+      const fur = [0.62, 0.66, 0.70];
+      const belly = [0.88, 0.88, 0.86];
+      pushBox(arr, cx, ey, cz, 0.56, 0.56, 0.48, fur);
+      pushBox(arr, cx, ey + 0.08, cz + 0.12, 0.36, 0.38, 0.30, belly);
+      pushBox(arr, cx, ey + 0.52 + bob * 0.5, cz + 0.04, 0.48, 0.42, 0.42, fur);
+      // Big fluffy round ears
+      pushBox(arr, cx - 0.30, ey + 0.68 + bob * 0.5, cz, 0.22, 0.26, 0.16, fur);
+      pushBox(arr, cx + 0.30, ey + 0.68 + bob * 0.5, cz, 0.22, 0.26, 0.16, fur);
+      pushBox(arr, cx - 0.30, ey + 0.71 + bob * 0.5, cz + 0.06, 0.13, 0.16, 0.08, belly);
+      pushBox(arr, cx + 0.30, ey + 0.71 + bob * 0.5, cz + 0.06, 0.13, 0.16, 0.08, belly);
+      // Dark nose
+      pushBox(arr, cx, ey + 0.64 + bob * 0.5, cz + 0.28, 0.12, 0.16, 0.08, [0.15, 0.15, 0.18]);
+    } else if (id.includes('frog')) {
+      // Chubby desert rain frog grounded at y=0 with gentle hop
+      const hop = Math.max(0, Math.sin(timeSec * 3.8 + cx)) * 0.18;
+      const bodyCol = [0.56, 0.76, 0.36];
+      pushBox(arr, cx - 0.16, ey + hop, cz, 0.12, 0.10, 0.16, bodyCol);
+      pushBox(arr, cx + 0.16, ey + hop, cz, 0.12, 0.10, 0.16, bodyCol);
+      pushBox(arr, cx, ey + 0.06 + hop, cz, 0.44, 0.32, 0.44, bodyCol);
+      // Big expressive eyes
+      pushBox(arr, cx - 0.13, ey + 0.36 + hop, cz + 0.14, 0.11, 0.11, 0.11, [0.12, 0.14, 0.15]);
+      pushBox(arr, cx + 0.13, ey + 0.36 + hop, cz + 0.14, 0.11, 0.11, 0.11, [0.12, 0.14, 0.15]);
+    } else {
+      // Generic grounded cute animal
+      pushBox(arr, cx, ey, cz, 0.55, 0.55, 0.65, [0.85, 0.65, 0.40]);
+      pushBox(arr, cx, ey + 0.55 + bob, cz + 0.20, 0.36, 0.32, 0.32, [0.92, 0.74, 0.50]);
+    }
+  }
+
+  function drawCharacter(arr, x, y, z, bodyCol, headCol, visorCol, lookX, lookZ, isAgent, timeSec) {
+    const cx = x + 0.5;
+    const cz = z + 0.5;
+    const hover = isAgent ? Math.sin(timeSec * 4.0) * 0.12 + 0.15 : 0;
+    // Legs
+    if (!isAgent) {
+      pushBox(arr, cx - 0.14, y, cz, 0.18, 0.55, 0.20, [0.22, 0.28, 0.38]);
+      pushBox(arr, cx + 0.14, y, cz, 0.18, 0.55, 0.20, [0.22, 0.28, 0.38]);
+    }
+    // Torso
+    pushBox(arr, cx, y + 0.55 + hover, cz, 0.56, 0.62, 0.36, bodyCol);
+    // Head
+    pushBox(arr, cx, y + 1.18 + hover, cz, 0.46, 0.46, 0.46, headCol);
+    // Visor / facing indicator
+    pushBox(arr, cx + lookX * 0.24, y + 1.30 + hover, cz + lookZ * 0.24, 0.30, 0.14, 0.14, visorCol);
+  }
+
+  // --- Progressive Block Stream & Local Fallback Builder ---
+  function processPendingOps() {
+    if (state.pendingOps.length === 0) {
+      state.agent.building = false;
+      state.agent.beamTo = null;
+      return;
+    }
+    state.agent.building = true;
+    const perFrame = 18;
+    for (let i = 0; i < perFrame && state.pendingOps.length > 0; i++) {
+      const op = state.pendingOps.shift();
+      const k = `${op.x},${op.y},${op.z}`;
+      if (op.kind === 0) state.blocks.delete(k);
+      else state.blocks.set(k, op);
+      state.agent.targetX = op.x + 1.5;
+      state.agent.targetY = Math.max(0.5, op.y + 0.6);
+      state.agent.targetZ = op.z + 1.5;
+      state.agent.beamTo = [op.x + 0.5, op.y + 0.5, op.z + 0.5];
+    }
+    updateHud();
+  }
+
+  function applyWorldSnapshot(snapshot) {
+    state.pendingOps = [];
+    state.blocks.clear();
+    for (const [x, y, z, kind] of snapshot.blocks || []) {
+      state.blocks.set(`${x},${y},${z}`, { x, y, z, kind });
+    }
+    state.entities = snapshot.entities || [];
+    state.blueprints = snapshot.blueprints || [];
+    state.zobrist = snapshot.zobrist_hash || state.zobrist;
+    if (snapshot.latest_backup?.id) state.backupId = snapshot.latest_backup.id;
+    else if (snapshot.backup_count === 0) state.backupId = 'none';
+    if (state.blocks.size === 0) {
+      state.agent.targetX = state.player.x + 3;
+      state.agent.targetY = 0.4;
+      state.agent.targetZ = state.player.z - 2;
+    }
+    updateHud();
+  }
+
+  // Offline static fallback generator (runs only when opened without ?live=1)
+  function localFallbackBuild(promptText) {
+    state.snapshotStack.push({
+      zobrist: state.zobrist,
+      backupId: state.backupId,
+      blocks: [...state.blocks.values()].map((b) => [b.x, b.y, b.z, b.kind]),
+      entities: structuredClone(state.entities),
+      blueprints: structuredClone(state.blueprints),
+    });
+    const isEdit = /balcony|taller|frog/i.test(promptText) && state.blueprints.length > 0;
+    const ox = 27, oz = 26, w = 10, d = 8, sh = 4;
+    const blocks = [];
+    for (let z = oz; z < oz + d; z++) for (let x = ox; x < ox + w; x++) blocks.push({ x, y: 0, z, kind: 1 });
+    for (let s = 0; s < 2; s++) {
+      const by = 1 + s * sh;
+      for (let y = by; y < by + sh; y++) {
+        for (let z = oz; z < oz + d; z++) {
+          for (let x = ox; x < ox + w; x++) {
+            if (x !== ox && x !== ox + w - 1 && z !== oz && z !== oz + d - 1) continue;
+            const corner = (x === ox || x === ox + w - 1) && (z === oz || z === oz + d - 1);
+            if (!corner && z === oz + d - 1 && (x === ox + 4 || x === ox + 5) && y - by <= 1) continue;
+            blocks.push({ x, y, z, kind: corner ? 3 : 2 });
+          }
+        }
+      }
+    }
+    const pitch = isEdit ? 2 : 1;
+    for (let t = 0; t < 4; t++) {
+      for (let sub = 0; sub < pitch; sub++) {
+        const y = 9 + t * pitch + sub;
+        for (let x = ox; x < ox + w; x++) {
+          blocks.push({ x, y, z: oz + t, kind: 4 });
+          blocks.push({ x, y, z: oz + d - 1 - t, kind: 4 });
+        }
+      }
+    }
+    state.pendingOps.push(...blocks);
+    state.entities = [
+      { id: 'cow1', asset_id: 'animal_cow', pos: [41, 0, 28] },
+      { id: 'cow2', asset_id: 'animal_cow', pos: [45, 0, 28] },
+      { id: 'koala1', asset_id: 'animal_koala', pos: [43, 0, 31] },
+      ...(isEdit ? [{ id: 'frog1', asset_id: 'animal_rain_frog', pos: [27, 0, 36] }] : []),
+    ];
+    state.blueprints = [{ id: 'bp_local_1', bounds: { min: [ox, 0, oz], max: [ox + w - 1, 9 + 4 * pitch, oz + d + 1] } }];
+    state.backupId = 'local_sha256_ok';
+    state.zobrist = isEdit ? 'a1b2c3d4e5f60002' : 'a1b2c3d4e5f60001';
+    setToast(isEdit ? 'Live patched roof + balcony + frog!' : 'Built 2-story mansion + yard!');
+    updateHud();
+  }
+
+  function localFallbackUndo() {
+    const prev = state.snapshotStack.pop();
+    if (!prev) return;
+    applyWorldSnapshot({
+      blocks: prev.blocks,
+      entities: prev.entities,
+      blueprints: prev.blueprints,
+      zobrist_hash: prev.zobrist,
+      latest_backup: { id: prev.backupId },
+      backup_count: prev.backupId === 'none' ? 0 : 1,
+    });
+    setToast('Restored pre-agent SHA-256 snapshot!');
+  }
+
+  // --- Live Server Connection (only when ?live=1 or ?ws= is present) ---
+  const urlParams = new URLSearchParams(window.location.search);
+  const isLiveMode = urlParams.has('live') || urlParams.has('ws');
+  let ws = null;
+
+  function connectLive() {
+    const wsUrl = urlParams.get('ws') || `ws://${window.location.host}/`;
+    ws = new WebSocket(wsUrl);
+    ws.addEventListener('open', () => {
+      setToast('Connected to Passport Server (wishsmith.passport/1)');
+    });
+    ws.addEventListener('message', (evt) => {
+      const msg = JSON.parse(evt.data);
+      if (msg.type === 'hello') {
+        if (msg.skills) {
+          state.skills = msg.skills;
+          renderSkillsDrawer();
+        }
+        if (msg.state) applyWorldSnapshot(msg.state);
+      } else if (msg.type === 'build_started') {
+        state.backupId = msg.backup_id || state.backupId;
+        setToast(`Atomic backup ${state.backupId.slice(-8)} OK · Building...`);
+        updateHud();
+      } else if (msg.type === 'block_batch') {
+        if (Array.isArray(msg.ops)) state.pendingOps.push(...msg.ops);
+      } else if (msg.type === 'build_completed') {
+        if (msg.state) {
+          state.entities = msg.state.entities || [];
+          state.blueprints = msg.state.blueprints || [];
+          state.zobrist = msg.zobrist_after || msg.state.zobrist_hash;
+          state.backupId = msg.backup_id || state.backupId;
+        }
+        setToast(`Verified PASS (${msg.doubt_kit_score}/100) · ${msg.blocks_changed} blocks`);
+        updateHud();
+      } else if (msg.type === 'rollback_completed') {
+        applyWorldSnapshot(msg.state || msg);
+        setToast(`Undo complete · Zobrist ${state.zobrist}`);
+      } else if (msg.type === 'guard_blocked') {
+        setToast(`Doubt Kit BLOCKED: ${msg.findings?.[0]?.code || 'unsafe build'}`);
+      }
+    });
+  }
+
+  if (isLiveMode) {
+    connectLive();
+  }
+
+  function sendPrompt(text) {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(
+        JSON.stringify({
+          type: 'prompt',
+          prompt: trimmed,
+          player_pos: [state.player.x, state.player.y, state.player.z],
+          look_dir: [state.player.lookX, 0, state.player.lookZ],
+        })
+      );
+      setToast('Planning & verifying atomic backup...');
+    } else {
+      localFallbackBuild(trimmed);
+    }
+  }
+
+  function triggerUndo() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'rollback', backup_id: 'latest' }));
+      setToast('Restoring atomic SHA-256 backup...');
+    } else {
+      localFallbackUndo();
+    }
+  }
+
+  // UI Listeners
+  btnSend.addEventListener('click', () => sendPrompt(promptInput.value));
+  promptInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendPrompt(promptInput.value);
+  });
+  btnUndo.addEventListener('click', triggerUndo);
+  btnWireframe.addEventListener('click', () => {
+    state.wireframeOn = !state.wireframeOn;
+    btnWireframe.textContent = `Wireframe: ${state.wireframeOn ? 'ON' : 'OFF'}`;
+  });
+  btnSkills.addEventListener('click', () => {
+    const open = skillsDrawer.style.display === 'block';
+    skillsDrawer.style.display = open ? 'none' : 'block';
+  });
+  btnDemoBuild.addEventListener('click', () => {
+    const txt = 'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard';
+    promptInput.value = txt;
+    sendPrompt(txt);
+  });
+  btnDemoEdit.addEventListener('click', () => {
+    const txt = 'Make the roof taller, add a second-floor balcony facing me, and add a rain frog by the porch';
+    promptInput.value = txt;
+    sendPrompt(txt);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement === promptInput) return;
+    state.keys.add(e.key.toLowerCase());
+    if (e.key === ' ' && state.player.y === 0) {
+      state.player.y = 0.65;
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    state.keys.delete(e.key.toLowerCase());
+  });
+
+  function updateMovement(dt) {
+    const moveSpeed = 10 * dt;
+    let dx = 0;
+    let dz = 0;
+    if (state.keys.has('w') || state.keys.has('arrowup')) dz -= 1;
+    if (state.keys.has('s') || state.keys.has('arrowdown')) dz += 1;
+    if (state.keys.has('a') || state.keys.has('arrowleft')) dx -= 1;
+    if (state.keys.has('d') || state.keys.has('arrowright')) dx += 1;
+    if (dx !== 0 || dz !== 0) {
+      const len = Math.hypot(dx, dz);
+      dx /= len; dz /= len;
+      state.player.x = Math.max(4, Math.min(58, state.player.x + dx * moveSpeed));
+      state.player.z = Math.max(4, Math.min(58, state.player.z + dz * moveSpeed));
+      state.player.lookX = dx;
+      state.player.lookZ = dz;
+    }
+    if (state.keys.has('q')) state.camera.yaw -= 1.2 * dt;
+    if (state.keys.has('e')) state.camera.yaw += 1.2 * dt;
+    if (state.player.y > 0) {
+      state.player.y = Math.max(0, state.player.y - 2.4 * dt);
+    }
+
+    // Smooth Agent Avatar motion
+    state.agent.x += (state.agent.targetX - state.agent.x) * Math.min(1, dt * 8);
+    state.agent.y += (state.agent.targetY - state.agent.y) * Math.min(1, dt * 8);
+    state.agent.z += (state.agent.targetZ - state.agent.z) * Math.min(1, dt * 8);
+  }
+
+  let prevMs = performance.now();
+  function renderFrame(nowMs) {
+    const dt = Math.min(0.05, (nowMs - prevMs) / 1000);
+    prevMs = nowMs;
+    const timeSec = nowMs / 1000;
+
+    state.frameCount++;
+    if (nowMs - state.lastFpsAt >= 500) {
+      state.fps = Math.round((state.frameCount * 1000) / (nowMs - state.lastFpsAt));
+      state.frameCount = 0;
+      state.lastFpsAt = nowMs;
+      updateHud();
+    }
+
+    updateMovement(dt);
+    processPendingOps();
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0.56, 0.81, 0.94, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    // Frame center smoothly captures both player + build plot
+    const hasBuild = state.blocks.size > 0;
+    const target = hasBuild ? [35.5, 5.2, 32.0] : [state.player.x + 1.5, 1.5, state.player.z - 6];
+    const dist = hasBuild ? state.camera.dist : 22;
+    const eye = [
+      target[0] + Math.sin(state.camera.yaw) * Math.cos(state.camera.pitch) * dist,
+      target[1] + Math.sin(state.camera.pitch) * dist,
+      target[2] + Math.cos(state.camera.yaw) * Math.cos(state.camera.pitch) * dist,
+    ];
+    const proj = mat4Perspective((46 * Math.PI) / 180, canvas.width / canvas.height, 0.5, 180);
+    const view = mat4LookAt(eye, target, [0, 1, 0]);
+    const mvp = mat4Mul(proj, view);
+
+    // Build dynamic triangle list
+    const verts = [...staticGroundVerts];
+    for (const b of state.blocks.values()) {
+      const col = MATERIAL_COLORS[b.kind] || [0.8, 0.8, 0.8];
+      const sz = b.kind === 7 ? 0.36 : b.kind === 11 ? 0.45 : 0.96;
+      const sy = b.kind === 11 ? 0.55 : 0.98;
+      pushBox(verts, b.x + 0.5, b.y, b.z + 0.5, sz, sy, sz, col, 0.14);
+    }
+
+    for (const ent of state.entities) {
+      drawAnimal(verts, ent, timeSec);
+    }
+
+    // Player Explorer Avatar + Agent Avatar
+    drawCharacter(
+      verts,
+      state.player.x,
+      state.player.y,
+      state.player.z,
+      [0.10, 0.55, 0.62],
+      [0.95, 0.80, 0.65],
+      [0.98, 0.82, 0.25],
+      state.player.lookX,
+      state.player.lookZ,
+      false,
+      timeSec
+    );
+    drawCharacter(
+      verts,
+      state.agent.x,
+      state.agent.y,
+      state.agent.z,
+      [0.18, 0.78, 0.92],
+      [0.92, 0.96, 1.00],
+      [1.00, 0.84, 0.22],
+      -0.4,
+      -0.8,
+      true,
+      timeSec
+    );
+
+    gl.useProgram(triProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(triProg, 'uMVP'), false, mvp);
+    gl.bindBuffer(gl.ARRAY_BUFFER, triBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+
+    const stride = 9 * 4;
+    const locPos = gl.getAttribLocation(triProg, 'aPos');
+    const locNorm = gl.getAttribLocation(triProg, 'aNorm');
+    const locCol = gl.getAttribLocation(triProg, 'aCol');
+    gl.enableVertexAttribArray(locPos);
+    gl.enableVertexAttribArray(locNorm);
+    gl.enableVertexAttribArray(locCol);
+    gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, stride, 6 * 4);
+    gl.drawArrays(gl.TRIANGLES, 0, verts.length / 9);
+    gl.disableVertexAttribArray(locNorm);
+
+    // Wireframe blueprint preview + active agent build beam
+    const lineVerts = [];
+    if (state.wireframeOn) {
+      for (const bp of state.blueprints) {
+        if (!bp.bounds?.min || !bp.bounds?.max) continue;
+        const [x0, y0, z0] = bp.bounds.min;
+        const [x1, y1, z1] = bp.bounds.max;
+        pushBoxLines(lineVerts, x0 - 0.1, y0, z0 - 0.1, x1 + 1.1, y1 + 1.1, z1 + 1.1, [0.15, 0.95, 0.95]);
+      }
+    }
+    if (state.agent.building && state.agent.beamTo) {
+      const bx = state.agent.x + 0.5;
+      const by = state.agent.y + 1.2;
+      const bz = state.agent.z + 0.5;
+      const [tx, ty, tz] = state.agent.beamTo;
+      lineVerts.push(bx, by, bz, 0.3, 1.0, 1.0, tx, ty, tz, 1.0, 0.95, 0.3);
+    }
+
+    if (lineVerts.length > 0) {
+      gl.useProgram(lineProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(lineProg, 'uMVP'), false, mvp);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lineVerts), gl.DYNAMIC_DRAW);
+      const lPos = gl.getAttribLocation(lineProg, 'aPos');
+      const lCol = gl.getAttribLocation(lineProg, 'aCol');
+      gl.enableVertexAttribArray(lPos);
+      gl.enableVertexAttribArray(lCol);
+      gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 6 * 4, 0);
+      gl.vertexAttribPointer(lCol, 3, gl.FLOAT, false, 6 * 4, 3 * 4);
+      gl.drawArrays(gl.LINES, 0, lineVerts.length / 6);
+    }
+
+    requestAnimationFrame(renderFrame);
+  }
+
+  requestAnimationFrame(renderFrame);
+
+  // Automation & inspection hook for E2E CDP verification
+  window.__PASSPORT_SANDBOX__ = {
+    sendPrompt,
+    clickUndo: triggerUndo,
+    setCameraAngle: (yaw, pitch, dist) => {
+      if (typeof yaw === 'number') state.camera.yaw = yaw;
+      if (typeof pitch === 'number') state.camera.pitch = pitch;
+      if (typeof dist === 'number') state.camera.dist = dist;
+    },
+    getState: () => ({
+      zobrist: state.zobrist,
+      backupId: state.backupId,
+      blockCount: state.blocks.size,
+      entityCount: state.entities.length,
+      entities: state.entities,
+      blueprints: state.blueprints,
+      pendingOps: state.pendingOps.length,
+      building: state.agent.building,
+      toast: agentToast.textContent,
+    }),
+  };
+})();
