@@ -136,13 +136,14 @@ function normalizeCatalogEntry(raw) {
 }
 
 export class PantryResolver {
-  constructor({ catalogPath = process.env.PASSPORT_PANTRY_CATALOG || null } = {}) {
+  constructor({ catalogPath = null } = {}) {
     this.assets = new Map();
     for (const item of BUILTIN_PANTRY_ASSETS) {
       this.assets.set(item.id, { ...item });
     }
-    if (catalogPath) {
-      this.loadCatalogFile(catalogPath);
+    const resolvedCatalog = catalogPath || process.env.PASSPORT_PANTRY_CATALOG || null;
+    if (resolvedCatalog) {
+      this.loadCatalogFile(resolvedCatalog);
     }
   }
 

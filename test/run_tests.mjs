@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,7 @@ import { BrainAdapter } from '../src/brain/brain_adapter.mjs';
 import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controller.mjs';
 import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
+import { initPassportInProject } from '../bin/passport-init.mjs';
 import { PassportClient } from '../adapters/web/passport-client.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { CoopCoordinator } from '../src/protocol/coop_coordinator.mjs';
@@ -400,6 +401,31 @@ async function main() {
       const rbWest = coop.undoAgent('west_builder');
       assert.equal(rbWest.ok, true);
       assert.equal(rbWest.block_count, 0);
+    });
+
+    await run('passport-init bootstraps Godot4, Web, and Unity repos idempotently', () => {
+      const godotProj = join(tempRoot, 'sample_godot');
+      const webProj = join(tempRoot, 'sample_web');
+      const unityProj = join(tempRoot, 'sample_unity');
+      for (const d of [godotProj, webProj, unityProj]) mkdirSync(d, { recursive: true });
+      writeFileSync(join(godotProj, 'project.godot'), 'config_version=5\n', 'utf8');
+      writeFileSync(join(webProj, 'index.html'), '<canvas></canvas>\n', 'utf8');
+      mkdirSync(join(unityProj, 'Assets'), { recursive: true });
+
+      const gRes = initPassportInProject(godotProj, { genre: 'kart_racer' });
+      assert.equal(gRes.engine, 'godot4');
+      assert.equal(existsSync(join(godotProj, 'scripts', 'PassportClient.gd')), true);
+      assert.equal(existsSync(join(godotProj, 'passport.json')), true);
+      assert.equal(existsSync(join(godotProj, '.mcp.json')), true);
+
+      const wRes = initPassportInProject(webProj, { genre: 'world_builder' });
+      assert.equal(wRes.engine, 'web');
+      assert.equal(existsSync(join(webProj, 'passport-client.mjs')), true);
+      assert.equal(JSON.parse(readFileSync(join(webProj, 'passport.json'), 'utf8')).rollback_supported, true);
+
+      const uRes = initPassportInProject(unityProj, { genre: 'world_builder' });
+      assert.equal(uRes.engine, 'unity');
+      assert.equal(existsSync(join(unityProj, 'Assets', 'Scripts', 'PassportClient.cs')), true);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

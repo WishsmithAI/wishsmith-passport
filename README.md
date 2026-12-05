@@ -89,6 +89,22 @@ node ./scripts/build_site.mjs
 
 ---
 
+## One-Command Drop-In Bootstrapper (`passport-init`) & Live CC0 `.glb` Pantry Streaming
+
+Drop `wishsmith.passport/1` into ANY existing **Godot 4.4+**, **HTML5/Web**, or **Unity** repo in one command:
+
+```bash
+node ./bin/passport-init.mjs /path/to/your-game-repo
+```
+
+Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server.
+
+When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmith-pantry` bundle (`156/156` verified `.glb`s), Demo 1 streams real uncompressed `.glb` animals (cows, sheep, etc.) live into WebGL:
+
+![Live Real CC0 GLB Pantry Animals in Demo 1](./docs/images/demo1_real_glb_pantry.png)
+
+---
+
 ## Measured Runtime Benchmarks (`node ./scripts/bench_passport.mjs`)
 
 | Metric | Measured Result |

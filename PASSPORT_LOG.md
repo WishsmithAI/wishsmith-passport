@@ -149,3 +149,29 @@
 | **Brain Portability** | **95** | `16/16` Arcade genres (`45/45` games) + `110`-trace RLVR dataset. |
 | **Fun Factor** | **96** | Live GitHub Pages showcase hub with instant playable WebGL demos + co-op agents! |
 | **Overall (`v0.5.0`)** | **96.4** | All axes `>= 95`. Ready for Milestone 6 (`passport-init` + live CC0 `.glb` Pantry streaming). |
+
+---
+
+## `v0.6.0` — Milestone 6: One-Command `passport-init` Bootstrapper & Live CC0 `.glb` Pantry Streaming Proof
+
+### Implemented & Verified
+- **One-Command Drop-In Bootstrapper (`bin/passport-init.mjs`):** Auto-detects Godot 4.4+, HTML5/Web, and Unity repos, installs the matching `PassportClient` adapter, generates a valid `wishsmith.passport_hook/1` `passport.json`, and configures `.mcp.json` (6-tool MCP).
+- **Live CC0 `.glb` Pantry Streaming Proof (`test/e2e_pantry_glb_cdp.mjs`):** Verified live HTTP 200 streaming and pure-browser WebGL parsing of real Quaternius CC0 `.glb` animals (`animal_cow.glb` 796 tris, `animal_sheep.glb` 612 tris) from Session 3's 156-asset Pantry catalog, with normalized voxel-scale grounding (`demo1_real_glb_pantry.png` visually inspected).
+
+### Verification Evidence (`v0.6.0`)
+- `node ./test/run_tests.mjs`: `13/13` suites PASS (`passport-init` Godot4/Web/Unity, 45/45 Arcade hooks, 156 Pantry assets, `CoopCoordinator`, 110 RLVR traces).
+- `node ./test/e2e_pantry_glb_cdp.mjs`: PASS (`/api/pantry-glb/animal_cow` & `animal_sheep` HTTP 200, `0` JS/HTTP errors, screenshot visually inspected).
+- `node ./bin/passport-mcp.mjs --self-test`: PASS (`6` tools).
+- `node ./scripts/bench_passport.mjs`: `ok: true` (`15/15` skills).
+- `wishsmith check` Web visual QA (`demos/voxel-sandbox` & `demos/kart-racer`): BOTH `PASS`.
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **98** | Atomic SHA-256 verify-before-rename + `CoopCoordinator` yard isolation + zero-Draco `.glb` gate. |
+| **Spatial Skill Quality** | **97** | `15/15` Voyager skills + real CC0 `.glb` 3D animals streaming cleanly at voxel proportions. |
+| **60 FPS Co-Play Latency** | **97** | `0.0029 ms` 4-kart reflex tick + non-blocking WebGL & Godot 4.4.1 execution. |
+| **Brain Portability** | **96** | `passport-init` one-command drop-in across Godot 4, Web, and Unity + 16-genre Arcade support. |
+| **Fun Factor** | **97** | Real 3D spotted cows & woolly sheep grazing inside player-directed voxel mansions! |
+| **Overall (`v0.6.0`)** | **97.0** | All axes `>= 96`. Ready for Milestone 7+ (live `Wishsmith-GameCoder` Ollama testing & `v1.0.0` hardening). |

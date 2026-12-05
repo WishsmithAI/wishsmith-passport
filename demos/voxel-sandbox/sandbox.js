@@ -292,7 +292,9 @@
     const bob = Math.sin(timeSec * 3.0 + cx) * 0.04;
 
     if (pantryGlbEnabled) {
-      maybeLoadPantryGlb(id, Number(ent.bbox_m?.[1] || 1.0));
+      const rawH = Number(ent.bbox_m?.[1] || 1.2);
+      const voxelH = rawH > 2.5 ? Math.min(1.9, Math.max(0.85, rawH * 0.34)) : Math.min(1.9, Math.max(0.65, rawH * 1.25));
+      maybeLoadPantryGlb(id, voxelH);
       const cached = glbMeshCache.get(id);
       if (cached instanceof Float32Array) {
         for (let i = 0; i < cached.length; i += 9) {
