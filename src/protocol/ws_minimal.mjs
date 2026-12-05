@@ -55,13 +55,15 @@ export function attachWebSocketServer(httpServer, { onConnection, onMessage, onC
       return;
     }
     const accept = createHash('sha1').update(`${key}${WS_MAGIC}`).digest('base64');
+    socket.setNoDelay(true);
     socket.write(
       [
         'HTTP/1.1 101 Switching Protocols',
         'Upgrade: websocket',
         'Connection: Upgrade',
         `Sec-WebSocket-Accept: ${accept}`,
-        '\r\n',
+        '',
+        '',
       ].join('\r\n')
     );
 

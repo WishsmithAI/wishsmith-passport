@@ -45,7 +45,7 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
-   - Community skills (`src/skills/community/*.json`): `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage` (`15/15` verified `100/100 PASS` through `DoubtKitGuard` in `26.2 ms`).
+   - Community skills (`src/skills/community/*.json`): `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock` (`20/20` built-in + community verified `100/100 PASS` through `DoubtKitGuard` in `23.81 ms`).
    - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
    - Pluggable support for **Ollama**, **Claude Code CLI** (with automatic circuit-breaker on rate-limit/403/ToS warnings), **OpenAI-compatible APIs** (runtime env vars only), and a zero-latency deterministic local spatial planner.
@@ -55,23 +55,25 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
 
 ## 5-Minute Quickstart (Zero npm Dependencies)
 
-Prerequisites: **Node.js 18+** (built-in `WebSocket`, `fetch`, `crypto`, `http`) and **Chrome/Edge** for headless E2E verification.
+Prerequisites: **Node.js 22+** (built-in `WebSocket`, `fetch`, `crypto`, `http`), **Chrome/Edge** for headless web E2E, and optional **Godot 4.4.1** for native GDScript WS verification.
 
 ```bash
-# 1. Run unit & integration test suite (6 suites)
+# 1. Run unit & integration test suite (13 suites) + 10-scenario chaos suite
 node ./test/run_tests.mjs
+node ./test/chaos_stress_test.mjs
 
 # 2. Verify the 6-tool stdio MCP server (initialize -> tools/list -> build -> patch -> rollback)
 node ./bin/passport-mcp.mjs --self-test
 
-# 3. Run the live Chrome CDP E2E verifications (Demo 1 Voxel Sandbox + Demo 2 60 Hz Kart Racer)
+# 3. Run live Chrome CDP E2E (Demo 1 + Demo 2) and live Godot 4.4.1 WebSocket E2E
 node ./test/e2e_demo1_cdp.mjs
 node ./test/e2e_demo2_cdp.mjs
+GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 
 # 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1)
 node ./bin/passport-server.mjs
 
-# 5. Run performance benchmark, regenerate the 110-trace RLVR corpus (90 PASS + 20 BLOCK), & build Pages site
+# 5. Run performance benchmark, regenerate the 127-trace RLVR corpus (107 PASS + 20 BLOCK), & build Pages site
 node ./scripts/bench_passport.mjs
 node ./scripts/generate_rlvr_traces.mjs
 node ./scripts/build_site.mjs
@@ -110,11 +112,11 @@ When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmit
 
 | Metric | Measured Result |
 |---|---:|
-| Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0026 ms / tick`** |
-| Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`4.65 ms`** |
-| Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.43 ms`** |
-| Layer 2 Compile + Doubt Kit Guard (`15 / 15` Voyager skills) | **`26.18 ms`** |
-| Layer 3 Local Spatial & Race Tactical Planner | **`0.0058 ms / call`** |
+| Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0024 ms / tick`** |
+| Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.57 ms`** |
+| Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`8.51 ms`** |
+| Layer 2 Compile + Doubt Kit Guard (`20 / 20` Voyager skills) | **`23.81 ms`** |
+| Layer 3 Local Spatial & Race Tactical Planner | **`0.0072 ms / call`** |
 
 ---
 
@@ -145,9 +147,10 @@ When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmit
 ## Drop-In Engine Adapters & Protocol-31 Spec
 
 - **Web / Node:** [`adapters/web/passport-client.mjs`](./adapters/web/passport-client.mjs)
-- **Godot 4.4+:** [`adapters/godot4/PassportClient.gd`](./adapters/godot4/PassportClient.gd) + [`docs/GODOT4_PROTOCOL31_BRIDGE.md`](./docs/GODOT4_PROTOCOL31_BRIDGE.md)
+- **Godot 4.4+:** [`adapters/godot4/PassportClient.gd`](./adapters/godot4/PassportClient.gd) + [`docs/GODOT4_PROTOCOL31_BRIDGE.md`](./docs/GODOT4_PROTOCOL31_BRIDGE.md) (live Godot 4.4.1 headless WS E2E verified via `node ./test/e2e_godot4_ws.mjs`)
 - **Unity:** [`adapters/unity/PassportClient.cs`](./adapters/unity/PassportClient.cs)
 - **Hook Contract:** [`demos/voxel-sandbox/passport.json`](./demos/voxel-sandbox/passport.json) (`wishsmith.passport_hook/1`)
+- **Project Governance:** [`CHANGELOG.md`](./CHANGELOG.md) · [`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`SECURITY.md`](./SECURITY.md)
 
 ---
 

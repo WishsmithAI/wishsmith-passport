@@ -1,0 +1,16 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_greenhouse",
+  "description": "Sunlit 7x5 glass-and-timber botanical greenhouse with interior garden turf beds and sloped glass roof.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 7, "d": 5, "mat": "stone" } },
+    { "box": { "offset": [1, 0, 1], "size": [2, 1, 3], "kind": 8 } },
+    { "box": { "offset": [4, 0, 1], "size": [2, 1, 3], "kind": 8 } },
+    { "primitive": "build_walled_room", "args": { "offset": [0, 1, 0], "w": 7, "h": 3, "d": 5, "wall_mat": "glass", "trim_mat": "dark_trim", "door_side": "south", "windows": false } },
+    { "primitive": "build_gable_roof", "args": { "offset": [0, 4, 0], "w": 7, "d": 5, "pitch": 1, "roof_mat": "slate_roof", "gable_mat": "dark_trim", "chimney": false } },
+    { "box": { "offset": [1, 1, 4], "size": [1, 1, 1], "kind": 11 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

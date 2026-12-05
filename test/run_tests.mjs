@@ -257,7 +257,7 @@ async function main() {
       }
     });
 
-    await run('Expanded Voyager skills (15 total incl. barn, lighthouse, watchtower, cottage) pass DoubtKitGuard 100/100', () => {
+    await run('Expanded Voyager skills (20 total incl. castle, greenhouse, bakery, well, pier) pass DoubtKitGuard 100/100', () => {
       const reg = new SkillRegistry();
       const w = new VoxelWorld();
       const communitySkills = [
@@ -269,6 +269,11 @@ async function main() {
         'build_lighthouse',
         'build_watchtower',
         'build_cottage',
+        'build_castle_keep',
+        'build_greenhouse',
+        'build_bakery',
+        'build_water_well',
+        'build_pier_dock',
       ];
       for (const skillName of communitySkills) {
         const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
@@ -276,7 +281,7 @@ async function main() {
         assert.equal(guard.verdict, 'PASS', `${skillName} failed: ${JSON.stringify(guard.findings)}`);
         assert.equal(guard.score, 100);
       }
-      assert.ok(reg.listSkills().length >= 15);
+      assert.ok(reg.listSkills().length >= 20);
     });
 
     await run('GLB Inspector validates uncompressed grounded .glb and rejects Draco', () => {

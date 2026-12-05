@@ -70,6 +70,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       ['build_lighthouse', { origin: [14, 0, 18] }],
       ['build_watchtower', { origin: [14, 0, 18] }],
       ['build_cottage', { origin: [14, 0, 18] }],
+      ['build_castle_keep', { origin: [14, 0, 18] }],
+      ['build_greenhouse', { origin: [14, 0, 18] }],
+      ['build_bakery', { origin: [14, 0, 18] }],
+      ['build_water_well', { origin: [14, 0, 18] }],
+      ['build_pier_dock', { origin: [14, 0, 18] }],
     ];
 
     for (const [skill, params] of directSkills) {

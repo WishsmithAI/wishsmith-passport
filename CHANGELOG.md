@@ -1,0 +1,32 @@
+# Changelog
+
+## `v0.8.0` — Live Godot 4.4.1 WebSocket E2E, 20 Voyager Skills & Open-Source Docs
+- Expanded Voyager Skill Library to **20 verified skills** (`build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock`).
+- Added live headless Godot 4.4.1 <-> `passport-server.mjs` TCP WebSocket integration test (`test/e2e_godot4_ws.mjs`) verifying `PassportClient.gd` signals end-to-end.
+- Added `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md`.
+
+## `v0.7.0` — 20/20 Arcade Genres (`60/60` Games), Chaos Stress Suite & Green Node 22 CI
+- Completed `arcade_hook_driver.mjs` coverage across all **20 Arcade genres** (`snake_garden`, `breakout_paddle`, `dodge_meteor`, `memory_match`).
+- Added 10-scenario adversarial chaos & fuzz suite (`test/chaos_stress_test.mjs`).
+- Upgraded GitHub Actions CI to Node 22 (`completed / success` on Linux).
+
+## `v0.6.0` — One-Command `passport-init` Bootstrapper & Live CC0 `.glb` Pantry Streaming
+- Added `bin/passport-init.mjs` auto-detecting Godot 4, Web, and Unity projects.
+- Verified live WebGL streaming of real Quaternius CC0 `.glb` animals (`animal_cow.glb`, `animal_sheep.glb`) in `test/e2e_pantry_glb_cdp.mjs`.
+
+## `v0.5.0` — 16-Genre Arcade Driver, `CoopCoordinator`, Pages Hub & CI Workflows
+- Added `CoopCoordinator` multi-agent yard isolation (`COOP-R2-YARD-VIOLATION`).
+- Built zero-CDN GitHub Pages interactive showcase hub (`scripts/build_site.mjs`, `.github/workflows/pages.yml`).
+
+## `v0.4.0` — RLVR Trace Factory, +4 Voyager Skills, Browser `.glb` Loader & Benchmarks
+- Added `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`.
+- Added `demos/voxel-sandbox/glb_loader.js`, `scripts/generate_rlvr_traces.mjs`, and `scripts/bench_passport.mjs`.
+
+## `v0.3.0` — Native Godot 4.4.1 Demo 1 & Demo 2 (`FLOAT_CHECK ok`)
+- Shipped native Godot 4.4.1 playable projects for both Voxel & Pantry Sandbox and 60 Hz Dual-Loop Kart Racer wired to `PassportClient.gd`.
+
+## `v0.2.0` — 60 Hz Dual-Loop Kart Racer & Voyager Skills Expansion
+- Shipped Demo 2 WebGL Kart Racer (`demos/kart-racer/`), `race_controller.mjs`, `glb_inspector.mjs`, and `build_windmill`/`build_treehouse`/`build_bridge`.
+
+## `v0.1.0` — Core Runtime, 6-Tool MCP & Demo 1 Safe Co-Op Voxel Sandbox
+- Shipped 3-layer Voyager runtime, `BackupManager` atomic SHA-256 verify-before-rename rollback, `DoubtKitGuard`, `passport-server.mjs`, `passport-mcp.mjs`, Demo 1 WebGL sandbox, Godot 4/Web/Unity adapters, and `GODOT4_PROTOCOL31_BRIDGE.md`.

@@ -108,7 +108,7 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     };
   }
 
-  // Community skill requests (windmill, treehouse, bridge, gazebo, barn, lighthouse, watchtower, cottage)
+  // Community skill requests (20 total Voyager skills)
   for (const [rx, skill] of [
     [/\bwindmill\b/i, 'build_windmill'],
     [/\btree\s*house\b/i, 'build_treehouse'],
@@ -118,6 +118,11 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     [/\blighthouse\b/i, 'build_lighthouse'],
     [/\bwatchtower\b/i, 'build_watchtower'],
     [/\bcottage\b/i, 'build_cottage'],
+    [/\b(?:castle|keep)\b/i, 'build_castle_keep'],
+    [/\bgreenhouse\b/i, 'build_greenhouse'],
+    [/\bbakery\b/i, 'build_bakery'],
+    [/\b(?:water\s*)?well\b/i, 'build_water_well'],
+    [/\b(?:pier|dock)\b/i, 'build_pier_dock'],
   ]) {
     if (rx.test(low)) {
       const distMatch = /(\d+)\s*(?:blocks?|meters?|m)\b/i.exec(low);

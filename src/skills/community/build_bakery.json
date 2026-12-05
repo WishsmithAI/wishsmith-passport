@@ -1,0 +1,16 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_bakery",
+  "description": "Cozy 7x6 village bakery with plank walls, brick baking chimney, front counter porch, glowing lanterns, and gable roof.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 7, "d": 6, "mat": "stone" } },
+    { "primitive": "build_walled_room", "args": { "offset": [0, 1, 0], "w": 7, "h": 4, "d": 6, "wall_mat": "porch_plank", "trim_mat": "dark_trim", "door_side": "south", "windows": true } },
+    { "primitive": "build_gable_roof", "args": { "offset": [0, 5, 0], "w": 7, "d": 6, "pitch": 1, "roof_mat": "cedar_roof", "gable_mat": "porch_plank", "chimney": true } },
+    { "box": { "offset": [1, 0, 6], "size": [5, 1, 2], "kind": 9 } },
+    { "box": { "offset": [1, 1, 7], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [5, 1, 7], "size": [1, 1, 1], "kind": 11 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}
