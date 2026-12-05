@@ -110,6 +110,27 @@ func register_hook(hook: Dictionary) -> void:
 		"hook": hook,
 	})
 
+func coop_register(agent_id: String, yard_bounds: Dictionary) -> void:
+	_send_json({
+		"type": "coop_register",
+		"agent_id": agent_id,
+		"yard_bounds": yard_bounds,
+	})
+
+func coop_execute(agent_id: String, skill: String, params: Dictionary = {}) -> void:
+	_send_json({
+		"type": "coop_execute",
+		"agent_id": agent_id,
+		"skill": skill,
+		"params": params,
+	})
+
+func coop_undo(agent_id: String) -> void:
+	_send_json({
+		"type": "coop_undo",
+		"agent_id": agent_id,
+	})
+
 func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) -> void:
 	_send_json({
 		"type": "prompt",

@@ -49,6 +49,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       'Build a horse stable 10 blocks ahead',
       'Build a stepped pagoda 10 blocks ahead',
       'Build an open-air amphitheater 10 blocks ahead',
+      'Build a space launchpad 10 blocks ahead',
+      'Build a stone observatory 10 blocks ahead',
+      'Build a village library 10 blocks ahead',
+      'Build a market stall 8 blocks ahead',
+      'Build a courtyard fountain 10 blocks ahead',
       'Build a 1-story wooden mansion 12 blocks ahead with 2 horses, 2 llamas, a pig, and a zebra in a fenced yard',
     ];
 
@@ -91,6 +96,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       ['build_stable', { origin: [14, 0, 18] }],
       ['build_pagoda', { origin: [14, 0, 18] }],
       ['build_amphitheater', { origin: [14, 0, 18] }],
+      ['build_space_launchpad', { origin: [14, 0, 18] }],
+      ['build_observatory', { origin: [14, 0, 18] }],
+      ['build_library', { origin: [14, 0, 18] }],
+      ['build_market_stall', { origin: [14, 0, 18] }],
+      ['build_courtyard_fountain', { origin: [14, 0, 18] }],
     ];
 
     for (const [skill, params] of directSkills) {

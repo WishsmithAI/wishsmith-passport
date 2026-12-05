@@ -70,7 +70,7 @@ export function buildSite() {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="wishsmith-kid-safe" content="true" />
-  <title>Wishsmith Agent Passport v1.0.0 (wishsmith.passport/1) — Showcase</title>
+  <title>Wishsmith Agent Passport v1.2.0 (wishsmith.passport/1) — Showcase</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -150,7 +150,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.1.0 · OFFLINE 25-SKILL PAGES HUB · LIVE 2-AGENT CO-OP VILLAGE · NODE 22+ &amp; GODOT 4.4.1</div>
+    <div class="ver-pill">v1.2.0 · 30 VOYAGER SKILLS · 6-STAGE GODOT 4.4.1 WS E2E · 377 PANTRY GLBS · NODE 22+</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -173,28 +173,28 @@ export function buildSite() {
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>
     <div class="grid">
       <div class="card"><img src="./images/demo2_01_start_grid.png" alt="Kart Start Grid" /><strong>WebGL Kart Racer — Start Grid</strong><span>4-kart pack under start arch with live 2 Hz tactical HUD.</span></div>
-      <div class="card"><img src="./images/demo2_02_mid_race_drift.png" alt="Kart Drift" /><strong>WebGL Kart Racer — Mid-Race</strong><span>0.0026 ms 4-kart reflex steering + dynamic AI tactical lines.</span></div>
+      <div class="card"><img src="./images/demo2_02_mid_race_drift.png" alt="Kart Drift" /><strong>WebGL Kart Racer — Mid-Race</strong><span>0.0023 ms 4-kart reflex steering + dynamic AI tactical lines.</span></div>
       <div class="card"><img src="./images/demo2_03_tactical_overtake.png" alt="Kart Tactical Overtake" /><strong>WebGL Kart Racer — Tactical Overtake</strong><span>Async Layer 3 inside-apex overtake &amp; boost decision without stalling 60 FPS.</span></div>
-      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + Live WS E2E</strong><span>575 grounded voxels + 647-block live TCP WebSocket build &amp; 0000000000000000 rollback.</span></div>
+      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 6-Stage Live WS</strong><span>Preview + 647-block build + 0000000000000000 rollback + COOP-R2 yard guard + Apex race.</span></div>
       <div class="card"><img src="./images/demo2_godot4_contact.png" alt="Godot 4 Demo 2" /><strong>Godot 4.4.1 Demo 2 (FLOAT_CHECK ok)</strong><span>72-segment spline track + 60 Hz reflex + 2 Hz PassportClient.gd.</span></div>
     </div>
 
-    <h2>25 Verified Voyager Executable Spatial Skills (100/100 DoubtKitGuard PASS)</h2>
+    <h2>${builtinSkills.length + communitySkills.length} Verified Voyager Executable Spatial Skills (100/100 DoubtKitGuard PASS)</h2>
     <div class="badges">
       ${allSkillBadges}
     </div>
 
-    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.0.0)</h2>
+    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.2.0)</h2>
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
-        <tr><td>Layer 1 60 Hz 4-Kart Reflex Tick (5,000 ticks)</td><td><strong>0.0026 ms / tick</strong></td></tr>
-        <tr><td>Layer 1 Zobrist XOR State Hash (10,000 edits)</td><td><strong>1.68 ms</strong></td></tr>
-        <tr><td>Layer 1 Atomic SHA-256 Backup + Verify + Restore</td><td><strong>7.97 ms</strong></td></tr>
-        <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 32.03 ms)</strong></td></tr>
-        <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0060 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
-        <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.0 games validated)</strong></td></tr>
-        <tr><td>CC0 Pantry 3D Asset Catalog Compatibility</td><td><strong>306 / 306 uncompressed .glb assets (0 Draco, y=0 grounded)</strong></td></tr>
+        <tr><td>Layer 1 60 Hz 4-Kart Reflex Tick (5,000 ticks)</td><td><strong>0.0023 ms / tick</strong></td></tr>
+        <tr><td>Layer 1 Zobrist XOR State Hash (10,000 edits)</td><td><strong>1.58 ms</strong></td></tr>
+        <tr><td>Layer 1 Atomic SHA-256 Backup + Verify + Restore</td><td><strong>9.24 ms</strong></td></tr>
+        <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 36.99 ms)</strong></td></tr>
+        <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0052 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
+        <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.1 games validated)</strong></td></tr>
+        <tr><td>CC0 Pantry 3D Asset Catalog Compatibility</td><td><strong>377 / 377 uncompressed .glb assets (0 Draco, y=0 grounded)</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB reply cap)</strong></td></tr>
       </tbody>

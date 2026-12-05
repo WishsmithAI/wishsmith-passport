@@ -124,6 +124,22 @@ namespace Wishsmith.Passport
             return SendJsonAsync($"{{\"type\":\"telemetry\",\"telemetry\":{body}}}");
         }
 
+        public Task CoopRegisterAsync(string agentId, int minX, int minZ, int maxX, int maxZ)
+        {
+            return SendJsonAsync($"{{\"type\":\"coop_register\",\"agent_id\":\"{EscapeJson(agentId)}\",\"yard_bounds\":{{\"min\":[{minX},{minZ}],\"max\":[{maxX},{maxZ}]}}}}");
+        }
+
+        public Task CoopExecuteAsync(string agentId, string skill, string paramsJson = "{}")
+        {
+            var body = string.IsNullOrWhiteSpace(paramsJson) ? "{}" : paramsJson;
+            return SendJsonAsync($"{{\"type\":\"coop_execute\",\"agent_id\":\"{EscapeJson(agentId)}\",\"skill\":\"{EscapeJson(skill)}\",\"params\":{body}}}");
+        }
+
+        public Task CoopUndoAsync(string agentId)
+        {
+            return SendJsonAsync($"{{\"type\":\"coop_undo\",\"agent_id\":\"{EscapeJson(agentId)}\"}}");
+        }
+
         public Task RequestRollbackAsync(string backupId = "latest")
         {
             return SendJsonAsync($"{{\"type\":\"rollback\",\"backup_id\":\"{EscapeJson(backupId)}\"}}");

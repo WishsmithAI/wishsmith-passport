@@ -45,7 +45,7 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
-   - **Community skills (`src/skills/community/*.json`):** `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock`, `build_tavern`, `build_clocktower`, `build_stable`, `build_pagoda`, `build_amphitheater` (`25/25` built-in + community verified `100/100 PASS` through `DoubtKitGuard` in `32.03 ms`).
+   - **Community skills (`src/skills/community/*.json`):** `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock`, `build_tavern`, `build_clocktower`, `build_stable`, `build_pagoda`, `build_amphitheater`, `build_space_launchpad`, `build_observatory`, `build_library`, `build_market_stall`, `build_courtyard_fountain` (`30/30` built-in + community verified `100/100 PASS` through `DoubtKitGuard` in `36.99 ms`).
    - **Dry-Run Wire Preview & Critic Self-Repair:** `POST /api/preview-skill` (`ws: preview_skill`) validates any skill without mutating the world, and `PassportRuntime.handlePrompt` runs a Voyager 1-turn Critic self-repair loop whenever an external brain proposes a build rejected by `DoubtKitGuard`.
    - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`, gated cleanly by `ent.has_glb`).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
@@ -78,9 +78,10 @@ GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 # 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1 · /api/health · /api/spec)
 node ./bin/passport-server.mjs
 
-# 5. Run performance benchmark, regenerate the 161-trace RLVR corpus (140 PASS + 21 BLOCK), & build Pages site
+# 5. Run performance benchmark, regenerate the 176-trace RLVR corpus (155 PASS + 21 BLOCK), & build Pages site
 node ./scripts/bench_passport.mjs
 node ./scripts/generate_rlvr_traces.mjs
+node ./bin/passport-replay.mjs
 node ./scripts/build_site.mjs
 ```
 
@@ -89,7 +90,7 @@ node ./scripts/build_site.mjs
 ## Multi-Agent Co-Op & Universal 20-Genre Arcade Driver
 
 - **Multi-Agent Co-Op (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, per-agent atomic SHA-256 rollback, and live REST/WS endpoints (`/api/coop/*`, `coop_register`/`coop_execute`/`coop_undo`/`coop_list`) plus interactive **2-Agent Co-Op Village & Dry-Run Preview** directly inside Demo 1's Skills Drawer.
-- **Offline 25-Skill GitHub Pages Compiler (`scripts/generate_offline_skills.mjs`):** Pre-compiles all 18 declarative community skills into `demos/voxel-sandbox/offline_skills.js` (`36.5 KB`) paired with grounded procedural WebGL meshes for all Pantry animals (`cow`, `koala`, `rain_frog`, `horse`, `zebra`, `sheep`, `pig`, `llama`, `capybara`, `pug`), making the static Pages showcase 100% playable across all 25 skills.
+- **Offline 30-Skill GitHub Pages Compiler (`scripts/generate_offline_skills.mjs`):** Pre-compiles all 23 declarative community skills into `demos/voxel-sandbox/offline_skills.js` (`46.6 KB`) paired with grounded procedural WebGL meshes for all Pantry animals (`cow`, `koala`, `rain_frog`, `horse`, `zebra`, `sheep`, `pig`, `llama`, `capybara`, `pug`), making the static Pages showcase 100% playable across all 30 skills.
 - **20-Genre / 100-Game Arcade Coverage (`src/dual_loop/arcade_hook_driver.mjs`):** Validates **100/100** `wishsmith-arcade v1.0.0` `passport.json` hooks and constrains every Layer 3 decision to each game's declared `allowed_actions` across all 20 genres (`kart_racer`, `cozy_animal_farm`, `tower_defense`, `physics_bowling`, `mini_golf`, `platformer_3d`, `party_minigame`, `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, `homeschool_portal`, `snake_garden`, `breakout_paddle`, `dodge_meteor`, `memory_match`).
 - **10-Scenario Adversarial Chaos Stress Suite (`node ./test/chaos_stress_test.mjs`):** Proves zero-corruption byte-flip/truncation backup refusal, disk-failure abort, 100-iteration fuzz blocking, 3×3 player burial rejection, 20-genre action sandboxing, path-traversal/Draco blocking, and 4-agent co-op isolation.
 - **Interactive Showcase Hub (`site/index.html`):** Zero-CDN GitHub Pages hub bundling both offline playable WebGL demos (`site/demos/voxel-sandbox/`, `site/demos/kart-racer/`) + live Node 22 CI workflows (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`).
@@ -112,7 +113,7 @@ node ./bin/passport-init.mjs /path/to/your-game-repo
 
 Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server.
 
-When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmith-pantry v1.0.0` bundle (**306/306** verified `.glb`s), Demo 1 streams real uncompressed `.glb` animals (`animal_cow`, `animal_sheep`, `animal_horse`, `animal_llama`, `animal_pig`, `animal_pug`, `animal_zebra`, etc.) live into WebGL:
+When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmith-pantry v1.1.0` bundle (**377/377** verified `.glb`s across animals, furniture, space, nature, vehicles, and props), Demo 1 streams real uncompressed `.glb` animals (`animal_cow`, `animal_sheep`, `animal_horse`, `animal_llama`, `animal_pig`, `animal_pug`, `animal_zebra`, etc.) live into WebGL:
 
 ![Live Real CC0 GLB Pantry Animals in Demo 1](./docs/images/demo1_real_glb_pantry.png)
 
@@ -122,11 +123,11 @@ When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmit
 
 | Metric | Measured Result |
 |---|---:|
-| Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0026 ms / tick`** |
-| Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.68 ms`** |
-| Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`7.97 ms`** |
-| Layer 2 Compile + Doubt Kit Guard (`25 / 25` Voyager skills) | **`32.03 ms`** |
-| Layer 3 Local Spatial & Race Tactical Planner | **`0.0060 ms / call`** |
+| Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0023 ms / tick`** |
+| Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.58 ms`** |
+| Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.24 ms`** |
+| Layer 2 Compile + Doubt Kit Guard (`30 / 30` Voyager skills) | **`36.99 ms`** |
+| Layer 3 Local Spatial & Race Tactical Planner | **`0.0052 ms / call`** |
 
 ---
 

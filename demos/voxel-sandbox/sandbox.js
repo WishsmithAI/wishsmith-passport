@@ -57,6 +57,11 @@
     { name: 'build_stable', kind: 'community', description: 'Timber horse stable with paddock and grounded livestock.' },
     { name: 'build_pagoda', kind: 'community', description: 'Two-tier stepped wooden pagoda with lantern spire.' },
     { name: 'build_amphitheater', kind: 'community', description: 'Open-air stepped stone amphitheater and stage.' },
+    { name: 'build_space_launchpad', kind: 'community', description: '9x9 stone space launchpad with beacon towers & bunker.' },
+    { name: 'build_observatory', kind: 'community', description: '7x7 astronomical observatory with stepped slate dome.' },
+    { name: 'build_library', kind: 'community', description: '8x7 oak & slate village library with reading lanterns.' },
+    { name: 'build_market_stall', kind: 'community', description: '6x5 open-air market stall with canopy & counter.' },
+    { name: 'build_courtyard_fountain', kind: 'community', description: '7x7 plaza around stepped water fountain & spire.' },
   ];
 
   // World & visual state
@@ -554,6 +559,11 @@
     [/\bstable\b/i, 'build_stable'],
     [/\bpagoda\b/i, 'build_pagoda'],
     [/\bamphitheater\b/i, 'build_amphitheater'],
+    [/\b(?:launch\s*pad|space\s*port)\b/i, 'build_space_launchpad'],
+    [/\bobservatory\b/i, 'build_observatory'],
+    [/\blibrary\b/i, 'build_library'],
+    [/\bmarket(?:\s*stall)?\b/i, 'build_market_stall'],
+    [/\b(?:fountain|plaza)\b/i, 'build_courtyard_fountain'],
   ];
 
   function translateOfflineSkill(skillName, origin = [28, 0, 26]) {

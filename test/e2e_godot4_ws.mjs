@@ -1,10 +1,12 @@
 /**
- * Live Headless Godot 4.4.1 <-> passport-server.mjs WebSocket Integration E2E Test
- * Tests our real `adapters/godot4/PassportClient.gd` over localhost WebSockets inside Godot 4.4.1:
+ * Live Headless Godot 4.4.1 <-> passport-server.mjs 6-Stage WebSocket Integration E2E Test
+ * Tests our real `adapters/godot4/PassportClient.gd` over localhost TCP WebSockets inside Godot 4.4.1:
  *   1. Connects & receives `passport_connected`
- *   2. Calls `send_prompt` -> verifies `build_started`, `block_batch_received` (>= 600 ops), `entity_spawned` (3 animals), `build_completed`
- *   3. Calls `request_rollback` -> verifies `rollback_requested` restores Zobrist `0000000000000000` & 0 blocks
- *   4. Calls `send_telemetry` -> verifies `race_strategy_received` returns `apex_hug`
+ *   2. Calls `preview_skill("build_observatory")` -> verifies `preview_received` (dry_run=true, ok=true)
+ *   3. Calls `send_prompt` -> verifies `build_started`, `block_batch_received` (>= 600 ops), `entity_spawned` (3 animals), `build_completed`
+ *   4. Calls `request_rollback` -> verifies `rollback_requested` restores Zobrist `0000000000000000`
+ *   5. Calls `coop_register` + out-of-yard `coop_execute` -> verifies `coop_result_received` catches `COOP-R2-YARD-VIOLATION`
+ *   6. Calls `send_telemetry` -> verifies `race_strategy_received` returns `apex_hug`
  */
 
 import assert from 'node:assert/strict';
@@ -51,7 +53,9 @@ var entities_received: int = 0
 var rollback_zobrist: String = ""
 var race_line: String = ""
 var connected_ok: bool = false
+var preview_ok: bool = false
 var build_ok: bool = false
+var coop_guard_code: String = ""
 
 func _initialize() -> void:
 	start_ms = Time.get_ticks_msec()
@@ -59,10 +63,12 @@ func _initialize() -> void:
 	client = ClientScript.new()
 	client.ws_url = "${wsUrl}"
 	client.passport_connected.connect(_on_connected)
+	client.preview_received.connect(_on_preview)
 	client.block_batch_received.connect(_on_blocks)
 	client.entity_spawned.connect(_on_entity)
 	client.build_completed.connect(_on_built)
 	client.rollback_requested.connect(_on_rollback)
+	client.coop_result_received.connect(_on_coop)
 	client.race_strategy_received.connect(_on_race)
 	get_root().add_child(client)
 	client.connect_passport("${wsUrl}")
@@ -71,6 +77,12 @@ func _on_connected(_info: Dictionary) -> void:
 	connected_ok = true
 	if stage == 0:
 		stage = 1
+		client.preview_skill("build_observatory", {"origin": [14, 0, 14]})
+
+func _on_preview(res: Dictionary) -> void:
+	preview_ok = bool(res.get("ok", false)) and bool(res.get("dry_run", false))
+	if stage == 1:
+		stage = 2
 		client.send_prompt("Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard", Vector3(32, 0, 44), Vector3(0, 0, -1))
 
 func _on_blocks(ops: Array, _bp: String) -> void:
@@ -81,14 +93,24 @@ func _on_entity(_ent: Dictionary) -> void:
 
 func _on_built(res: Dictionary) -> void:
 	build_ok = bool(res.get("ok", false))
-	if stage == 1:
-		stage = 2
+	if stage == 2:
+		stage = 3
 		client.request_rollback("latest")
 
 func _on_rollback(snap: Dictionary) -> void:
 	rollback_zobrist = str(snap.get("zobrist_hash", ""))
-	if stage == 2:
-		stage = 3
+	if stage == 3:
+		stage = 4
+		client.coop_register("gd_mason", {"min": [4, 4], "max": [24, 24]})
+
+func _on_coop(res: Dictionary) -> void:
+	var act: String = str(res.get("action", ""))
+	if act == "register" and stage == 4:
+		stage = 5
+		client.coop_execute("gd_mason", "build_market_stall", {"origin": [38, 0, 10]})
+	elif act == "execute" and stage == 5:
+		coop_guard_code = str(res.get("code", ""))
+		stage = 6
 		client.send_telemetry({
 			"game_id": "turbo_meadow_kart",
 			"genre": "kart_racer",
@@ -117,10 +139,12 @@ func _finish(ok: bool, err: String) -> void:
 		"ok": ok,
 		"error": err,
 		"connected_ok": connected_ok,
+		"preview_ok": preview_ok,
 		"build_ok": build_ok,
 		"blocks_received": blocks_received,
 		"entities_received": entities_received,
 		"rollback_zobrist": rollback_zobrist,
+		"coop_guard_code": coop_guard_code,
 		"race_line": race_line
 	}))
 	f.close()
@@ -151,10 +175,12 @@ func _finish(ok: bool, err: String) -> void:
     const out = JSON.parse(probeRaw);
     assert.equal(out.ok, true, JSON.stringify(out));
     assert.equal(out.connected_ok, true);
+    assert.equal(out.preview_ok, true);
     assert.equal(out.build_ok, true);
     assert.ok(out.blocks_received >= 600, `Expected >= 600 blocks, got ${out.blocks_received}`);
     assert.equal(out.entities_received, 3);
     assert.equal(out.rollback_zobrist, '0000000000000000');
+    assert.equal(out.coop_guard_code, 'COOP-R2-YARD-VIOLATION');
     assert.equal(out.race_line, 'apex_hug');
 
     console.log(JSON.stringify(out));

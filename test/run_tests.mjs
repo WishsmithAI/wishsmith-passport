@@ -9,7 +9,7 @@ import { VoxelWorld } from '../src/core/voxel_world.mjs';
 import { BackupManager } from '../src/core/backup_manager.mjs';
 import { validateBuildPlan } from '../src/core/doubt_kit_guard.mjs';
 import { PantryResolver } from '../src/core/pantry_resolver.mjs';
-import { inspectGlbBuffer } from '../src/core/glb_inspector.mjs';
+import { inspectGlbBuffer, inspectGlbFile } from '../src/core/glb_inspector.mjs';
 import {
   lay_foundation,
   build_walled_room,
@@ -258,7 +258,7 @@ async function main() {
       }
     });
 
-    await run('Expanded Voyager skills (25 total incl. tavern, clocktower, stable, pagoda, amphitheater) pass DoubtKitGuard 100/100', () => {
+    await run('Expanded Voyager skills (30 total incl. launchpad, observatory, library, market, fountain) pass DoubtKitGuard 100/100', () => {
       const reg = new SkillRegistry();
       const w = new VoxelWorld();
       const communitySkills = [
@@ -280,6 +280,11 @@ async function main() {
         'build_stable',
         'build_pagoda',
         'build_amphitheater',
+        'build_space_launchpad',
+        'build_observatory',
+        'build_library',
+        'build_market_stall',
+        'build_courtyard_fountain',
       ];
       for (const skillName of communitySkills) {
         const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
@@ -287,7 +292,7 @@ async function main() {
         assert.equal(guard.verdict, 'PASS', `${skillName} failed: ${JSON.stringify(guard.findings)}`);
         assert.equal(guard.score, 100);
       }
-      assert.ok(reg.listSkills().length >= 25, `Expected >= 25 skills, got ${reg.listSkills().length}`);
+      assert.ok(reg.listSkills().length >= 30, `Expected >= 30 skills, got ${reg.listSkills().length}`);
 
       const offlineSrc = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'offline_skills.js'), 'utf8');
       const win = {};
@@ -347,9 +352,22 @@ async function main() {
 
       if (process.env.PASSPORT_PANTRY_CATALOG && existsSync(process.env.PASSPORT_PANTRY_CATALOG)) {
         const pantry = new PantryResolver({ catalogPath: process.env.PASSPORT_PANTRY_CATALOG });
-        assert.ok(pantry.assets.size >= 200, `Expected >=200 Pantry assets, got ${pantry.assets.size}`);
-        for (const term of ['cow', 'sheep', 'horse', 'llama', 'pig', 'zebra', 'kart']) {
+        assert.ok(pantry.assets.size >= 370, `Expected >=370 Pantry v1.1.0 assets, got ${pantry.assets.size}`);
+        for (const term of ['cow', 'sheep', 'horse', 'llama', 'pig', 'zebra', 'kart', 'sofa', 'bookcase', 'chair', 'table', 'tree']) {
           assert.ok(pantry.searchAssets(term, { limit: 5 }).length > 0, `Expected search hit for ${term}`);
+        }
+        if (process.env.PASSPORT_PANTRY_ROOT && existsSync(process.env.PASSPORT_PANTRY_ROOT)) {
+          const withGlb = [...pantry.assets.values()].filter((a) => Boolean(a.glb_path));
+          const step = Math.max(1, Math.floor(withGlb.length / 25));
+          let checkedGlbs = 0;
+          for (let i = 0; i < withGlb.length && checkedGlbs < 25; i += step) {
+            const absGlb = resolve(process.env.PASSPORT_PANTRY_ROOT, withGlb[i].glb_path);
+            assert.equal(existsSync(absGlb), true, `Missing GLB file ${absGlb}`);
+            const check = inspectGlbFile(absGlb);
+            assert.equal(check.godot4_compatible, true, `Incompatible GLB ${withGlb[i].id}: ${JSON.stringify(check)}`);
+            checkedGlbs++;
+          }
+          assert.ok(checkedGlbs >= 25, `Expected >=25 GLB checks, got ${checkedGlbs}`);
         }
       }
 

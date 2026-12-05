@@ -1,5 +1,10 @@
 # Changelog
 
+## `v1.2.0` — 30/30 Voyager Skills, 6-Stage Godot 4.4.1 Protocol E2E & Full Pantry `v1.1.0` (`377/377` GLBs) Validation
+- Added 5 grounded Voyager community skills (`build_space_launchpad`, `build_observatory`, `build_library`, `build_market_stall`, `build_courtyard_fountain` -> **30/30** skills `100/100 PASS` in `36.99 ms` + `46.6 KB` offline bundle), wired NL routing & `176`-trace RLVR corpus (`155` PASS + `21` BLOCK).
+- Added Co-Op helpers (`coop_register`, `coop_execute`, `coop_undo`) to both Godot `PassportClient.gd` and Unity `PassportClient.cs`, and upgraded `test/e2e_godot4_ws.mjs` to a live **6-stage Godot 4.4.1 WS E2E** (`connected -> preview_skill -> mansion build -> rollback -> COOP-R2-YARD-VIOLATION -> apex_hug race`).
+- Validated **377/377** `wishsmith-pantry v1.1.0` assets (`+71` Space, Stylized Nature & Indoor Furniture models, `25` live `inspectGlbFile` binary checks) and **100/100** `wishsmith-arcade v1.0.1` hooks.
+
 ## `v1.1.0` — Full Offline 25-Skill Pages Hub, Live 2-Agent Co-Op Village & Dry-Run Preview UI
 - Added `scripts/generate_offline_skills.mjs` generating `demos/voxel-sandbox/offline_skills.js` (`36.5 KB`) so all **25/25** Voyager spatial skills work cleanly even on static GitHub Pages without a live server.
 - Expanded `demos/voxel-sandbox/sandbox.js` with grounded (`y = 0`) procedural 3D voxel meshes for `horse`, `zebra`, `sheep`, `pig`, `llama`, `capybara`, and `pug` (alongside `cow`, `koala`, `frog`, and live CC0 `.glb` streaming), interactive **Dry-Run Preview** (`Preview: ON/OFF`), and **2-Agent Co-Op Village** (`agent_west` cyan + `agent_east` amber avatars in isolated yards).

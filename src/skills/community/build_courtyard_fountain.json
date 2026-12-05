@@ -1,0 +1,22 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_courtyard_fountain",
+  "description": "7x7 stone courtyard plaza centered around a stepped fountain basin, central spire lantern, and corner path lights.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 7, "d": 7, "mat": "stone" } },
+    { "box": { "offset": [1, 1, 1], "size": [5, 1, 1], "kind": 1 } },
+    { "box": { "offset": [1, 1, 5], "size": [5, 1, 1], "kind": 1 } },
+    { "box": { "offset": [1, 1, 2], "size": [1, 1, 3], "kind": 1 } },
+    { "box": { "offset": [5, 1, 2], "size": [1, 1, 3], "kind": 1 } },
+    { "box": { "offset": [2, 1, 2], "size": [3, 1, 3], "kind": 5 } },
+    { "box": { "offset": [3, 1, 3], "size": [1, 3, 1], "kind": 1 } },
+    { "box": { "offset": [3, 4, 3], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [0, 1, 0], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [6, 1, 0], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [0, 1, 6], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [6, 1, 6], "size": [1, 1, 1], "kind": 11 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

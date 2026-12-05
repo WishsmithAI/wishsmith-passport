@@ -1,0 +1,22 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_space_launchpad",
+  "description": "9x9 reinforced stone space launchpad with 4 corner beacon gantry towers and an adjacent control bunker.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 9, "d": 9, "mat": "stone" } },
+    { "primitive": "build_walled_room", "args": { "offset": [0, 1, 0], "w": 5, "h": 3, "d": 5, "wall_mat": "stone", "trim_mat": "dark_trim", "door_side": "east", "windows": true } },
+    { "box": { "offset": [2, 1, 2], "size": [1, 3, 1], "kind": 3 } },
+    { "box": { "offset": [0, 4, 0], "size": [5, 1, 5], "kind": 12 } },
+    { "box": { "offset": [2, 5, 2], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [8, 1, 0], "size": [1, 5, 1], "kind": 3 } },
+    { "box": { "offset": [0, 1, 8], "size": [1, 5, 1], "kind": 3 } },
+    { "box": { "offset": [8, 1, 8], "size": [1, 5, 1], "kind": 3 } },
+    { "box": { "offset": [0, 5, 0], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [8, 6, 0], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [0, 6, 8], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [8, 6, 8], "size": [1, 1, 1], "kind": 11 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

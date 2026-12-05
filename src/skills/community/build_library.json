@@ -1,0 +1,20 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_library",
+  "description": "8x7 village library with oak walls, interior timber pillars, slate gable roof, brick chimney, stone steps, and reading lanterns.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 8, "d": 7, "mat": "stone" } },
+    { "primitive": "build_walled_room", "args": { "offset": [0, 1, 0], "w": 8, "h": 4, "d": 7, "wall_mat": "oak_wall", "trim_mat": "dark_trim", "door_side": "south", "windows": true } },
+    { "box": { "offset": [2, 1, 2], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [5, 1, 2], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [2, 1, 4], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [5, 1, 4], "size": [1, 4, 1], "kind": 3 } },
+    { "primitive": "build_gable_roof", "args": { "offset": [0, 5, 0], "w": 8, "d": 7, "pitch": 1, "roof_mat": "slate_roof", "gable_mat": "oak_wall", "chimney": true } },
+    { "box": { "offset": [2, 0, 7], "size": [4, 1, 1], "kind": 1 } },
+    { "box": { "offset": [2, 1, 7], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [5, 1, 7], "size": [1, 1, 1], "kind": 11 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}
