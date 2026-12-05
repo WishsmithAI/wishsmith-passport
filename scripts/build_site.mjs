@@ -12,6 +12,7 @@ import { generateOfflineSkillsBundle } from './generate_offline_skills.mjs';
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
 const SITE_DIR = join(ROOT, 'site');
+const PKG_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 
 export function buildSite() {
   generateOfflineSkillsBundle();
@@ -85,7 +86,7 @@ export function buildSite() {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="wishsmith-kid-safe" content="true" />
-  <title>Wishsmith Agent Passport v1.3.0 (wishsmith.passport/1) — Showcase</title>
+  <title>Wishsmith Agent Passport v${PKG_VERSION} (wishsmith.passport/1) — Showcase</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -165,7 +166,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v2.0.0 · 35 VOYAGER SKILLS · 40-TASK RLVR EVAL HARNESS · GRPO ORACLE · .GLB + .OBJ · GODOT 4.4.1 &amp; WEBGL</div>
+    <div class="ver-pill">v${PKG_VERSION} · 35 VOYAGER SKILLS · 20/20 MIT FORGE PBR ANIMALS (WEBP GLB) · 40-TASK EVAL · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -183,9 +184,10 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_02_mansion_built.png" alt="Mansion Built" /><strong>2. Mansion + Porch + Fenced Yard</strong><span>Atomic SHA-256 backup -&gt; Doubt Kit PASS (100/100) -&gt; 647 blocks + 2 cows + koala.</span></div>
       <div class="card"><img src="./images/demo1_03_live_edited.png" alt="Live Edit" /><strong>3. Live In-Place Blueprint Patch</strong><span>Taller roof, grounded 2nd-floor balcony facing player, and rain frog by porch.</span></div>
       <div class="card"><img src="./images/demo1_04_rollback.png" alt="Rollback" /><strong>4. Byte-Identical Undo</strong><span>1-Click rollback restores exact pre-agent Zobrist hash (0 blocks).</span></div>
-      <div class="card"><img src="./images/demo1_real_glb_pantry.png" alt="Live CC0 Pantry GLB Streaming" /><strong>5. Live CC0 .glb Pantry Streaming</strong><span>Uncompressed Quaternius cows &amp; sheep streamed live from 306-asset Pantry v1.0.0.</span></div>
-      <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>6. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
-      <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>7. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
+      <div class="card"><img src="./images/demo1_real_glb_pantry.png" alt="Live CC0 Pantry GLB Streaming" /><strong>5. Live CC0 .glb Pantry Streaming</strong><span>Uncompressed Quaternius cows &amp; sheep streamed live from 503-asset Pantry v1.2.0.</span></div>
+      <div class="card"><img src="./images/demo1_forged_mit_animals.png" alt="Live Forged MIT WebP PBR Animals" /><strong>6. MIT Forge Batch 1 (WebP PBR .glb)</strong><span>Live 512x512 Cycles-baked UV WebP cows, koala, axolotl, red panda, baby dragon &amp; rain frog.</span></div>
+      <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>7. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
+      <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>8. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>
@@ -202,7 +204,7 @@ export function buildSite() {
       ${allSkillBadges}
     </div>
 
-    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v2.0.0)</h2>
+    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v${PKG_VERSION})</h2>
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
@@ -212,7 +214,7 @@ export function buildSite() {
         <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 36.99 ms)</strong></td></tr>
         <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0052 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
         <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.1 games validated)</strong></td></tr>
-        <tr><td>CC0 Pantry 3D Asset Catalog Compatibility</td><td><strong>503 / 503 uncompressed .glb assets (Pantry v1.2.0, 0 Draco, y=0 grounded)</strong></td></tr>
+        <tr><td>Pantry CC0 &amp; MIT Forge 3D Catalog Compatibility</td><td><strong>503 / 503 CC0 Pantry v1.2.0 + 20 / 20 MIT Forge Batch 1 (EXT_texture_webp PBR GLB, 0 Draco, y=0)</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>

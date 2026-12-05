@@ -53,6 +53,16 @@ const village = rt.coop.composeVillage({ theme: 'medieval_keep' });
 rt.rollback(village.pre_village_backup_id);
 ```
 
+Multi-catalog CC0 Pantry + MIT Forge streaming env vars (runtime only):
+
+```bash
+export PASSPORT_PANTRY_CATALOG=/path/to/wishsmith-pantry/catalog.json
+export PASSPORT_PANTRY_ROOT=/path/to/wishsmith-pantry
+export PASSPORT_FORGE_CATALOG=/path/to/batch_1_living_animals/catalog.json
+export PASSPORT_FORGE_ROOT=/path/to/batch_1_living_animals
+node ./bin/passport.mjs serve --port 47812
+```
+
 ---
 
 ## 3. Scoped 6-Tool MCP Server (`bin/passport-mcp.mjs`)

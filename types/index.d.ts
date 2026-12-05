@@ -178,9 +178,14 @@ export declare function validateBuildPlan(
 };
 
 export declare const BUILTIN_PANTRY_ASSETS: Record<string, Record<string, unknown>>;
+export declare function splitCatalogPaths(input?: string | string[] | null): string[];
 export declare class PantryResolver {
-  constructor(opts?: { catalogPath?: string; customAssets?: Record<string, Record<string, unknown>> });
+  constructor(opts?: { catalogPath?: string | string[] | null; extraCatalogs?: string | string[] | null; customAssets?: Record<string, Record<string, unknown>> });
   assets: Map<string, Record<string, unknown>>;
+  catalogRoots: Set<string>;
+  loadCatalogFile(catalogPath: string): number;
+  hasGlbRoots(extraRoots?: string | string[]): boolean;
+  resolveGlbFilePath(assetId: string, fallbackRoots?: string | string[]): { ok: boolean; absPath?: string; root?: string; asset?: Record<string, unknown>; error?: string };
   getAsset(assetId: string): Record<string, unknown> | null;
   searchAssets(query?: string, opts?: { category?: string; limit?: number }): Array<Record<string, unknown>>;
   resolvePlacement(assetId: string, pos: Vec3, opts?: { yaw?: number }): EntitySpec;

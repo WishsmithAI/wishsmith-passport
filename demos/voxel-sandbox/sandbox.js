@@ -198,6 +198,42 @@
     }
   `;
 
+  const TEX_VS = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aUv;
+    uniform mat4 uMVP;
+    uniform vec3 uOffset;
+    uniform float uYaw;
+    varying vec3 vNorm;
+    varying vec2 vUv;
+    void main() {
+      float c = cos(uYaw);
+      float s = sin(uYaw);
+      vec3 rp = vec3(aPos.x * c - aPos.z * s, aPos.y, aPos.x * s + aPos.z * c);
+      vec3 rn = vec3(aNorm.x * c - aNorm.z * s, aNorm.y, aNorm.x * s + aNorm.z * c);
+      gl_Position = uMVP * vec4(rp + uOffset, 1.0);
+      vNorm = rn;
+      vUv = aUv;
+    }
+  `;
+
+  const TEX_FS = `
+    precision mediump float;
+    uniform sampler2D uTex;
+    uniform vec3 uBaseCol;
+    varying vec3 vNorm;
+    varying vec2 vUv;
+    void main() {
+      vec3 texCol = texture2D(uTex, vUv).rgb * uBaseCol;
+      vec3 sunDir = normalize(vec3(0.55, 0.85, 0.45));
+      float ndl = max(dot(normalize(vNorm), sunDir), 0.0);
+      float hemi = 0.5 + 0.5 * normalize(vNorm).y;
+      vec3 lit = texCol * (0.45 + 0.45 * ndl + 0.16 * hemi);
+      gl_FragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
+    }
+  `;
+
   function compileShader(type, src) {
     const sh = gl.createShader(type);
     gl.shaderSource(sh, src);
@@ -215,6 +251,7 @@
 
   const triProg = createProgram(VS_SRC, FS_SRC);
   const lineProg = createProgram(LINE_VS, LINE_FS);
+  const texProg = createProgram(TEX_VS, TEX_FS);
 
   const triBuf = gl.createBuffer();
   const lineBuf = gl.createBuffer();
@@ -337,7 +374,7 @@
   // Spawn pad stone ring at player start (32, 44)
   pushBox(staticGroundVerts, 32.5, -0.01, 44.5, 2.8, 0.04, 2.8, [0.85, 0.88, 0.92]);
 
-  function drawAnimal(arr, ent, timeSec) {
+  function drawAnimal(arr, texDraws, ent, timeSec) {
     const [ex, ey, ez] = ent.pos;
     const cx = ex + 0.5;
     const cz = ez + 0.5;
@@ -349,18 +386,23 @@
       const voxelH = rawH > 2.5 ? Math.min(1.9, Math.max(0.85, rawH * 0.34)) : Math.min(1.9, Math.max(0.65, rawH * 1.25));
       maybeLoadPantryGlb(id, voxelH);
       const cached = glbMeshCache.get(id);
-      if (cached instanceof Float32Array) {
-        for (let i = 0; i < cached.length; i += 9) {
+      if (cached && typeof cached === 'object' && Array.isArray(cached.texturedParts) && cached.texturedParts.length > 0) {
+        texDraws.push({ cx, ey, cz, yaw: Number(ent.yaw || 0), parts: cached.texturedParts });
+        return;
+      }
+      const vertsBuf = cached?.vertices || (cached instanceof Float32Array ? cached : null);
+      if (vertsBuf instanceof Float32Array) {
+        for (let i = 0; i < vertsBuf.length; i += 9) {
           arr.push(
-            cached[i] + cx,
-            cached[i + 1] + ey,
-            cached[i + 2] + cz,
-            cached[i + 3],
-            cached[i + 4],
-            cached[i + 5],
-            cached[i + 6],
-            cached[i + 7],
-            cached[i + 8]
+            vertsBuf[i] + cx,
+            vertsBuf[i + 1] + ey,
+            vertsBuf[i + 2] + cz,
+            vertsBuf[i + 3],
+            vertsBuf[i + 4],
+            vertsBuf[i + 5],
+            vertsBuf[i + 6],
+            vertsBuf[i + 7],
+            vertsBuf[i + 8]
           );
         }
         return;
@@ -483,6 +525,50 @@
       pushBox(arr, cx, ey + 0.12, cz + 0.08, 0.28, 0.38, 0.22, white);
       pushBox(arr, cx, ey + 0.54 + bob * 0.4, cz, 0.30, 0.26, 0.28, dark);
       pushBox(arr, cx, ey + 0.60 + bob * 0.4, cz + 0.18, 0.10, 0.08, 0.14, beak);
+    } else if (id.includes('bee')) {
+      const hoverY = ey + 0.22 + Math.sin(timeSec * 6.0 + cx) * 0.08;
+      pushBox(arr, cx, hoverY, cz, 0.30, 0.24, 0.42, [0.98, 0.80, 0.14]);
+      pushBox(arr, cx, hoverY + 0.01, cz - 0.04, 0.32, 0.22, 0.12, [0.15, 0.14, 0.16]);
+      pushBox(arr, cx - 0.18, hoverY + 0.24, cz, 0.24, 0.04, 0.22, [0.85, 0.94, 1.00]);
+      pushBox(arr, cx + 0.18, hoverY + 0.24, cz, 0.24, 0.04, 0.22, [0.85, 0.94, 1.00]);
+    } else if (id.includes('deer')) {
+      const coat = [0.72, 0.46, 0.26];
+      const antler = [0.90, 0.84, 0.72];
+      pushBox(arr, cx - 0.18, ey, cz - 0.32, 0.12, 0.56, 0.12, coat);
+      pushBox(arr, cx + 0.18, ey, cz - 0.32, 0.12, 0.56, 0.12, coat);
+      pushBox(arr, cx - 0.18, ey, cz + 0.32, 0.12, 0.56, 0.12, coat);
+      pushBox(arr, cx + 0.18, ey, cz + 0.32, 0.12, 0.56, 0.12, coat);
+      pushBox(arr, cx, ey + 0.56, cz, 0.52, 0.46, 0.92, coat);
+      pushBox(arr, cx, ey + 0.98 + bob * 0.5, cz + 0.44, 0.24, 0.38, 0.26, coat);
+      pushBox(arr, cx - 0.16, ey + 1.34 + bob * 0.5, cz + 0.40, 0.08, 0.26, 0.08, antler);
+      pushBox(arr, cx + 0.16, ey + 1.34 + bob * 0.5, cz + 0.40, 0.08, 0.26, 0.08, antler);
+    } else if (id.includes('dragon')) {
+      const scaleCol = [0.22, 0.74, 0.56];
+      const bellyCol = [0.96, 0.80, 0.38];
+      pushBox(arr, cx, ey, cz, 0.52, 0.46, 0.72, scaleCol);
+      pushBox(arr, cx, ey + 0.08, cz + 0.26, 0.34, 0.30, 0.24, bellyCol);
+      pushBox(arr, cx, ey + 0.46 + bob * 0.5, cz + 0.32, 0.42, 0.36, 0.40, scaleCol);
+      pushBox(arr, cx - 0.34, ey + 0.34 + bob, cz - 0.06, 0.28, 0.28, 0.10, [0.95, 0.42, 0.28]);
+      pushBox(arr, cx + 0.34, ey + 0.34 + bob, cz - 0.06, 0.28, 0.28, 0.10, [0.95, 0.42, 0.28]);
+    } else if (id.includes('earthworm')) {
+      const pink = [0.88, 0.52, 0.56];
+      pushBox(arr, cx - 0.18, ey, cz, 0.22, 0.14, 0.16, pink);
+      pushBox(arr, cx, ey + 0.04, cz, 0.20, 0.16, 0.16, [0.92, 0.62, 0.65]);
+      pushBox(arr, cx + 0.18, ey, cz, 0.22, 0.14, 0.16, pink);
+    } else if (id.includes('octopus')) {
+      const coral = [0.92, 0.36, 0.48];
+      pushBox(arr, cx, ey + 0.18 + bob, cz, 0.46, 0.42, 0.46, coral);
+      pushBox(arr, cx - 0.24, ey, cz - 0.16, 0.14, 0.18, 0.22, coral);
+      pushBox(arr, cx + 0.24, ey, cz - 0.16, 0.14, 0.18, 0.22, coral);
+      pushBox(arr, cx - 0.22, ey, cz + 0.18, 0.14, 0.18, 0.22, coral);
+      pushBox(arr, cx + 0.22, ey, cz + 0.18, 0.14, 0.18, 0.22, coral);
+    } else if (id.includes('spider')) {
+      const dark = [0.18, 0.18, 0.24];
+      pushBox(arr, cx, ey + 0.08, cz, 0.34, 0.22, 0.42, dark);
+      pushBox(arr, cx - 0.26, ey, cz - 0.12, 0.24, 0.10, 0.08, dark);
+      pushBox(arr, cx + 0.26, ey, cz - 0.12, 0.24, 0.10, 0.08, dark);
+      pushBox(arr, cx - 0.26, ey, cz + 0.12, 0.24, 0.10, 0.08, dark);
+      pushBox(arr, cx + 0.26, ey, cz + 0.12, 0.24, 0.10, 0.08, dark);
     } else {
       // Generic grounded cute animal
       pushBox(arr, cx, ey, cz, 0.55, 0.55, 0.65, [0.85, 0.65, 0.40]);
@@ -701,7 +787,7 @@
   const urlParams = new URLSearchParams(window.location.search);
   const isLiveMode = urlParams.has('live') || urlParams.has('ws');
   let ws = null;
-  const glbMeshCache = new Map(); // asset_id -> Float32Array | 'pending' | 'unavailable'
+  const glbMeshCache = new Map(); // asset_id -> { vertices, texturedParts, hasTexture, texturesReady } | 'pending' | 'unavailable'
   let pantryGlbEnabled = false;
 
   function maybeLoadPantryGlb(assetId, targetH = 1.0) {
@@ -712,7 +798,46 @@
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('not found'))))
       .then((buf) => {
         const parsed = window.WishsmithGlbLoader.parseGlbArrayBuffer(buf, targetH);
-        glbMeshCache.set(assetId, parsed.vertices);
+        const texPrims = parsed.texturedPrimitives || [];
+        const entry = {
+          vertices: parsed.vertices,
+          texturedParts: [],
+          hasTexture: texPrims.length > 0,
+          texturesReady: texPrims.length === 0,
+        };
+        glbMeshCache.set(assetId, entry);
+        for (const tp of texPrims) {
+          const vbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, tp.vertices, gl.STATIC_DRAW);
+          const blob = new Blob([tp.imageBytes], { type: tp.mimeType || 'image/webp' });
+          const blobUrl = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(blobUrl);
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            entry.texturedParts.push({
+              vbo,
+              vertCount: tp.vertices.length / 8,
+              texture: tex,
+              baseCol: tp.baseColorFactor || [1.0, 1.0, 1.0],
+            });
+            if (entry.texturedParts.length >= texPrims.length) {
+              entry.texturesReady = true;
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(blobUrl);
+          };
+          img.src = blobUrl;
+        }
       })
       .catch(() => {
         glbMeshCache.set(assetId, 'unavailable');
@@ -1305,8 +1430,9 @@
       pushBox(verts, b.x + 0.5, b.y, b.z + 0.5, sz, sy, sz, col, 0.14);
     }
 
+    const texDraws = [];
     for (const ent of state.entities) {
-      drawAnimal(verts, ent, timeSec);
+      drawAnimal(verts, texDraws, ent, timeSec);
     }
 
     // Player Explorer Avatar + Agent Avatar
@@ -1368,7 +1494,42 @@
     gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, stride, 3 * 4);
     gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, stride, 6 * 4);
     gl.drawArrays(gl.TRIANGLES, 0, verts.length / 9);
+    gl.disableVertexAttribArray(locPos);
     gl.disableVertexAttribArray(locNorm);
+    gl.disableVertexAttribArray(locCol);
+
+    if (texDraws.length > 0) {
+      gl.useProgram(texProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(texProg, 'uMVP'), false, mvp);
+      gl.uniform1i(gl.getUniformLocation(texProg, 'uTex'), 0);
+      const tPos = gl.getAttribLocation(texProg, 'aPos');
+      const tNorm = gl.getAttribLocation(texProg, 'aNorm');
+      const tUv = gl.getAttribLocation(texProg, 'aUv');
+      const uOffsetLoc = gl.getUniformLocation(texProg, 'uOffset');
+      const uYawLoc = gl.getUniformLocation(texProg, 'uYaw');
+      const uBaseColLoc = gl.getUniformLocation(texProg, 'uBaseCol');
+      gl.enableVertexAttribArray(tPos);
+      gl.enableVertexAttribArray(tNorm);
+      gl.enableVertexAttribArray(tUv);
+      const tStride = 8 * 4;
+      for (const td of texDraws) {
+        for (const part of td.parts) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, part.vbo);
+          gl.vertexAttribPointer(tPos, 3, gl.FLOAT, false, tStride, 0);
+          gl.vertexAttribPointer(tNorm, 3, gl.FLOAT, false, tStride, 3 * 4);
+          gl.vertexAttribPointer(tUv, 2, gl.FLOAT, false, tStride, 6 * 4);
+          gl.uniform3f(uOffsetLoc, td.cx, td.ey, td.cz);
+          gl.uniform1f(uYawLoc, td.yaw);
+          gl.uniform3f(uBaseColLoc, part.baseCol[0], part.baseCol[1], part.baseCol[2]);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, part.texture);
+          gl.drawArrays(gl.TRIANGLES, 0, part.vertCount);
+        }
+      }
+      gl.disableVertexAttribArray(tPos);
+      gl.disableVertexAttribArray(tNorm);
+      gl.disableVertexAttribArray(tUv);
+    }
 
     // Wireframe blueprint preview, dry-run box, co-op yard outlines & build beams
     const lineVerts = [];
@@ -1466,6 +1627,12 @@
       coopActive: state.coopActive,
       pendingOps: state.pendingOps.length,
       building: state.agent.building || state.agent2.building,
+      loadedGlbs: [...glbMeshCache.entries()]
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([id]) => id),
+      texturedGlbs: [...glbMeshCache.entries()]
+        .filter(([, v]) => v && typeof v === 'object' && Array.isArray(v.texturedParts) && v.texturedParts.length > 0 && v.texturesReady)
+        .map(([id]) => id),
       toast: agentToast.textContent,
     }),
   };

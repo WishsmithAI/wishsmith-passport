@@ -63,6 +63,12 @@ export async function startPassportServer(options = {}) {
   };
 
   const runtime = new PassportRuntime({ baseDir: cfg.baseDir, brainMode: cfg.brain });
+  const pantryRoots = [process.env.PASSPORT_PANTRY_ROOT, process.env.PASSPORT_FORGE_ROOT]
+    .filter(Boolean)
+    .flatMap((v) => String(v).split(/[;,]/))
+    .map((s) => s.trim())
+    .filter((s) => Boolean(s) && existsSync(resolve(s)))
+    .map((s) => resolve(s));
   const startedAt = Date.now();
 
   const server = createServer(async (req, res) => {
@@ -82,6 +88,7 @@ export async function startPassportServer(options = {}) {
           skills_count: runtime.skills.listSkills().length,
           hooks_count: runtime.hooks.size,
           pantry_count: runtime.pantry.assets.size,
+          pantry_glb_enabled: runtime.pantry.hasGlbRoots(pantryRoots),
           coop_agents_count: runtime.coop.listAgents().length,
           uptime_s: Number(((Date.now() - startedAt) / 1000).toFixed(2)),
         });
@@ -181,22 +188,20 @@ export async function startPassportServer(options = {}) {
         return sendJson(200, { assets: runtime.pantry.searchAssets(q, { limit: 20 }) });
       }
       if (req.method === 'GET' && cleanUrl.startsWith('/api/pantry-glb/')) {
-        const pantryRoot = process.env.PASSPORT_PANTRY_ROOT ? resolve(process.env.PASSPORT_PANTRY_ROOT) : null;
-        if (!pantryRoot) return sendJson(404, { ok: false, error: 'PASSPORT_PANTRY_ROOT not configured' });
-        const assetId = decodeURIComponent(cleanUrl.slice('/api/pantry-glb/'.length));
-        const asset = runtime.pantry.getAsset(assetId);
-        const rel = asset?.glb_path || asset?.file;
-        if (!rel) return sendJson(404, { ok: false, error: `No GLB path for ${assetId}` });
-        const absGlb = resolve(pantryRoot, rel);
-        if (!absGlb.startsWith(pantryRoot) || !existsSync(absGlb)) {
-          return sendJson(404, { ok: false, error: 'GLB file not found' });
+        if (!runtime.pantry.hasGlbRoots(pantryRoots)) {
+          return sendJson(404, { ok: false, error: 'PASSPORT_PANTRY_ROOT / catalog root not configured' });
         }
-        const check = inspectGlbFile(absGlb);
+        const assetId = decodeURIComponent(cleanUrl.slice('/api/pantry-glb/'.length));
+        const resolved = runtime.pantry.resolveGlbFilePath(assetId, pantryRoots);
+        if (!resolved.ok) {
+          return sendJson(404, { ok: false, error: resolved.error });
+        }
+        const check = inspectGlbFile(resolved.absPath);
         if (!check.godot4_compatible) {
           return sendJson(422, { ok: false, error: 'Incompatible GLB (Draco/quantization rejected)' });
         }
         res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-store' });
-        res.end(readFileSync(absGlb));
+        res.end(readFileSync(resolved.absPath));
         return;
       }
       if (req.method === 'GET' && cleanUrl === '/api/export-mtl') {
@@ -386,7 +391,7 @@ export async function startPassportServer(options = {}) {
       wsHub.sendJson(socket, {
         type: 'hello',
         schema: 'wishsmith.passport/1',
-        pantry_glb_enabled: Boolean(process.env.PASSPORT_PANTRY_ROOT),
+        pantry_glb_enabled: runtime.pantry.hasGlbRoots(pantryRoots),
         skills: runtime.skills.listSkills(),
         state: runtime.getState(),
       });

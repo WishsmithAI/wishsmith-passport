@@ -5,7 +5,7 @@
 export { VoxelWorld, TokenBucket, MATERIALS, MATERIAL_BY_NAME, GRID_W, GRID_D, GRID_H, VOXEL_SIZE_M, KIND_MAX, diffWorldStates } from './core/voxel_world.mjs';
 export { BackupManager } from './core/backup_manager.mjs';
 export { validateBuildPlan, orderOpsBottomUpSupported } from './core/doubt_kit_guard.mjs';
-export { PantryResolver, BUILTIN_PANTRY_ASSETS } from './core/pantry_resolver.mjs';
+export { PantryResolver, BUILTIN_PANTRY_ASSETS, splitCatalogPaths } from './core/pantry_resolver.mjs';
 export { TraceExporter } from './core/trace_exporter.mjs';
 export { inspectGlbBuffer, inspectGlbFile } from './core/glb_inspector.mjs';
 export { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from './core/mesh_exporter.mjs';

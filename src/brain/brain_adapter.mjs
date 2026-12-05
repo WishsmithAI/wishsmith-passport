@@ -26,6 +26,12 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?axolotls?\b/i, id: 'animal_axolotl' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?red\s*pandas?\b/i, id: 'animal_red_panda' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?penguins?\b/i, id: 'animal_penguin' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?bees?\b/i, id: 'animal_bee' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?deer\b/i, id: 'animal_deer' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:baby\s*)?dragons?\b/i, id: 'animal_dragon_baby' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:earth)?worms?\b/i, id: 'animal_earthworm' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?octopus(?:es)?\b/i, id: 'animal_octopus' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?spiders?\b/i, id: 'animal_spider' },
 ];
 
 const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);

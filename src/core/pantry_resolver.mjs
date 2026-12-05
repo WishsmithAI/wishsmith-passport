@@ -5,7 +5,18 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve, sep } from 'node:path';
+
+export function splitCatalogPaths(input) {
+  if (!input) return [];
+  if (Array.isArray(input)) {
+    return input.flatMap((item) => splitCatalogPaths(item));
+  }
+  return String(input)
+    .split(/[;,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 export const BUILTIN_PANTRY_ASSETS = [
   {
@@ -149,14 +160,81 @@ export const BUILTIN_PANTRY_ASSETS = [
     license: 'MIT',
     pantry_check_ok: true,
   },
+  {
+    id: 'animal_bee',
+    category: 'animals',
+    tags: ['animal', 'insect', 'bee', 'pollinator', 'garden', 'living'],
+    bbox_m: [0.29, 0.30, 0.231],
+    pivot_grounded_y: 0.0,
+    triangles: 1961,
+    animations: ['idle', 'hover'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'animal_deer',
+    category: 'animals',
+    tags: ['animal', 'mammal', 'deer', 'forest', 'living'],
+    bbox_m: [2.522, 1.25, 1.042],
+    pivot_grounded_y: 0.0,
+    triangles: 2024,
+    animations: ['idle', 'walk'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'animal_dragon_baby',
+    category: 'creatures',
+    tags: ['creature', 'dragon', 'baby_dragon', 'fantasy', 'cute', 'living'],
+    bbox_m: [0.942, 0.90, 0.855],
+    pivot_grounded_y: 0.0,
+    triangles: 2023,
+    animations: ['idle', 'hop'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'animal_earthworm',
+    category: 'animals',
+    tags: ['animal', 'invertebrate', 'earthworm', 'worm', 'soil', 'biology', 'living'],
+    bbox_m: [0.196, 0.22, 0.156],
+    pivot_grounded_y: 0.0,
+    triangles: 2024,
+    animations: ['idle', 'wiggle'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'animal_octopus',
+    category: 'animals',
+    tags: ['animal', 'marine', 'octopus', 'ocean', 'living'],
+    bbox_m: [0.557, 0.65, 0.545],
+    pivot_grounded_y: 0.0,
+    triangles: 2023,
+    animations: ['idle', 'walk'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'animal_spider',
+    category: 'animals',
+    tags: ['animal', 'arachnid', 'spider', 'biology', 'living'],
+    bbox_m: [0.207, 0.28, 0.218],
+    pivot_grounded_y: 0.0,
+    triangles: 2005,
+    animations: ['idle', 'walk'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
 ];
 
-function normalizeCatalogEntry(raw) {
+function normalizeCatalogEntry(raw, catalogDir = null) {
   return {
     id: String(raw.id || raw.asset_id || ''),
     category: String(raw.category || raw.role || 'props'),
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [String(raw.role || ''), String(raw.id || '')].filter(Boolean),
     glb_path: raw.glb_path || raw.file || null,
+    ...(catalogDir ? { catalog_dir: catalogDir } : {}),
     bbox_m: Array.isArray(raw.bbox_m) && raw.bbox_m.length === 3
       ? raw.bbox_m.map(Number)
       : [0.8, Math.max(0.4, Number(raw.max_y ?? 0.9) - Number(raw.min_y ?? 0)), 0.8],
@@ -169,31 +247,70 @@ function normalizeCatalogEntry(raw) {
 }
 
 export class PantryResolver {
-  constructor({ catalogPath = null } = {}) {
+  constructor({ catalogPath = null, extraCatalogs = null } = {}) {
     this.assets = new Map();
+    this.catalogRoots = new Set();
     for (const item of BUILTIN_PANTRY_ASSETS) {
       this.assets.set(item.id, { ...item });
     }
-    const resolvedCatalog = catalogPath || process.env.PASSPORT_PANTRY_CATALOG || null;
-    if (resolvedCatalog) {
-      this.loadCatalogFile(resolvedCatalog);
+    const primaryCatalogs = splitCatalogPaths(catalogPath ?? process.env.PASSPORT_PANTRY_CATALOG);
+    const secondaryCatalogs = splitCatalogPaths(extraCatalogs ?? process.env.PASSPORT_FORGE_CATALOG);
+    for (const p of [...primaryCatalogs, ...secondaryCatalogs]) {
+      this.loadCatalogFile(p);
     }
   }
 
   loadCatalogFile(catalogPath) {
     const abs = resolve(catalogPath);
     if (!existsSync(abs)) return 0;
+    const catalogDir = dirname(abs);
+    this.catalogRoots.add(catalogDir);
     const parsed = JSON.parse(readFileSync(abs, 'utf8'));
     const list = Array.isArray(parsed.assets) ? parsed.assets : [];
     let count = 0;
     for (const raw of list) {
-      const norm = normalizeCatalogEntry(raw);
+      const norm = normalizeCatalogEntry(raw, catalogDir);
       if (norm.id && norm.pantry_check_ok) {
         this.assets.set(norm.id, norm);
         count++;
       }
     }
     return count;
+  }
+
+  hasGlbRoots(extraRoots = []) {
+    if (this.catalogRoots.size > 0) return true;
+    return splitCatalogPaths(extraRoots).some((r) => existsSync(resolve(r)));
+  }
+
+  resolveGlbFilePath(assetId, fallbackRoots = []) {
+    const asset = this.getAsset(assetId);
+    const rel = asset?.glb_path || asset?.file;
+    if (!rel) {
+      return { ok: false, error: `No GLB path for ${assetId}` };
+    }
+    const candidates = [];
+    const seenRoots = new Set();
+    const rawRoots = [
+      ...(asset?.catalog_dir ? [asset.catalog_dir] : []),
+      ...splitCatalogPaths(fallbackRoots),
+      ...this.catalogRoots,
+    ];
+    for (const r of rawRoots) {
+      const absRoot = resolve(r);
+      if (!seenRoots.has(absRoot)) {
+        seenRoots.add(absRoot);
+        candidates.push(absRoot);
+      }
+    }
+    for (const root of candidates) {
+      const absPath = resolve(root, rel);
+      const contained = absPath === root || absPath.startsWith(root + sep);
+      if (contained && existsSync(absPath)) {
+        return { ok: true, absPath, root, asset };
+      }
+    }
+    return { ok: false, error: 'GLB file not found' };
   }
 
   getAsset(assetId) {

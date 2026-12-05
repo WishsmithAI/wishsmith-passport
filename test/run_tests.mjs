@@ -373,9 +373,9 @@ async function main() {
           const step = Math.max(1, Math.floor(withGlb.length / 40));
           let checkedGlbs = 0;
           for (let i = 0; i < withGlb.length && checkedGlbs < 40; i += step) {
-            const absGlb = resolve(process.env.PASSPORT_PANTRY_ROOT, withGlb[i].glb_path);
-            assert.equal(existsSync(absGlb), true, `Missing GLB file ${absGlb}`);
-            const check = inspectGlbFile(absGlb);
+            const resolved = pantry.resolveGlbFilePath(withGlb[i].id, [process.env.PASSPORT_PANTRY_ROOT]);
+            assert.equal(resolved.ok, true, `Missing GLB file for ${withGlb[i].id} (${withGlb[i].glb_path})`);
+            const check = inspectGlbFile(resolved.absPath);
             assert.equal(check.godot4_compatible, true, `Incompatible GLB ${withGlb[i].id}: ${JSON.stringify(check)}`);
             checkedGlbs++;
           }
@@ -979,6 +979,157 @@ async function main() {
 
       const cliEval = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), 'eval', '--mode', 'local'], { encoding: 'utf8' });
       assert.equal(cliEval.status, 0, `CLI eval failed: ${cliEval.stdout} ${cliEval.stderr}`);
+    });
+
+    await run('Forge Batch 1 MIT PBR animals, multi-catalog PantryResolver & WebP GLB loader', async () => {
+      // 1. All 17 Forge animals in BUILTIN_PANTRY_ASSETS + NL prompt routing
+      const resolver = new PantryResolver();
+      for (const id of ['animal_bee', 'animal_deer', 'animal_dragon_baby', 'animal_earthworm', 'animal_octopus', 'animal_spider']) {
+        const asset = resolver.getAsset(id);
+        assert.ok(asset, `Missing built-in Forge critter ${id}`);
+        assert.equal(asset.pivot_grounded_y, 0);
+      }
+
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'forge_critters_rt'), brainMode: 'local' });
+      const res = await rt.handlePrompt(
+        'Build a 2-story wooden mansion 10 blocks ahead with a baby dragon, a deer, an octopus, and a bee in a fenced yard'
+      );
+      assert.equal(res.ok, true);
+      assert.equal(res.doubt_kit_verdict, 'PASS');
+      const entIds = res.state.entities.map((e) => e.asset_id);
+      for (const id of ['animal_dragon_baby', 'animal_deer', 'animal_octopus', 'animal_bee']) {
+        assert.ok(entIds.includes(id), `Expected spawned entity ${id}, got ${JSON.stringify(entIds)}`);
+      }
+      for (const e of res.state.entities) assert.ok(e.pos[1] === 0 || e.pos[1] === 1);
+
+      // 2. Multi-catalog merging, override precedence & path-traversal protection
+      const dirA = join(tempRoot, 'pantry_a');
+      const dirB = join(tempRoot, 'pantry_b');
+      mkdirSync(join(dirA, 'assets'), { recursive: true });
+      mkdirSync(join(dirB, 'assets'), { recursive: true });
+      const stubGlb = makeSyntheticGlb({ draco: false });
+      writeFileSync(join(dirA, 'assets', 'animal_cow.glb'), stubGlb);
+      writeFileSync(join(dirA, 'assets', 'prop_crate.glb'), stubGlb);
+      writeFileSync(join(dirB, 'assets', 'animal_cow.glb'), stubGlb);
+      writeFileSync(join(dirB, 'assets', 'animal_dragon_baby.glb'), stubGlb);
+      writeFileSync(
+        join(dirA, 'catalog.json'),
+        JSON.stringify({
+          assets: [
+            { id: 'animal_cow', glb_path: 'assets/animal_cow.glb', license: 'CC0-1.0', pivot_grounded_y: 0 },
+            { id: 'prop_crate', glb_path: 'assets/prop_crate.glb', license: 'CC0-1.0', pivot_grounded_y: 0 },
+            { id: 'bad_traversal', glb_path: '../../secret.glb', license: 'CC0-1.0', pivot_grounded_y: 0 },
+          ],
+        })
+      );
+      writeFileSync(
+        join(dirB, 'catalog.json'),
+        JSON.stringify({
+          assets: [
+            { id: 'animal_cow', glb_path: 'assets/animal_cow.glb', license: 'MIT', pivot_grounded_y: 0 },
+            { id: 'animal_dragon_baby', glb_path: 'assets/animal_dragon_baby.glb', license: 'MIT', pivot_grounded_y: 0 },
+          ],
+        })
+      );
+      const multi = new PantryResolver({
+        catalogPath: join(dirA, 'catalog.json'),
+        extraCatalogs: join(dirB, 'catalog.json'),
+      });
+      assert.equal(multi.getAsset('animal_cow').license, 'MIT', 'Extra catalog should override base asset license');
+      assert.equal(multi.resolveGlbFilePath('animal_cow').root, resolve(dirB));
+      assert.equal(multi.resolveGlbFilePath('prop_crate').root, resolve(dirA));
+      assert.equal(multi.resolveGlbFilePath('animal_dragon_baby').ok, true);
+      assert.equal(multi.resolveGlbFilePath('bad_traversal').ok, false, 'Path traversal outside root must fail');
+
+      // 3. Synthetic EXT_texture_webp GLB with COLOR_1 + TEXCOORD_0 parsed cleanly by glb_loader.js
+      const glbLoaderSrc = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'glb_loader.js'), 'utf8');
+      const win = {};
+      new Script(glbLoaderSrc).runInNewContext({ window: win, TextDecoder, DataView, Uint8Array, Uint16Array, Uint32Array, Float32Array });
+
+      const posBuf = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0.5, 1, 0]).buffer);
+      const normBuf = Buffer.from(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]).buffer);
+      const uvBuf = Buffer.from(new Float32Array([0, 0, 1, 0, 0.5, 1]).buffer);
+      const col1Buf = Buffer.from(new Float32Array([0.4, 0.6, 0.8, 0.4, 0.6, 0.8, 0.4, 0.6, 0.8]).buffer);
+      const fakeWebp = Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 ', 'latin1'); // 16 bytes
+      const bin = Buffer.concat([posBuf, normBuf, uvBuf, col1Buf, fakeWebp]);
+      const binPad = Buffer.concat([bin, Buffer.alloc((4 - (bin.length % 4)) % 4)]);
+      const gltfJson = {
+        asset: { version: '2.0', generator: 'Wishsmith Synthetic WebP' },
+        extensionsUsed: ['EXT_texture_webp'],
+        scene: 0,
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0 }],
+        materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, baseColorFactor: [1, 1, 1, 1] } }],
+        textures: [{ extensions: { EXT_texture_webp: { source: 0 } }, sampler: 0 }],
+        images: [{ bufferView: 4, mimeType: 'image/webp' }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2, COLOR_1: 3 }, material: 0 }] }],
+        accessors: [
+          { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] },
+          { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+          { bufferView: 2, componentType: 5126, count: 3, type: 'VEC2' },
+          { bufferView: 3, componentType: 5126, count: 3, type: 'VEC3' },
+        ],
+        bufferViews: [
+          { buffer: 0, byteOffset: 0, byteLength: posBuf.length, target: 34962 },
+          { buffer: 0, byteOffset: posBuf.length, byteLength: normBuf.length, target: 34962 },
+          { buffer: 0, byteOffset: posBuf.length + normBuf.length, byteLength: uvBuf.length, target: 34962 },
+          { buffer: 0, byteOffset: posBuf.length + normBuf.length + uvBuf.length, byteLength: col1Buf.length, target: 34962 },
+          { buffer: 0, byteOffset: posBuf.length + normBuf.length + uvBuf.length + col1Buf.length, byteLength: fakeWebp.length },
+        ],
+        buffers: [{ byteLength: binPad.length }],
+      };
+      const jsonRaw = Buffer.from(JSON.stringify(gltfJson), 'utf8');
+      const jsonPad = Buffer.concat([jsonRaw, Buffer.alloc((4 - (jsonRaw.length % 4)) % 4, 0x20)]);
+      const hdr = Buffer.alloc(12);
+      hdr.writeUInt32LE(0x46546c67, 0);
+      hdr.writeUInt32LE(2, 4);
+      hdr.writeUInt32LE(12 + 8 + jsonPad.length + 8 + binPad.length, 8);
+      const jHdr = Buffer.alloc(8);
+      jHdr.writeUInt32LE(jsonPad.length, 0);
+      jHdr.writeUInt32LE(0x4e4f534a, 4);
+      const bHdr = Buffer.alloc(8);
+      bHdr.writeUInt32LE(binPad.length, 0);
+      bHdr.writeUInt32LE(0x004e4942, 4);
+      const webpGlb = Buffer.concat([hdr, jHdr, jsonPad, bHdr, binPad]);
+      const parsedWebp = win.WishsmithGlbLoader.parseGlbArrayBuffer(
+        webpGlb.buffer.slice(webpGlb.byteOffset, webpGlb.byteOffset + webpGlb.byteLength),
+        1.2
+      );
+      assert.equal(parsedWebp.triangleCount, 1);
+      assert.equal(parsedWebp.hasTexture, true);
+      assert.equal(parsedWebp.texturedPrimitives.length, 1);
+      assert.equal(parsedWebp.texturedPrimitives[0].mimeType, 'image/webp');
+      assert.equal(parsedWebp.texturedPrimitives[0].vertices.length, 24);
+      assert.equal(parsedWebp.texturedPrimitives[0].imageBytes.length, fakeWebp.length);
+
+      // 4. Conditional live certification of all 20/20 Session 2 Forge Batch 1 MIT PBR GLBs
+      const forgeCatPath = process.env.PASSPORT_FORGE_CATALOG;
+      const forgeRoot = process.env.PASSPORT_FORGE_ROOT;
+      if (forgeCatPath && forgeRoot && existsSync(forgeCatPath) && existsSync(forgeRoot)) {
+        const forgeCatalog = JSON.parse(readFileSync(forgeCatPath, 'utf8'));
+        assert.equal(forgeCatalog.assets.length, 20, `Expected 20 Forge Batch 1 assets, got ${forgeCatalog.assets.length}`);
+        const merged = new PantryResolver({
+          catalogPath: process.env.PASSPORT_PANTRY_CATALOG || null,
+          extraCatalogs: forgeCatPath,
+        });
+        for (const a of forgeCatalog.assets) {
+          const resolved = merged.resolveGlbFilePath(a.id, [forgeRoot]);
+          assert.equal(resolved.ok, true, `Failed to resolve Forge asset ${a.id}`);
+          const check = inspectGlbFile(resolved.absPath);
+          assert.equal(check.ok, true, `inspectGlbFile failed on ${a.id}: ${JSON.stringify(check)}`);
+          assert.equal(check.godot4_compatible, true, `Not Godot 4 compatible: ${a.id}`);
+          assert.equal(check.grounded_y0, true, `Not y=0 grounded: ${a.id}`);
+          assert.equal(check.hasDraco, false);
+          assert.ok(check.triangles >= 1500 && check.triangles <= 2600, `Unexpected triangles for ${a.id}: ${check.triangles}`);
+
+          const rawBuf = readFileSync(resolved.absPath);
+          const ab = rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength);
+          const loaded = win.WishsmithGlbLoader.parseGlbArrayBuffer(ab, 1.0);
+          assert.equal(loaded.hasTexture, true, `Expected embedded WebP texture in ${a.id}`);
+          assert.equal(loaded.texturedPrimitives[0].mimeType, 'image/webp');
+          assert.ok(loaded.triangleCount >= 1500, `Expected >=1500 parsed triangles for ${a.id}, got ${loaded.triangleCount}`);
+        }
+      }
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
