@@ -7,12 +7,14 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generateOfflineSkillsBundle } from './generate_offline_skills.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
 const SITE_DIR = join(ROOT, 'site');
 
 export function buildSite() {
+  generateOfflineSkillsBundle();
   rmSync(SITE_DIR, { recursive: true, force: true });
   mkdirSync(join(SITE_DIR, 'demos'), { recursive: true });
   mkdirSync(join(SITE_DIR, 'images'), { recursive: true });
@@ -148,7 +150,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.0.0 GENERAL AVAILABILITY · ZERO NPM DEPENDENCIES · NODE 22+ &amp; GODOT 4.4.1</div>
+    <div class="ver-pill">v1.1.0 · OFFLINE 25-SKILL PAGES HUB · LIVE 2-AGENT CO-OP VILLAGE · NODE 22+ &amp; GODOT 4.4.1</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -165,6 +167,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_03_live_edited.png" alt="Live Edit" /><strong>3. Live In-Place Blueprint Patch</strong><span>Taller roof, grounded 2nd-floor balcony facing player, and rain frog by porch.</span></div>
       <div class="card"><img src="./images/demo1_04_rollback.png" alt="Rollback" /><strong>4. Byte-Identical Undo</strong><span>1-Click rollback restores exact pre-agent Zobrist hash (0 blocks).</span></div>
       <div class="card"><img src="./images/demo1_real_glb_pantry.png" alt="Live CC0 Pantry GLB Streaming" /><strong>5. Live CC0 .glb Pantry Streaming</strong><span>Uncompressed Quaternius cows &amp; sheep streamed live from 306-asset Pantry v1.0.0.</span></div>
+      <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>6. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>

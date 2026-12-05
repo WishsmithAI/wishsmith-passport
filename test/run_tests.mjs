@@ -288,6 +288,14 @@ async function main() {
         assert.equal(guard.score, 100);
       }
       assert.ok(reg.listSkills().length >= 25, `Expected >= 25 skills, got ${reg.listSkills().length}`);
+
+      const offlineSrc = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'offline_skills.js'), 'utf8');
+      const win = {};
+      new Script(offlineSrc).runInNewContext({ window: win });
+      assert.equal(Object.keys(win.WISHSMITH_OFFLINE_SKILLS).length, communitySkills.length);
+      for (const skillName of communitySkills) {
+        assert.ok(Array.isArray(win.WISHSMITH_OFFLINE_SKILLS[skillName]?.blocks), `Missing offline skill ${skillName}`);
+      }
     });
 
     await run('GLB Inspector validates uncompressed grounded .glb and rejects Draco', () => {

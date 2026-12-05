@@ -142,6 +142,20 @@
       line-height: 1.35;
     }
     .skill-row strong { color: #fde047; display: block; }
+    .drawer-actions {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .drawer-actions button {
+      flex: 1;
+      font-size: 12px;
+      padding: 6px 8px;
+    }
+    #btn-coop-village {
+      border-color: #fbbf24;
+      background: rgba(146, 64, 14, 0.9);
+    }
   </style>
 </head>
 <body>
@@ -159,6 +173,10 @@
 
   <div id="skills-drawer">
     <h3>Voyager Spatial Skill Library</h3>
+    <div class="drawer-actions">
+      <button id="btn-preview-mode" type="button">Preview: OFF</button>
+      <button id="btn-coop-village" type="button">2-Agent Co-Op</button>
+    </div>
     <div id="skills-list"></div>
   </div>
 
@@ -175,6 +193,7 @@
   </div>
 
   <script src="./glb_loader.js"></script>
+  <script src="./offline_skills.js"></script>
   <script src="./sandbox.js"></script>
 </body>
 </html>

@@ -68,9 +68,10 @@ node ./test/e2e_brain_providers.mjs
 node ./bin/passport-mcp.mjs --self-test
 node ./bin/passport-replay.mjs
 
-# 3. Run live Chrome CDP E2E (Demo 1 + Demo 2 + Pantry GLB) and live Godot 4.4.1 WebSocket E2E
+# 3. Run live Chrome CDP E2E (Demo 1 + Demo 2 + 2-Agent Co-Op Village + Pantry GLB) and Godot 4.4.1 WS E2E
 node ./test/e2e_demo1_cdp.mjs
 node ./test/e2e_demo2_cdp.mjs
+node ./test/e2e_coop_village_cdp.mjs
 node ./test/e2e_pantry_glb_cdp.mjs
 GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 
@@ -87,12 +88,17 @@ node ./scripts/build_site.mjs
 
 ## Multi-Agent Co-Op & Universal 20-Genre Arcade Driver
 
-- **Multi-Agent Co-Op (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, per-agent atomic SHA-256 rollback, and live REST/WS endpoints (`/api/coop/*`, `coop_register`/`coop_execute`/`coop_undo`/`coop_list`).
+- **Multi-Agent Co-Op (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, per-agent atomic SHA-256 rollback, and live REST/WS endpoints (`/api/coop/*`, `coop_register`/`coop_execute`/`coop_undo`/`coop_list`) plus interactive **2-Agent Co-Op Village & Dry-Run Preview** directly inside Demo 1's Skills Drawer.
+- **Offline 25-Skill GitHub Pages Compiler (`scripts/generate_offline_skills.mjs`):** Pre-compiles all 18 declarative community skills into `demos/voxel-sandbox/offline_skills.js` (`36.5 KB`) paired with grounded procedural WebGL meshes for all Pantry animals (`cow`, `koala`, `rain_frog`, `horse`, `zebra`, `sheep`, `pig`, `llama`, `capybara`, `pug`), making the static Pages showcase 100% playable across all 25 skills.
 - **20-Genre / 100-Game Arcade Coverage (`src/dual_loop/arcade_hook_driver.mjs`):** Validates **100/100** `wishsmith-arcade v1.0.0` `passport.json` hooks and constrains every Layer 3 decision to each game's declared `allowed_actions` across all 20 genres (`kart_racer`, `cozy_animal_farm`, `tower_defense`, `physics_bowling`, `mini_golf`, `platformer_3d`, `party_minigame`, `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, `homeschool_portal`, `snake_garden`, `breakout_paddle`, `dodge_meteor`, `memory_match`).
 - **10-Scenario Adversarial Chaos Stress Suite (`node ./test/chaos_stress_test.mjs`):** Proves zero-corruption byte-flip/truncation backup refusal, disk-failure abort, 100-iteration fuzz blocking, 3×3 player burial rejection, 20-genre action sandboxing, path-traversal/Draco blocking, and 4-agent co-op isolation.
 - **Interactive Showcase Hub (`site/index.html`):** Zero-CDN GitHub Pages hub bundling both offline playable WebGL demos (`site/demos/voxel-sandbox/`, `site/demos/kart-racer/`) + live Node 22 CI workflows (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`).
 
 ![Wishsmith Passport Showcase Hub](./docs/images/site_hub_preview.png)
+
+| Dry-Run Wireframe Preview + 2-Agent Co-Op Village (`agent_west` + `agent_east`) |
+|---|
+| ![2-Agent Co-Op Village in Demo 1](./docs/images/demo1_coop_village.png) |
 
 ---
 

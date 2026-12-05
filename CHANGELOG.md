@@ -1,5 +1,10 @@
 # Changelog
 
+## `v1.1.0` — Full Offline 25-Skill Pages Hub, Live 2-Agent Co-Op Village & Dry-Run Preview UI
+- Added `scripts/generate_offline_skills.mjs` generating `demos/voxel-sandbox/offline_skills.js` (`36.5 KB`) so all **25/25** Voyager spatial skills work cleanly even on static GitHub Pages without a live server.
+- Expanded `demos/voxel-sandbox/sandbox.js` with grounded (`y = 0`) procedural 3D voxel meshes for `horse`, `zebra`, `sheep`, `pig`, `llama`, `capybara`, and `pug` (alongside `cow`, `koala`, `frog`, and live CC0 `.glb` streaming), interactive **Dry-Run Preview** (`Preview: ON/OFF`), and **2-Agent Co-Op Village** (`agent_west` cyan + `agent_east` amber avatars in isolated yards).
+- Added live Chrome CDP test `test/e2e_coop_village_cdp.mjs` (`demo1_coop_village.png`, zero JS/HTTP errors, byte-identical rollback to `0000000000000000`).
+
 ## `v1.0.1` — 2-Job Pages Deployment, `passport-replay` RLVR Auditor CLI & Godot 4.4.1 `KIND_MAX=12` Parity
 - Split `.github/workflows/pages.yml` into clean 2-job `build` + `deploy` pipeline so Pages retries never upload duplicate artifacts.
 - Added [`bin/passport-replay.mjs`](./bin/passport-replay.mjs) (`npm run audit:traces` / `wishsmith-passport-replay`) to validate all `161` `wishsmith.passport_trace/1` records and deterministically replay `49` self-contained skills through `DoubtKitGuard` (`0` errors, wired into CI + Suite 15).

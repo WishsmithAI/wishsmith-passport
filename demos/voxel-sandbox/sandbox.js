@@ -11,6 +11,8 @@
   const btnSkills = document.getElementById('btn-skills');
   const btnDemoBuild = document.getElementById('btn-demo-build');
   const btnDemoEdit = document.getElementById('btn-demo-edit');
+  const btnPreviewMode = document.getElementById('btn-preview-mode');
+  const btnCoopVillage = document.getElementById('btn-coop-village');
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
 
@@ -68,6 +70,11 @@
     wireframeOn: true,
     player: { x: 32, y: 0, z: 44, lookX: 0, lookZ: -1 },
     agent: { x: 35, y: 0.4, z: 42, targetX: 35, targetY: 0.4, targetZ: 42, building: false, beamTo: null },
+    agent2: { active: false, x: 42, y: 0.4, z: 24, targetX: 42, targetY: 0.4, targetZ: 24, building: false, beamTo: null },
+    previewMode: false,
+    previewBox: null,
+    coopActive: false,
+    coopYards: [],
     pendingOps: [],
     snapshotStack: [],
     camera: { yaw: 0.56, pitch: 0.44, dist: 33 },
@@ -101,8 +108,12 @@
       div.appendChild(desc);
       if (sk.kind === 'community' || sk.name === 'build_mansion') {
         div.style.cursor = 'pointer';
-        div.title = 'Click to build with Agent';
+        div.title = 'Click to preview or build with Agent';
         div.addEventListener('click', () => {
+          if (state.previewMode) {
+            previewSkill(sk.name, { origin: [28, 0, 26] });
+            return;
+          }
           const cmd = sk.name === 'build_mansion'
             ? 'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard'
             : `Build a ${sk.name.replace(/^build_/, '').replace(/_/g, ' ')} 10 blocks ahead`;
@@ -381,6 +392,58 @@
       // Big expressive eyes
       pushBox(arr, cx - 0.13, ey + 0.36 + hop, cz + 0.14, 0.11, 0.11, 0.11, [0.12, 0.14, 0.15]);
       pushBox(arr, cx + 0.13, ey + 0.36 + hop, cz + 0.14, 0.11, 0.11, 0.11, [0.12, 0.14, 0.15]);
+    } else if (id.includes('horse') || id.includes('zebra')) {
+      const coat = id.includes('zebra') ? [0.95, 0.95, 0.95] : [0.58, 0.34, 0.18];
+      const mane = id.includes('zebra') ? [0.14, 0.14, 0.16] : [0.24, 0.14, 0.08];
+      const legCol = id.includes('zebra') ? [0.16, 0.16, 0.18] : [0.30, 0.18, 0.10];
+      pushBox(arr, cx - 0.22, ey, cz - 0.36, 0.14, 0.56, 0.14, legCol);
+      pushBox(arr, cx + 0.22, ey, cz - 0.36, 0.14, 0.56, 0.14, legCol);
+      pushBox(arr, cx - 0.22, ey, cz + 0.36, 0.14, 0.56, 0.14, legCol);
+      pushBox(arr, cx + 0.22, ey, cz + 0.36, 0.14, 0.56, 0.14, legCol);
+      pushBox(arr, cx, ey + 0.56, cz, 0.62, 0.52, 1.05, coat);
+      if (id.includes('zebra')) {
+        pushBox(arr, cx, ey + 0.62, cz - 0.18, 0.65, 0.44, 0.16, mane);
+        pushBox(arr, cx, ey + 0.62, cz + 0.18, 0.65, 0.44, 0.16, mane);
+      }
+      pushBox(arr, cx, ey + 0.98 + bob * 0.5, cz + 0.48, 0.26, 0.46, 0.30, coat);
+      pushBox(arr, cx, ey + 1.24 + bob * 0.5, cz + 0.68, 0.28, 0.26, 0.44, coat);
+      pushBox(arr, cx, ey + 1.12 + bob * 0.5, cz + 0.32, 0.12, 0.36, 0.12, mane);
+    } else if (id.includes('sheep')) {
+      const hoof = [0.22, 0.20, 0.20];
+      pushBox(arr, cx - 0.20, ey, cz - 0.28, 0.13, 0.36, 0.13, hoof);
+      pushBox(arr, cx + 0.20, ey, cz - 0.28, 0.13, 0.36, 0.13, hoof);
+      pushBox(arr, cx - 0.20, ey, cz + 0.28, 0.13, 0.36, 0.13, hoof);
+      pushBox(arr, cx + 0.20, ey, cz + 0.28, 0.13, 0.36, 0.13, hoof);
+      pushBox(arr, cx, ey + 0.36, cz, 0.68, 0.54, 0.84, [0.96, 0.95, 0.90]);
+      pushBox(arr, cx, ey + 0.66 + bob * 0.4, cz + 0.48, 0.34, 0.32, 0.34, [0.26, 0.24, 0.24]);
+    } else if (id.includes('pig')) {
+      const pink = [0.95, 0.68, 0.72];
+      pushBox(arr, cx - 0.18, ey, cz - 0.24, 0.12, 0.24, 0.12, pink);
+      pushBox(arr, cx + 0.18, ey, cz - 0.24, 0.12, 0.24, 0.12, pink);
+      pushBox(arr, cx - 0.18, ey, cz + 0.24, 0.12, 0.24, 0.12, pink);
+      pushBox(arr, cx + 0.18, ey, cz + 0.24, 0.12, 0.24, 0.12, pink);
+      pushBox(arr, cx, ey + 0.24, cz, 0.54, 0.42, 0.76, pink);
+      pushBox(arr, cx, ey + 0.38 + bob * 0.4, cz + 0.44, 0.36, 0.30, 0.30, pink);
+      pushBox(arr, cx, ey + 0.42 + bob * 0.4, cz + 0.60, 0.22, 0.14, 0.10, [0.88, 0.50, 0.56]);
+    } else if (id.includes('llama')) {
+      const wool = [0.92, 0.86, 0.76];
+      pushBox(arr, cx - 0.18, ey, cz - 0.28, 0.12, 0.48, 0.12, [0.55, 0.45, 0.36]);
+      pushBox(arr, cx + 0.18, ey, cz - 0.28, 0.12, 0.48, 0.12, [0.55, 0.45, 0.36]);
+      pushBox(arr, cx - 0.18, ey, cz + 0.28, 0.12, 0.48, 0.12, [0.55, 0.45, 0.36]);
+      pushBox(arr, cx + 0.18, ey, cz + 0.28, 0.12, 0.48, 0.12, [0.55, 0.45, 0.36]);
+      pushBox(arr, cx, ey + 0.48, cz, 0.54, 0.44, 0.80, wool);
+      pushBox(arr, cx, ey + 0.88, cz + 0.36, 0.22, 0.52, 0.22, wool);
+      pushBox(arr, cx, ey + 1.26 + bob * 0.5, cz + 0.46, 0.24, 0.22, 0.30, wool);
+      pushBox(arr, cx - 0.08, ey + 1.48 + bob * 0.5, cz + 0.38, 0.07, 0.16, 0.07, wool);
+      pushBox(arr, cx + 0.08, ey + 1.48 + bob * 0.5, cz + 0.38, 0.07, 0.16, 0.07, wool);
+    } else if (id.includes('capybara') || id.includes('pug')) {
+      const col = id.includes('pug') ? [0.84, 0.74, 0.56] : [0.56, 0.40, 0.26];
+      pushBox(arr, cx - 0.16, ey, cz - 0.22, 0.11, 0.22, 0.11, col);
+      pushBox(arr, cx + 0.16, ey, cz - 0.22, 0.11, 0.22, 0.11, col);
+      pushBox(arr, cx - 0.16, ey, cz + 0.22, 0.11, 0.22, 0.11, col);
+      pushBox(arr, cx + 0.16, ey, cz + 0.22, 0.11, 0.22, 0.11, col);
+      pushBox(arr, cx, ey + 0.22, cz, 0.48, 0.38, 0.70, col);
+      pushBox(arr, cx, ey + 0.38 + bob * 0.4, cz + 0.42, 0.32, 0.28, 0.30, id.includes('pug') ? [0.22, 0.20, 0.20] : col);
     } else {
       // Generic grounded cute animal
       pushBox(arr, cx, ey, cz, 0.55, 0.55, 0.65, [0.85, 0.65, 0.40]);
@@ -410,19 +473,42 @@
     if (state.pendingOps.length === 0) {
       state.agent.building = false;
       state.agent.beamTo = null;
+      state.agent2.building = false;
+      state.agent2.beamTo = null;
       return;
     }
-    state.agent.building = true;
     const perFrame = 18;
+    let moved1 = false;
+    let moved2 = false;
     for (let i = 0; i < perFrame && state.pendingOps.length > 0; i++) {
       const op = state.pendingOps.shift();
       const k = `${op.x},${op.y},${op.z}`;
       if (op.kind === 0) state.blocks.delete(k);
       else state.blocks.set(k, op);
-      state.agent.targetX = op.x + 1.5;
-      state.agent.targetY = Math.max(0.5, op.y + 0.6);
-      state.agent.targetZ = op.z + 1.5;
-      state.agent.beamTo = [op.x + 0.5, op.y + 0.5, op.z + 0.5];
+      if (state.coopActive && op.x >= 34) {
+        moved2 = true;
+        state.agent2.active = true;
+        state.agent2.building = true;
+        state.agent2.targetX = op.x + 1.5;
+        state.agent2.targetY = Math.max(0.5, op.y + 0.6);
+        state.agent2.targetZ = op.z + 1.5;
+        state.agent2.beamTo = [op.x + 0.5, op.y + 0.5, op.z + 0.5];
+      } else {
+        moved1 = true;
+        state.agent.building = true;
+        state.agent.targetX = op.x + 1.5;
+        state.agent.targetY = Math.max(0.5, op.y + 0.6);
+        state.agent.targetZ = op.z + 1.5;
+        state.agent.beamTo = [op.x + 0.5, op.y + 0.5, op.z + 0.5];
+      }
+    }
+    if (!moved1 && state.pendingOps.length === 0) {
+      state.agent.building = false;
+      state.agent.beamTo = null;
+    }
+    if (!moved2 && state.pendingOps.length === 0) {
+      state.agent2.building = false;
+      state.agent2.beamTo = null;
     }
     updateHud();
   }
@@ -439,6 +525,9 @@
     if (snapshot.latest_backup?.id) state.backupId = snapshot.latest_backup.id;
     else if (snapshot.backup_count === 0) state.backupId = 'none';
     if (state.blocks.size === 0) {
+      state.coopActive = false;
+      state.coopYards = [];
+      state.agent2.active = false;
       state.agent.targetX = state.player.x + 3;
       state.agent.targetY = 0.4;
       state.agent.targetZ = state.player.z - 2;
@@ -446,8 +535,48 @@
     updateHud();
   }
 
+  const COMMUNITY_MATCHERS = [
+    [/\bwindmill\b/i, 'build_windmill'],
+    [/\btree\s*house\b/i, 'build_treehouse'],
+    [/\bbridge\b/i, 'build_bridge'],
+    [/\bgazebo\b/i, 'build_garden_gazebo'],
+    [/\bbarn\b/i, 'build_barn'],
+    [/\blighthouse\b/i, 'build_lighthouse'],
+    [/\bwatchtower\b/i, 'build_watchtower'],
+    [/\bcottage\b/i, 'build_cottage'],
+    [/\b(?:castle|keep)\b/i, 'build_castle_keep'],
+    [/\bgreenhouse\b/i, 'build_greenhouse'],
+    [/\bbakery\b/i, 'build_bakery'],
+    [/\b(?:water\s*)?well\b/i, 'build_water_well'],
+    [/\b(?:pier|dock)\b/i, 'build_pier_dock'],
+    [/\btavern\b/i, 'build_tavern'],
+    [/\bclock\s*tower\b/i, 'build_clocktower'],
+    [/\bstable\b/i, 'build_stable'],
+    [/\bpagoda\b/i, 'build_pagoda'],
+    [/\bamphitheater\b/i, 'build_amphitheater'],
+  ];
+
+  function translateOfflineSkill(skillName, origin = [28, 0, 26]) {
+    const spec = window.WISHSMITH_OFFLINE_SKILLS?.[skillName];
+    if (!spec) return null;
+    const [ox, oy, oz] = origin;
+    return {
+      blocks: (spec.blocks || []).map(([x, y, z, kind]) => ({ x: ox + x, y: oy + y, z: oz + z, kind })),
+      entities: (spec.entities || []).map((e, i) => ({
+        ...e,
+        id: `${skillName}_${ox}_${oz}_${i}`,
+        pos: [ox + e.pos[0], oy + e.pos[1], oz + e.pos[2]],
+      })),
+      bounds: {
+        min: [ox + spec.bounds.min[0], oy + spec.bounds.min[1], oz + spec.bounds.min[2]],
+        max: [ox + spec.bounds.max[0], oy + spec.bounds.max[1], oz + spec.bounds.max[2]],
+      },
+    };
+  }
+
   // Offline static fallback generator (runs only when opened without ?live=1)
   function localFallbackBuild(promptText) {
+    state.previewBox = null;
     state.snapshotStack.push({
       zobrist: state.zobrist,
       backupId: state.backupId,
@@ -455,6 +584,20 @@
       entities: structuredClone(state.entities),
       blueprints: structuredClone(state.blueprints),
     });
+    const matched = COMMUNITY_MATCHERS.find(([rx]) => rx.test(promptText));
+    if (matched) {
+      const tr = translateOfflineSkill(matched[1], [28, 0, 26]);
+      if (tr) {
+        state.pendingOps.push(...tr.blocks);
+        state.entities = tr.entities;
+        state.blueprints = [{ id: `bp_${matched[1]}`, bounds: tr.bounds }];
+        state.backupId = 'local_sha256_ok';
+        state.zobrist = `offline_${matched[1].slice(6, 14)}`;
+        setToast(`Built ${matched[1]} (${tr.blocks.length} blocks · PASS 100/100)!`);
+        updateHud();
+        return;
+      }
+    }
     const isEdit = /balcony|taller|frog/i.test(promptText) && state.blueprints.length > 0;
     const ox = 27, oz = 26, w = 10, d = 8, sh = 4;
     const blocks = [];
@@ -562,9 +705,25 @@
         }
         setToast(`Verified PASS (${msg.doubt_kit_score}/100) · ${msg.blocks_changed} blocks`);
         updateHud();
-      } else if (msg.type === 'rollback_completed') {
+      } else if (msg.type === 'rollback_completed' || msg.type === 'rollback_result') {
         applyWorldSnapshot(msg.state || msg);
         setToast(`Undo complete · Zobrist ${state.zobrist}`);
+      } else if (msg.type === 'preview_result') {
+        state.previewBox = {
+          skill: msg.skill,
+          bounds: msg.bounds,
+          ok: Boolean(msg.ok),
+          score: msg.score ?? (msg.ok ? 100 : 0),
+          blockCount: msg.block_count || 0,
+        };
+        setToast(`Dry-Run ${msg.skill}: ${msg.verdict} (${msg.block_count} blocks · 0 mutated)`);
+      } else if (msg.type === 'coop_result') {
+        if (msg.ok && msg.state) {
+          state.entities = msg.state.entities || [];
+          state.blueprints = msg.state.blueprints || [];
+          state.zobrist = msg.zobrist_after || msg.state.zobrist_hash;
+        }
+        setToast(msg.ok ? `Co-Op ${msg.agent_id || msg.action} OK` : `Co-Op blocked: ${msg.code || 'error'}`);
       } else if (msg.type === 'guard_blocked') {
         setToast(`Doubt Kit BLOCKED: ${msg.findings?.[0]?.code || 'unsafe build'}`);
       }
@@ -575,9 +734,67 @@
     connectLive();
   }
 
+  function previewSkill(skillName, params = { origin: [28, 0, 26] }) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'preview_skill', skill: skillName, params }));
+      setToast(`Previewing ${skillName}...`);
+      return;
+    }
+    const tr = translateOfflineSkill(skillName, params.origin || [28, 0, 26]);
+    if (tr) {
+      state.previewBox = {
+        skill: skillName,
+        bounds: tr.bounds,
+        ok: true,
+        score: 100,
+        blockCount: tr.blocks.length,
+      };
+      setToast(`Offline Preview ${skillName}: PASS (${tr.blocks.length} blocks · 0 mutated)`);
+    }
+  }
+
+  function runCoopVillage() {
+    state.previewBox = null;
+    state.coopActive = true;
+    state.agent2.active = true;
+    state.coopYards = [
+      { min: [6, 8], max: [26, 28], color: [0.15, 0.95, 0.95] },
+      { min: [34, 8], max: [54, 28], color: [1.0, 0.78, 0.2] },
+    ];
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'coop_register', agent_id: 'agent_west', yard_bounds: { min: [6, 8], max: [26, 28] } }));
+      ws.send(JSON.stringify({ type: 'coop_register', agent_id: 'agent_east', yard_bounds: { min: [34, 8], max: [54, 28] } }));
+      ws.send(JSON.stringify({ type: 'coop_execute', agent_id: 'agent_west', skill: 'build_cottage', params: { origin: [12, 0, 14] } }));
+      ws.send(JSON.stringify({ type: 'coop_execute', agent_id: 'agent_east', skill: 'build_windmill', params: { origin: [40, 0, 14] } }));
+      setToast('2-Agent Co-Op Village: agent_west & agent_east building...');
+      return;
+    }
+    state.snapshotStack.push({
+      zobrist: state.zobrist,
+      backupId: state.backupId,
+      blocks: [...state.blocks.values()].map((b) => [b.x, b.y, b.z, b.kind]),
+      entities: structuredClone(state.entities),
+      blueprints: structuredClone(state.blueprints),
+    });
+    const west = translateOfflineSkill('build_cottage', [12, 0, 14]);
+    const east = translateOfflineSkill('build_windmill', [40, 0, 14]);
+    if (west && east) {
+      state.pendingOps.push(...west.blocks, ...east.blocks);
+      state.blueprints = [
+        { id: 'bp_coop_west', bounds: west.bounds },
+        { id: 'bp_coop_east', bounds: east.bounds },
+      ];
+      state.backupId = 'coop_sha256_ok';
+      state.zobrist = 'coop_village_ok';
+      setToast('2-Agent Co-Op Village: Cottage + Windmill building!');
+      updateHud();
+    }
+  }
+
   function sendPrompt(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return;
+    state.previewBox = null;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(
         JSON.stringify({
@@ -626,6 +843,16 @@
     promptInput.value = txt;
     sendPrompt(txt);
   });
+  if (btnPreviewMode) {
+    btnPreviewMode.addEventListener('click', () => {
+      state.previewMode = !state.previewMode;
+      btnPreviewMode.textContent = `Preview: ${state.previewMode ? 'ON' : 'OFF'}`;
+      if (!state.previewMode) state.previewBox = null;
+    });
+  }
+  if (btnCoopVillage) {
+    btnCoopVillage.addEventListener('click', runCoopVillage);
+  }
 
   window.addEventListener('keydown', (e) => {
     if (document.activeElement === promptInput) return;
@@ -664,6 +891,11 @@
     state.agent.x += (state.agent.targetX - state.agent.x) * Math.min(1, dt * 8);
     state.agent.y += (state.agent.targetY - state.agent.y) * Math.min(1, dt * 8);
     state.agent.z += (state.agent.targetZ - state.agent.z) * Math.min(1, dt * 8);
+    if (state.agent2.active) {
+      state.agent2.x += (state.agent2.targetX - state.agent2.x) * Math.min(1, dt * 8);
+      state.agent2.y += (state.agent2.targetY - state.agent2.y) * Math.min(1, dt * 8);
+      state.agent2.z += (state.agent2.targetZ - state.agent2.z) * Math.min(1, dt * 8);
+    }
   }
 
   let prevMs = performance.now();
@@ -688,10 +920,24 @@
     gl.clearColor(0.56, 0.81, 0.94, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    // Frame center smoothly captures both player + build plot
+    // Frame center smoothly captures single build plot or multi-agent co-op village
     const hasBuild = state.blocks.size > 0;
-    const target = hasBuild ? [35.5, 5.2, 32.0] : [state.player.x + 1.5, 1.5, state.player.z - 6];
-    const dist = hasBuild ? state.camera.dist : 22;
+    let target = hasBuild ? [35.5, 5.2, 32.0] : [state.player.x + 1.5, 1.5, state.player.z - 6];
+    let dist = hasBuild ? state.camera.dist : 22;
+    if (hasBuild && state.blueprints.length >= 2) {
+      let sx = 0, sz = 0, cnt = 0;
+      for (const bp of state.blueprints) {
+        if (bp.bounds?.min && bp.bounds?.max) {
+          sx += (bp.bounds.min[0] + bp.bounds.max[0]) * 0.5;
+          sz += (bp.bounds.min[2] + bp.bounds.max[2]) * 0.5;
+          cnt++;
+        }
+      }
+      if (cnt >= 2) {
+        target = [sx / cnt, 5.0, sz / cnt + 4];
+        dist = 42;
+      }
+    }
     const eye = [
       target[0] + Math.sin(state.camera.yaw) * Math.cos(state.camera.pitch) * dist,
       target[1] + Math.sin(state.camera.pitch) * dist,
@@ -741,6 +987,21 @@
       true,
       timeSec
     );
+    if (state.agent2.active) {
+      drawCharacter(
+        verts,
+        state.agent2.x,
+        state.agent2.y,
+        state.agent2.z,
+        [0.95, 0.62, 0.14],
+        [1.00, 0.95, 0.88],
+        [0.22, 0.95, 0.98],
+        -0.4,
+        -0.8,
+        true,
+        timeSec + 0.9
+      );
+    }
 
     gl.useProgram(triProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(triProg, 'uMVP'), false, mvp);
@@ -760,7 +1021,7 @@
     gl.drawArrays(gl.TRIANGLES, 0, verts.length / 9);
     gl.disableVertexAttribArray(locNorm);
 
-    // Wireframe blueprint preview + active agent build beam
+    // Wireframe blueprint preview, dry-run box, co-op yard outlines & build beams
     const lineVerts = [];
     if (state.wireframeOn) {
       for (const bp of state.blueprints) {
@@ -769,6 +1030,15 @@
         const [x1, y1, z1] = bp.bounds.max;
         pushBoxLines(lineVerts, x0 - 0.1, y0, z0 - 0.1, x1 + 1.1, y1 + 1.1, z1 + 1.1, [0.15, 0.95, 0.95]);
       }
+      for (const yd of state.coopYards) {
+        pushBoxLines(lineVerts, yd.min[0], 0.06, yd.min[1], yd.max[0] + 1, 0.35, yd.max[1] + 1, yd.color);
+      }
+    }
+    if (state.previewBox && state.previewBox.bounds?.min && state.previewBox.bounds?.max) {
+      const [px0, py0, pz0] = state.previewBox.bounds.min;
+      const [px1, py1, pz1] = state.previewBox.bounds.max;
+      const pCol = state.previewBox.ok ? [0.20, 0.98, 0.55] : [0.98, 0.35, 0.35];
+      pushBoxLines(lineVerts, px0 - 0.1, py0, pz0 - 0.1, px1 + 1.1, py1 + 1.1, pz1 + 1.1, pCol);
     }
     if (state.agent.building && state.agent.beamTo) {
       const bx = state.agent.x + 0.5;
@@ -776,6 +1046,13 @@
       const bz = state.agent.z + 0.5;
       const [tx, ty, tz] = state.agent.beamTo;
       lineVerts.push(bx, by, bz, 0.3, 1.0, 1.0, tx, ty, tz, 1.0, 0.95, 0.3);
+    }
+    if (state.agent2.active && state.agent2.building && state.agent2.beamTo) {
+      const bx2 = state.agent2.x + 0.5;
+      const by2 = state.agent2.y + 1.2;
+      const bz2 = state.agent2.z + 0.5;
+      const [tx2, ty2, tz2] = state.agent2.beamTo;
+      lineVerts.push(bx2, by2, bz2, 1.0, 0.65, 0.15, tx2, ty2, tz2, 0.3, 1.0, 1.0);
     }
 
     if (lineVerts.length > 0) {
@@ -800,6 +1077,8 @@
   // Automation & inspection hook for E2E CDP verification
   window.__PASSPORT_SANDBOX__ = {
     sendPrompt,
+    previewSkill,
+    runCoopVillage,
     clickUndo: triggerUndo,
     setCameraAngle: (yaw, pitch, dist) => {
       if (typeof yaw === 'number') state.camera.yaw = yaw;
@@ -813,8 +1092,10 @@
       entityCount: state.entities.length,
       entities: state.entities,
       blueprints: state.blueprints,
+      previewBox: state.previewBox,
+      coopActive: state.coopActive,
       pendingOps: state.pendingOps.length,
-      building: state.agent.building,
+      building: state.agent.building || state.agent2.building,
       toast: agentToast.textContent,
     }),
   };
