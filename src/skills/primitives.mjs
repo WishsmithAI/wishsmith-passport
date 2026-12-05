@@ -407,6 +407,7 @@ export function spawn_pantry_asset({
     yaw: Number(yaw || 0),
     bbox_m: [...bbox],
     pivot_grounded_y: 0.0,
+    has_glb: Boolean(asset?.glb_path),
     license: asset?.license || 'CC0-1.0',
     ...(blueprint_id ? { blueprint_id } : {}),
   };

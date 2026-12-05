@@ -38,6 +38,18 @@
     { name: 'spawn_pantry_asset', kind: 'builtin', description: 'Grounded CC0 Pantry animal/prop spawner.' },
     { name: 'build_mansion', kind: 'builtin', description: 'Full composed mansion + porch + yard + animals.' },
     { name: 'build_garden_gazebo', kind: 'community', description: 'Verified community 5x5 garden gazebo.' },
+    { name: 'build_windmill', kind: 'community', description: 'Timber windmill tower with roof & grain loft.' },
+    { name: 'build_treehouse', kind: 'community', description: 'Elevated oak treehouse anchored by central trunk.' },
+    { name: 'build_bridge', kind: 'community', description: 'Timber plank bridge anchored on stone piers.' },
+    { name: 'build_barn', kind: 'community', description: 'Redwood/timber barn with wide double entry.' },
+    { name: 'build_lighthouse', kind: 'community', description: 'Coastal beacon tower with glowing lantern top.' },
+    { name: 'build_watchtower', kind: 'community', description: 'Stone perimeter watchtower with parapet overlook.' },
+    { name: 'build_cottage', kind: 'community', description: 'Cozy single-story timber cottage with gable roof.' },
+    { name: 'build_castle_keep', kind: 'community', description: 'Battlemented stone fortress keep with gatehouse.' },
+    { name: 'build_greenhouse', kind: 'community', description: 'Glass conservatory for garden botany.' },
+    { name: 'build_bakery', kind: 'community', description: 'Village brick-chimney bakery storefront.' },
+    { name: 'build_water_well', kind: 'community', description: 'Stone village well under pitched canopy.' },
+    { name: 'build_pier_dock', kind: 'community', description: 'Piled lakeside timber pier dock with lanterns.' },
   ];
 
   // World & visual state
@@ -82,6 +94,17 @@
       desc.textContent = sk.description || '';
       div.appendChild(title);
       div.appendChild(desc);
+      if (sk.kind === 'community' || sk.name === 'build_mansion') {
+        div.style.cursor = 'pointer';
+        div.title = 'Click to build with Agent';
+        div.addEventListener('click', () => {
+          const cmd = sk.name === 'build_mansion'
+            ? 'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard'
+            : `Build a ${sk.name.replace(/^build_/, '').replace(/_/g, ' ')} 10 blocks ahead`;
+          promptInput.value = cmd;
+          sendPrompt(cmd);
+        });
+      }
       skillsList.appendChild(div);
     }
   }
@@ -291,7 +314,7 @@
     const id = ent.asset_id || '';
     const bob = Math.sin(timeSec * 3.0 + cx) * 0.04;
 
-    if (pantryGlbEnabled) {
+    if (pantryGlbEnabled && ent.has_glb) {
       const rawH = Number(ent.bbox_m?.[1] || 1.2);
       const voxelH = rawH > 2.5 ? Math.min(1.9, Math.max(0.85, rawH * 0.34)) : Math.min(1.9, Math.max(0.65, rawH * 1.25));
       maybeLoadPantryGlb(id, voxelH);

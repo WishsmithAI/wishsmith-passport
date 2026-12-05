@@ -65,6 +65,10 @@ export class PassportClient {
     return this._request({ type: 'prompt', prompt, player_pos, look_dir });
   }
 
+  previewSkill(skill, params = {}) {
+    return this._request({ type: 'preview_skill', skill, params });
+  }
+
   executeSkill(skill, params = {}, { blueprint_id, user_prompt } = {}) {
     return this._request({ type: 'execute_skill', skill, params, blueprint_id, user_prompt });
   }
@@ -79,6 +83,26 @@ export class PassportClient {
 
   getState() {
     return this._request({ type: 'get_state' });
+  }
+
+  registerHook(hook) {
+    return this._request({ type: 'register_hook', hook });
+  }
+
+  coopRegister(agent_id, yard_bounds) {
+    return this._request({ type: 'coop_register', agent_id, yard_bounds });
+  }
+
+  coopExecute(agent_id, skill, params = {}, { blueprint_id, user_prompt } = {}) {
+    return this._request({ type: 'coop_execute', agent_id, skill, params, blueprint_id, user_prompt });
+  }
+
+  coopUndo(agent_id) {
+    return this._request({ type: 'coop_undo', agent_id });
+  }
+
+  coopList() {
+    return this._request({ type: 'coop_list' });
   }
 
   sendTelemetry(telemetry) {

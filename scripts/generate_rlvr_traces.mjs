@@ -39,6 +39,12 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       'Build a garden gazebo 8 blocks ahead',
       'Build a 1-story stone mansion 12 blocks ahead with 2 sheep in a fenced yard',
       'Build a 3-story wooden mansion 14 blocks ahead with a porch and a capybara',
+      'Build a castle keep 10 blocks ahead',
+      'Build a glass greenhouse 10 blocks ahead',
+      'Build a bakery 10 blocks ahead',
+      'Build a stone water well 8 blocks ahead',
+      'Build a wooden pier dock 10 blocks ahead',
+      'Build a 1-story wooden mansion 12 blocks ahead with 2 horses, 2 llamas, a pig, and a zebra in a fenced yard',
     ];
 
     for (let i = 0; i < worldPrompts.length; i++) {
@@ -88,16 +94,28 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
     }
     rt.rollback('latest');
 
-    // 2. Multi-agent Co-Op PASS + COOP-R2-YARD-VIOLATION BLOCK traces
+    // 2. Multi-agent Co-Op PASS + COOP-R2-YARD-VIOLATION BLOCK traces (4 concurrent agents)
     rt.world = new rt.world.constructor();
     const coop = new CoopCoordinator(rt);
-    coop.registerAgent({ agentId: 'agent_west', yardBounds: { min: [4, 4], max: [26, 28] } });
-    coop.registerAgent({ agentId: 'agent_east', yardBounds: { min: [36, 4], max: [58, 28] } });
-    coop.executeAgentSkill('agent_west', 'build_cottage', { origin: [8, 0, 8] });
-    coop.executeAgentSkill('agent_east', 'build_windmill', { origin: [42, 0, 10] });
-    coop.executeAgentSkill('agent_west', 'build_barn', { origin: [38, 0, 10] }); // intentional cross-yard BLOCK
-    coop.undoAgent('agent_east');
-    coop.undoAgent('agent_west');
+    coop.registerAgent({ agentId: 'agent_nw', yardBounds: { min: [2, 2], max: [26, 26] } });
+    coop.registerAgent({ agentId: 'agent_ne', yardBounds: { min: [34, 2], max: [60, 26] } });
+    coop.registerAgent({ agentId: 'agent_sw', yardBounds: { min: [2, 34], max: [26, 60] } });
+    coop.registerAgent({ agentId: 'agent_se', yardBounds: { min: [34, 34], max: [60, 60] } });
+    coop.executeAgentSkill('agent_nw', 'build_cottage', { origin: [8, 0, 8] });
+    coop.executeAgentSkill('agent_ne', 'build_windmill', { origin: [42, 0, 8] });
+    coop.executeAgentSkill('agent_sw', 'build_greenhouse', { origin: [8, 0, 38] });
+    coop.executeAgentSkill('agent_se', 'build_bakery', { origin: [40, 0, 38] });
+    coop.executeAgentSkill('agent_nw', 'build_barn', { origin: [38, 0, 10] }); // intentional cross-yard BLOCK
+    coop.undoAgent('agent_se');
+    coop.undoAgent('agent_sw');
+    coop.undoAgent('agent_ne');
+    coop.undoAgent('agent_nw');
+
+    // Voyager Critic self-repair sequence (player overlap BLOCK -> repaired PASS)
+    rt.world = new rt.world.constructor();
+    rt.executeSkill('build_cottage', { origin: [31, 0, 43] }, { userPrompt: 'attempt cottage too close to player', modelId: 'voyager-critic/attempt-1' });
+    rt.executeSkill('build_cottage', { origin: [10, 0, 10] }, { userPrompt: 'critic-repaired cottage safe distance from player', modelId: 'voyager-critic/repaired-2' });
+    rt.rollback('latest');
 
     // 3. Hard-negative world_builder BLOCK trajectories across all Doubt Kit guard rules
     rt.world = new rt.world.constructor();

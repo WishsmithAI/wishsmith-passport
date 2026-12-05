@@ -90,15 +90,43 @@ namespace Wishsmith.Passport
             await _ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, _cts.Token);
         }
 
+        private static string EscapeJson(string s)
+        {
+            return string.IsNullOrEmpty(s) ? "" : s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        }
+
         public Task SendPromptAsync(string prompt)
         {
-            var escaped = prompt.Replace("\\", "\\\\").Replace("\"", "\\\"");
-            return SendJsonAsync($"{{\"type\":\"prompt\",\"prompt\":\"{escaped}\"}}");
+            return SendJsonAsync($"{{\"type\":\"prompt\",\"prompt\":\"{EscapeJson(prompt)}\"}}");
+        }
+
+        public Task PreviewSkillAsync(string skill, string paramsJson = "{}")
+        {
+            var body = string.IsNullOrWhiteSpace(paramsJson) ? "{}" : paramsJson;
+            return SendJsonAsync($"{{\"type\":\"preview_skill\",\"skill\":\"{EscapeJson(skill)}\",\"params\":{body}}}");
+        }
+
+        public Task ExecuteSkillAsync(string skill, string paramsJson = "{}")
+        {
+            var body = string.IsNullOrWhiteSpace(paramsJson) ? "{}" : paramsJson;
+            return SendJsonAsync($"{{\"type\":\"execute_skill\",\"skill\":\"{EscapeJson(skill)}\",\"params\":{body}}}");
+        }
+
+        public Task RegisterHookAsync(string hookJson)
+        {
+            var body = string.IsNullOrWhiteSpace(hookJson) ? "{}" : hookJson;
+            return SendJsonAsync($"{{\"type\":\"register_hook\",\"hook\":{body}}}");
+        }
+
+        public Task SendTelemetryAsync(string telemetryJson)
+        {
+            var body = string.IsNullOrWhiteSpace(telemetryJson) ? "{}" : telemetryJson;
+            return SendJsonAsync($"{{\"type\":\"telemetry\",\"telemetry\":{body}}}");
         }
 
         public Task RequestRollbackAsync(string backupId = "latest")
         {
-            return SendJsonAsync($"{{\"type\":\"rollback\",\"backup_id\":\"{backupId}\"}}");
+            return SendJsonAsync($"{{\"type\":\"rollback\",\"backup_id\":\"{EscapeJson(backupId)}\"}}");
         }
 
         private void OnDestroy()

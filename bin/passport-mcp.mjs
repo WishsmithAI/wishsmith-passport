@@ -5,7 +5,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -14,9 +14,10 @@ import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
+const PKG_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 const MAX_REPLY_BYTES = 24 * 1024;
 const PROTOCOL_VERSION = '2024-11-05';
-const SERVER_INFO = { name: 'wishsmith-passport', version: '0.1.0' };
+const SERVER_INFO = { name: 'wishsmith-passport', version: PKG_VERSION };
 
 const TOOLS = [
   {

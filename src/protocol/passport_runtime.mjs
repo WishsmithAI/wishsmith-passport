@@ -14,6 +14,7 @@ import { patch_blueprint } from '../skills/primitives.mjs';
 import { SkillRegistry } from '../skills/registry.mjs';
 import { BrainAdapter } from '../brain/brain_adapter.mjs';
 import { decideHookAction, validatePassportHook } from '../dual_loop/arcade_hook_driver.mjs';
+import { CoopCoordinator } from './coop_coordinator.mjs';
 
 export class PassportRuntime {
   constructor({ baseDir, pantryCatalog = null, brainMode = 'auto' } = {}) {
@@ -24,6 +25,7 @@ export class PassportRuntime {
     this.traces = new TraceExporter(baseDir);
     this.skills = new SkillRegistry({ resolver: this.pantry });
     this.brain = new BrainAdapter({ mode: brainMode });
+    this.coop = new CoopCoordinator(this);
     this.hooks = new Map();
     this.listeners = new Set();
     this.opCounter = 0;
@@ -234,6 +236,24 @@ export class PassportRuntime {
     return result;
   }
 
+  previewSkill(skillName, params = {}) {
+    const compiled = this.skills.executeSkill(skillName, params, 'preview_dryrun');
+    const ops = compiled.blocks || [];
+    const entities = compiled.entities || [];
+    const guard = validateBuildPlan(this.world, ops, entities);
+    return {
+      ok: guard.verdict === 'PASS',
+      dry_run: true,
+      skill: skillName,
+      verdict: guard.verdict,
+      score: guard.score,
+      findings: guard.findings,
+      bounds: compiled.bounds,
+      block_count: ops.length,
+      entity_count: entities.length,
+    };
+  }
+
   executeSkill(skillName, params = {}, { blueprintId = null, userPrompt = '', modelId = 'local/spatial-planner-v0.1' } = {}) {
     const opId = `op_${++this.opCounter}`;
     const compiled = this.skills.executeSkill(skillName, params, blueprintId || `bp_${++this.opCounter}`);
@@ -348,20 +368,49 @@ export class PassportRuntime {
         params: bp.params,
       })),
     };
-    const intent = await this.brain.planBuildIntent(promptText, worldContext, this.skills.listSkills());
-    if (intent.action === 'rollback') {
-      return this.rollback('latest');
-    }
-    if (intent.action === 'patch_blueprint') {
-      return this.patchBlueprint(intent.blueprint_id, intent.patch, {
+    const skillsList = this.skills.listSkills();
+    const runIntent = (intent) => {
+      if (intent.action === 'rollback') {
+        return this.rollback('latest');
+      }
+      if (intent.action === 'patch_blueprint') {
+        return this.patchBlueprint(intent.blueprint_id, intent.patch, {
+          userPrompt: promptText,
+          modelId: intent.model_id,
+        });
+      }
+      return this.executeSkill(intent.skill || 'build_mansion', intent.params || {}, {
         userPrompt: promptText,
         modelId: intent.model_id,
       });
+    };
+
+    const intent = await this.brain.planBuildIntent(promptText, worldContext, skillsList);
+    let res = runIntent(intent);
+
+    // Voyager 1-turn Critic Self-Repair when an external brain hits a Doubt Kit safety block
+    if (!res.ok && res.code === 'DOUBT_KIT_BLOCKED' && intent.model_id && !intent.model_id.startsWith('local/')) {
+      const repaired = await this.brain.planBuildIntent(
+        promptText,
+        {
+          ...worldContext,
+          prior_attempt: intent,
+          doubt_kit_findings: res.findings,
+        },
+        skillsList
+      );
+      if (repaired) {
+        const priorFindings = (res.findings || []).map((f) => f.code);
+        const retryRes = runIntent(repaired);
+        res = {
+          ...retryRes,
+          critic_repaired: Boolean(retryRes.ok),
+          repaired_from_findings: priorFindings,
+        };
+      }
     }
-    return this.executeSkill(intent.skill || 'build_mansion', intent.params || {}, {
-      userPrompt: promptText,
-      modelId: intent.model_id,
-    });
+
+    return res;
   }
 
   registerHook(hookJson) {

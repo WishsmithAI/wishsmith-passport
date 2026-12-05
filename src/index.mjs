@@ -1,0 +1,38 @@
+/**
+ * Wishsmith Agent Passport (wishsmith.passport/1) — Public SDK Barrel Export
+ */
+
+export { VoxelWorld, TokenBucket, MATERIALS, MATERIAL_BY_NAME, GRID_W, GRID_D, GRID_H, VOXEL_SIZE_M, KIND_MAX } from './core/voxel_world.mjs';
+export { BackupManager } from './core/backup_manager.mjs';
+export { validateBuildPlan, orderOpsBottomUpSupported } from './core/doubt_kit_guard.mjs';
+export { PantryResolver, BUILTIN_PANTRY_ASSETS } from './core/pantry_resolver.mjs';
+export { TraceExporter } from './core/trace_exporter.mjs';
+export { inspectGlbBuffer, inspectGlbFile } from './core/glb_inspector.mjs';
+
+export {
+  lay_foundation,
+  build_walled_room,
+  build_gable_roof,
+  add_porch_or_balcony,
+  fence_pasture,
+  spawn_pantry_asset,
+  build_mansion,
+  patch_blueprint,
+} from './skills/primitives.mjs';
+export { SkillRegistry, BUILTIN_PRIMITIVES } from './skills/registry.mjs';
+
+export {
+  BrainAdapter,
+  planSpatialIntentLocal,
+  planRaceStrategyLocal,
+  sanitizeBuildIntent,
+  sanitizeRaceStrategy,
+} from './brain/brain_adapter.mjs';
+
+export { validatePassportHook, decideHookAction } from './dual_loop/arcade_hook_driver.mjs';
+export { createCircuit, sampleTrack, findNearestU, stepKartReflex, createRaceState } from './dual_loop/race_controller.mjs';
+
+export { PassportRuntime } from './protocol/passport_runtime.mjs';
+export { CoopCoordinator } from './protocol/coop_coordinator.mjs';
+export { attachWebSocketServer } from './protocol/ws_minimal.mjs';
+export { PassportClient } from '../adapters/web/passport-client.mjs';

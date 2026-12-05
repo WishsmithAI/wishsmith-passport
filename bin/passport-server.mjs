@@ -14,6 +14,7 @@ import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
+const PKG_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 
 const MIME_MAP = {
   '.html': 'text/html; charset=utf-8',
@@ -60,6 +61,7 @@ export async function startPassportServer(options = {}) {
   };
 
   const runtime = new PassportRuntime({ baseDir: cfg.baseDir, brainMode: cfg.brain });
+  const startedAt = Date.now();
 
   const server = createServer(async (req, res) => {
     const cleanUrl = (req.url || '/').split('?')[0].split('#')[0];
@@ -70,8 +72,81 @@ export async function startPassportServer(options = {}) {
     };
 
     try {
+      if (req.method === 'GET' && cleanUrl === '/api/health') {
+        return sendJson(200, {
+          ok: true,
+          schema: 'wishsmith.passport/1',
+          version: PKG_VERSION,
+          skills_count: runtime.skills.listSkills().length,
+          hooks_count: runtime.hooks.size,
+          pantry_count: runtime.pantry.assets.size,
+          coop_agents_count: runtime.coop.listAgents().length,
+          uptime_s: Number(((Date.now() - startedAt) / 1000).toFixed(2)),
+        });
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/spec') {
+        return sendJson(200, {
+          schema: 'wishsmith.passport/1',
+          version: PKG_VERSION,
+          contracts: [
+            'wishsmith.passport/1',
+            'wishsmith.passport_hook/1',
+            'wishsmith.passport_trace/1',
+            'wishsmith.pantry_catalog/1',
+          ],
+          rest_endpoints: [
+            'GET /api/health',
+            'GET /api/spec',
+            'GET /api/state',
+            'GET /api/skills',
+            'GET /api/backups',
+            'GET /api/pantry',
+            'GET /api/pantry-glb/:id',
+            'GET /api/coop/agents',
+            'POST /api/prompt',
+            'POST /api/preview-skill',
+            'POST /api/execute-skill',
+            'POST /api/patch-blueprint',
+            'POST /api/rollback',
+            'POST /api/save-skill',
+            'POST /api/register-hook',
+            'POST /api/race-telemetry',
+            'POST /api/coop/register',
+            'POST /api/coop/execute',
+            'POST /api/coop/undo',
+          ],
+          ws_messages: [
+            'hello',
+            'prompt',
+            'preview_skill',
+            'execute_skill',
+            'patch_blueprint',
+            'rollback',
+            'get_state',
+            'player_update',
+            'register_hook',
+            'telemetry',
+            'coop_register',
+            'coop_execute',
+            'coop_undo',
+            'coop_list',
+          ],
+          guard_codes: [
+            'DK-NAN-01',
+            'DK-BOUNDS-01',
+            'DK-FLOAT-01',
+            'DK-OVERHANG-01',
+            'DK-R7-PLAYER-COLUMN',
+            'DK-R8-SPAWN-PAD',
+            'COOP-R2-YARD-VIOLATION',
+          ],
+        });
+      }
       if (req.method === 'GET' && cleanUrl === '/api/state') {
         return sendJson(200, runtime.getState());
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/coop/agents') {
+        return sendJson(200, { ok: true, agents: runtime.coop.listAgents() });
       }
       if (req.method === 'GET' && cleanUrl === '/api/skills') {
         return sendJson(200, { schema: 'wishsmith.passport_skills/1', skills: runtime.skills.listSkills() });
@@ -110,12 +185,48 @@ export async function startPassportServer(options = {}) {
         });
         return sendJson(result.ok ? 200 : 400, result);
       }
+      if (req.method === 'POST' && cleanUrl === '/api/preview-skill') {
+        const body = await readJsonBody(req);
+        const result = runtime.previewSkill(body.skill, body.params || {});
+        return sendJson(result.ok ? 200 : 422, result);
+      }
       if (req.method === 'POST' && cleanUrl === '/api/execute-skill') {
         const body = await readJsonBody(req);
         const result = runtime.executeSkill(body.skill, body.params || {}, {
           blueprintId: body.blueprint_id,
           userPrompt: body.user_prompt || '',
         });
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/coop/register') {
+        const body = await readJsonBody(req);
+        try {
+          const rec = runtime.coop.registerAgent({
+            agentId: body.agent_id,
+            yardBounds: body.yard_bounds || body.yardBounds,
+            ratePerSec: body.rate_per_sec,
+            burst: body.burst,
+          });
+          return sendJson(200, {
+            ok: true,
+            agent: { agentId: rec.agentId, yardBounds: rec.yardBounds },
+            agents: runtime.coop.listAgents(),
+          });
+        } catch (err) {
+          return sendJson(400, { ok: false, error: err.message });
+        }
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/coop/execute') {
+        const body = await readJsonBody(req);
+        const result = runtime.coop.executeAgentSkill(body.agent_id, body.skill, body.params || {}, {
+          blueprintId: body.blueprint_id,
+          userPrompt: body.user_prompt || '',
+        });
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/coop/undo') {
+        const body = await readJsonBody(req);
+        const result = runtime.coop.undoAgent(body.agent_id);
         return sendJson(result.ok ? 200 : 400, result);
       }
       if (req.method === 'POST' && cleanUrl === '/api/patch-blueprint') {
@@ -188,12 +299,45 @@ export async function startPassportServer(options = {}) {
             lookDir: msg.look_dir,
           });
           wsHub.sendJson(socket, { type: 'prompt_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'preview_skill') {
+          const result = runtime.previewSkill(msg.skill, msg.params || {});
+          wsHub.sendJson(socket, { type: 'preview_result', request_id: msg.request_id || null, ...result });
         } else if (msg.type === 'execute_skill') {
           const result = runtime.executeSkill(msg.skill, msg.params || {}, {
             blueprintId: msg.blueprint_id,
             userPrompt: msg.user_prompt || '',
           });
           wsHub.sendJson(socket, { type: 'skill_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'coop_register') {
+          const rec = runtime.coop.registerAgent({
+            agentId: msg.agent_id,
+            yardBounds: msg.yard_bounds || msg.yardBounds,
+          });
+          wsHub.sendJson(socket, {
+            type: 'coop_result',
+            action: 'register',
+            request_id: msg.request_id || null,
+            ok: true,
+            agent: { agentId: rec.agentId, yardBounds: rec.yardBounds },
+            agents: runtime.coop.listAgents(),
+          });
+        } else if (msg.type === 'coop_execute') {
+          const result = runtime.coop.executeAgentSkill(msg.agent_id, msg.skill, msg.params || {}, {
+            blueprintId: msg.blueprint_id,
+            userPrompt: msg.user_prompt || '',
+          });
+          wsHub.sendJson(socket, { type: 'coop_result', action: 'execute', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'coop_undo') {
+          const result = runtime.coop.undoAgent(msg.agent_id);
+          wsHub.sendJson(socket, { type: 'coop_result', action: 'undo', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'coop_list') {
+          wsHub.sendJson(socket, {
+            type: 'coop_result',
+            action: 'list',
+            request_id: msg.request_id || null,
+            ok: true,
+            agents: runtime.coop.listAgents(),
+          });
         } else if (msg.type === 'patch_blueprint') {
           const result = runtime.patchBlueprint(msg.blueprint_id, msg.patch || {}, {
             userPrompt: msg.user_prompt || '',

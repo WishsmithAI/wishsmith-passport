@@ -18,7 +18,71 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?fox(?:es)?\b/i, id: 'animal_fox' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?owls?\b/i, id: 'animal_owl' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?chickens?\b/i, id: 'animal_chicken' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?horses?\b/i, id: 'animal_horse' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?llamas?\b/i, id: 'animal_llama' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?pigs?\b/i, id: 'animal_pig' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?pugs?\b/i, id: 'animal_pug' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?zebras?\b/i, id: 'animal_zebra' },
 ];
+
+const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback']);
+const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
+const VALID_DRIFT_STYLES = new Set(['early', 'late', 'smooth', 'tight']);
+
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+/**
+ * Validates and normalizes external Layer 3 build/patch/rollback JSON intents.
+ * Returns null when malformed or when an unknown skill is proposed.
+ */
+export function sanitizeBuildIntent(raw, validSkillNames = []) {
+  if (!isPlainObject(raw)) return null;
+  const action = String(raw.action || '').trim();
+  if (!VALID_BUILD_ACTIONS.has(action)) return null;
+
+  if (action === 'execute_skill') {
+    const skill = String(raw.skill || '').trim();
+    if (!skill) return null;
+    if (Array.isArray(validSkillNames) && validSkillNames.length > 0 && !validSkillNames.includes(skill)) {
+      return null;
+    }
+    if (raw.params !== undefined && !isPlainObject(raw.params)) return null;
+    return {
+      action,
+      skill,
+      params: raw.params ? { ...raw.params } : {},
+    };
+  }
+
+  if (action === 'patch_blueprint') {
+    if (raw.patch !== undefined && !isPlainObject(raw.patch)) return null;
+    return {
+      action,
+      ...(raw.blueprint_id ? { blueprint_id: String(raw.blueprint_id) } : {}),
+      patch: raw.patch ? { ...raw.patch } : {},
+    };
+  }
+
+  return { action: 'rollback' };
+}
+
+/**
+ * Validates and clamps external Layer 3 race coaching JSON decisions.
+ */
+export function sanitizeRaceStrategy(raw) {
+  if (!isPlainObject(raw)) return null;
+  const line = String(raw.line || '').trim();
+  if (!VALID_RACE_LINES.has(line)) return null;
+  const rawDrift = String(raw.drift_style || 'smooth').trim();
+  const drift_style = VALID_DRIFT_STYLES.has(rawDrift) ? rawDrift : 'smooth';
+  const rawAgg = Number(raw.aggression);
+  const aggression = Number.isFinite(rawAgg) ? Math.max(0.2, Math.min(1.0, rawAgg)) : 0.75;
+  const boost_now = Boolean(raw.boost_now);
+  const banter = typeof raw.banter === 'string' ? raw.banter.trim().slice(0, 140) : '';
+  return { line, aggression, drift_style, boost_now, banter };
+}
 
 const WORD_COUNTS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 
@@ -205,30 +269,43 @@ export class BrainAdapter {
     this.claudeBin = claudeBin;
     this.claudeModel = claudeModel;
     this.claudeDisabledReason = null;
+    this._ollamaSkipUntil = 0;
   }
 
   async planBuildIntent(promptText, worldContext = {}, skills = []) {
     const requestedMode = this.mode;
+    const validSkillNames = Array.isArray(skills) ? skills.map((s) => s.name).filter(Boolean) : [];
 
     if (requestedMode === 'ollama') {
-      const res = await this._tryOllama(promptText, worldContext, skills);
+      const res = await this._tryOllama(promptText, worldContext, skills, validSkillNames);
       if (res) return res;
     } else if (requestedMode === 'claude') {
-      const res = this._tryClaudeCli(promptText, worldContext, skills);
+      const res = this._tryClaudeCli(promptText, worldContext, skills, validSkillNames);
       if (res) return res;
     } else if (requestedMode === 'openai') {
-      const res = await this._tryOpenAiCompat(promptText, worldContext, skills);
+      const res = await this._tryOpenAiCompat(promptText, worldContext, skills, validSkillNames);
       if (res) return res;
+    } else if (requestedMode === 'auto') {
+      if (process.env.PASSPORT_LLM_API_KEY && process.env.PASSPORT_LLM_BASE_URL) {
+        const res = await this._tryOpenAiCompat(promptText, worldContext, skills, validSkillNames);
+        if (res) return res;
+      } else if (process.env.PASSPORT_OLLAMA_MODEL && Date.now() >= this._ollamaSkipUntil) {
+        const res = await this._tryOllama(promptText, worldContext, skills, validSkillNames);
+        if (res) return res;
+      }
     }
 
     return planSpatialIntentLocal(promptText, worldContext);
   }
 
-  async _tryOllama(promptText, worldContext, skills) {
+  async _tryOllama(promptText, worldContext, skills, validSkillNames = []) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3500);
-      const sys = `You are Wishsmith Agent Passport Layer 3 Brain. Return strictly JSON with {"action":"execute_skill"|"patch_blueprint"|"rollback","skill":string,"blueprint_id":string,"params":object,"patch":object}. Available skills: ${skills.map((s) => s.name).join(', ')}.`;
+      const criticCue = Array.isArray(worldContext?.doubt_kit_findings) && worldContext.doubt_kit_findings.length > 0
+        ? ' Your prior proposal failed Doubt Kit grounding/safety checks in worldContext.doubt_kit_findings; fix the coordinates/params cleanly.'
+        : '';
+      const sys = `You are Wishsmith Agent Passport Layer 3 Brain. Return strictly JSON with {"action":"execute_skill"|"patch_blueprint"|"rollback","skill":string,"blueprint_id":string,"params":object,"patch":object}. Available skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`;
       const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -248,17 +325,18 @@ export class BrainAdapter {
       const data = await resp.json();
       const content = data?.message?.content;
       if (!content) return null;
-      const parsed = JSON.parse(content);
-      if (parsed && parsed.action) {
-        return { ...parsed, model_id: `ollama/${this.ollamaModel}` };
+      const clean = sanitizeBuildIntent(JSON.parse(content), validSkillNames);
+      if (clean) {
+        return { ...clean, model_id: `ollama/${this.ollamaModel}` };
       }
       return null;
     } catch {
+      this._ollamaSkipUntil = Date.now() + 30000;
       return null;
     }
   }
 
-  _tryClaudeCli(promptText, worldContext, skills) {
+  _tryClaudeCli(promptText, worldContext, skills, validSkillNames = []) {
     if (this.claudeDisabledReason) return null;
     try {
       const schema = JSON.stringify({
@@ -272,10 +350,15 @@ export class BrainAdapter {
         },
         required: ['action'],
       });
-      const prompt = `Convert player request into Wishsmith Passport skill JSON. Skills: ${skills.map((s) => s.name).join(', ')}. Context: ${JSON.stringify(worldContext)}. Request: ${promptText}`;
+      const criticCue = Array.isArray(worldContext?.doubt_kit_findings) && worldContext.doubt_kit_findings.length > 0
+        ? ` Fix prior Doubt Kit findings: ${JSON.stringify(worldContext.doubt_kit_findings)}.`
+        : '';
+      const prompt = `Convert player request into Wishsmith Passport skill JSON. Skills: ${skills.map((s) => s.name).join(', ')}.${criticCue} Context: ${JSON.stringify(worldContext)}. Request: ${promptText}`;
+      const claudeArgs = ['-p', prompt, '--model', this.claudeModel, '--effort', 'high', '--output-format', 'json', '--json-schema', schema];
+      const useNodeScript = /\.mjs$/i.test(this.claudeBin);
       const res = spawnSync(
-        this.claudeBin,
-        ['-p', prompt, '--model', this.claudeModel, '--effort', 'high', '--output-format', 'json', '--json-schema', schema],
+        useNodeScript ? process.execPath : this.claudeBin,
+        useNodeScript ? [this.claudeBin, ...claudeArgs] : claudeArgs,
         { encoding: 'utf8', timeout: 25000 }
       );
       const combined = `${res.stdout || ''}\n${res.stderr || ''}`;
@@ -286,8 +369,9 @@ export class BrainAdapter {
       if (res.status !== 0 || !res.stdout) return null;
       const parsed = JSON.parse(res.stdout.trim());
       const structured = parsed.structured_output || parsed.result || parsed;
-      if (structured && structured.action) {
-        return { ...structured, model_id: `claude/${this.claudeModel}` };
+      const clean = sanitizeBuildIntent(structured, validSkillNames);
+      if (clean) {
+        return { ...clean, model_id: `claude/${this.claudeModel}` };
       }
       return null;
     } catch {
@@ -295,11 +379,14 @@ export class BrainAdapter {
     }
   }
 
-  async _tryOpenAiCompat(promptText, worldContext, skills) {
+  async _tryOpenAiCompat(promptText, worldContext, skills, validSkillNames = []) {
     const apiKey = process.env.PASSPORT_LLM_API_KEY;
     const baseUrl = process.env.PASSPORT_LLM_BASE_URL;
     if (!apiKey || !baseUrl) return null;
     try {
+      const criticCue = Array.isArray(worldContext?.doubt_kit_findings) && worldContext.doubt_kit_findings.length > 0
+        ? ' Fix prior Doubt Kit findings present in worldContext.doubt_kit_findings.'
+        : '';
       const resp = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: {
@@ -312,7 +399,7 @@ export class BrainAdapter {
           messages: [
             {
               role: 'system',
-              content: `Return JSON skill call for Wishsmith Passport. Skills: ${skills.map((s) => s.name).join(', ')}.`,
+              content: `Return JSON skill call for Wishsmith Passport. Skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`,
             },
             { role: 'user', content: JSON.stringify({ prompt: promptText, worldContext }) },
           ],
@@ -322,8 +409,8 @@ export class BrainAdapter {
       const data = await resp.json();
       const text = data?.choices?.[0]?.message?.content;
       if (!text) return null;
-      const parsed = JSON.parse(text);
-      return parsed?.action ? { ...parsed, model_id: `openai/${process.env.PASSPORT_LLM_MODEL || 'compat'}` } : null;
+      const clean = sanitizeBuildIntent(JSON.parse(text), validSkillNames);
+      return clean ? { ...clean, model_id: `openai/${process.env.PASSPORT_LLM_MODEL || 'compat'}` } : null;
     } catch {
       return null;
     }
@@ -333,6 +420,17 @@ export class BrainAdapter {
     if (this.mode === 'ollama') {
       const res = await this._tryOllamaRace(telemetry);
       if (res) return res;
+    } else if (this.mode === 'openai') {
+      const res = await this._tryOpenAiRace(telemetry);
+      if (res) return res;
+    } else if (this.mode === 'auto') {
+      if (process.env.PASSPORT_LLM_API_KEY && process.env.PASSPORT_LLM_BASE_URL) {
+        const res = await this._tryOpenAiRace(telemetry);
+        if (res) return res;
+      } else if (process.env.PASSPORT_OLLAMA_MODEL && Date.now() >= this._ollamaSkipUntil) {
+        const res = await this._tryOllamaRace(telemetry);
+        if (res) return res;
+      }
     }
     return planRaceStrategyLocal(telemetry);
   }
@@ -362,11 +460,51 @@ export class BrainAdapter {
       clearTimeout(timer);
       if (!resp.ok) return null;
       const data = await resp.json();
-      const parsed = JSON.parse(data?.message?.content || '{}');
-      if (parsed && parsed.line) {
-        return { ...parsed, model_id: `ollama/${this.ollamaModel}` };
+      const clean = sanitizeRaceStrategy(JSON.parse(data?.message?.content || '{}'));
+      if (clean) {
+        return { ...clean, model_id: `ollama/${this.ollamaModel}` };
       }
       return null;
+    } catch {
+      this._ollamaSkipUntil = Date.now() + 30000;
+      return null;
+    }
+  }
+
+  async _tryOpenAiRace(telemetry) {
+    const apiKey = process.env.PASSPORT_LLM_API_KEY;
+    const baseUrl = process.env.PASSPORT_LLM_BASE_URL;
+    if (!apiKey || !baseUrl) return null;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      const resp = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini',
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Return strictly JSON: {"line":"inside"|"apex_hug"|"center"|"outside","aggression":0.2..1.0,"drift_style":"early"|"late"|"smooth"|"tight","boost_now":boolean,"banter":string}.',
+            },
+            { role: 'user', content: JSON.stringify(telemetry) },
+          ],
+        }),
+      });
+      clearTimeout(timer);
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      const text = data?.choices?.[0]?.message?.content;
+      if (!text) return null;
+      const clean = sanitizeRaceStrategy(JSON.parse(text));
+      return clean ? { ...clean, model_id: `openai/${process.env.PASSPORT_LLM_MODEL || 'compat'}` } : null;
     } catch {
       return null;
     }

@@ -45,11 +45,12 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
-   - Community skills (`src/skills/community/*.json`): `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock` (`20/20` built-in + community verified `100/100 PASS` through `DoubtKitGuard` in `23.81 ms`).
-   - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`).
+   - **Community skills (`src/skills/community/*.json`):** `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock` (`20/20` built-in + community verified `100/100 PASS` through `DoubtKitGuard` in `29.41 ms`).
+   - **Dry-Run Wire Preview & Critic Self-Repair:** `POST /api/preview-skill` (`ws: preview_skill`) validates any skill without mutating the world, and `PassportRuntime.handlePrompt` runs a Voyager 1-turn Critic self-repair loop whenever an external brain proposes a build rejected by `DoubtKitGuard`.
+   - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`, gated cleanly by `ent.has_glb`).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
-   - Pluggable support for **Ollama**, **Claude Code CLI** (with automatic circuit-breaker on rate-limit/403/ToS warnings), **OpenAI-compatible APIs** (runtime env vars only), and a zero-latency deterministic local spatial planner.
-   - Exports `wishsmith.passport_trace/1` trajectories (`traces/passport_traces.jsonl`) including positive `PASS` builds and hard-negative `BLOCK` traps.
+   - Pluggable support for **Ollama**, **Claude Code CLI** (with automatic circuit-breaker on rate-limit/403/ToS warnings), **OpenAI-compatible APIs** (runtime env vars only), and a zero-latency deterministic local spatial planner, with strict `sanitizeBuildIntent` & `sanitizeRaceStrategy` schema guards.
+   - Exports `wishsmith.passport_trace/1` trajectories (`traces/passport_traces.jsonl`) including positive `PASS` builds, Voyager Critic repairs, and hard-negative `BLOCK` traps.
 
 ---
 
@@ -58,22 +59,24 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
 Prerequisites: **Node.js 22+** (built-in `WebSocket`, `fetch`, `crypto`, `http`), **Chrome/Edge** for headless web E2E, and optional **Godot 4.4.1** for native GDScript WS verification.
 
 ```bash
-# 1. Run unit & integration test suite (13 suites) + 10-scenario chaos suite
+# 1. Run unit & integration suites (14 suites), 10-scenario chaos suite, & brain provider E2E (5 checks)
 node ./test/run_tests.mjs
 node ./test/chaos_stress_test.mjs
+node ./test/e2e_brain_providers.mjs
 
 # 2. Verify the 6-tool stdio MCP server (initialize -> tools/list -> build -> patch -> rollback)
 node ./bin/passport-mcp.mjs --self-test
 
-# 3. Run live Chrome CDP E2E (Demo 1 + Demo 2) and live Godot 4.4.1 WebSocket E2E
+# 3. Run live Chrome CDP E2E (Demo 1 + Demo 2 + Pantry GLB) and live Godot 4.4.1 WebSocket E2E
 node ./test/e2e_demo1_cdp.mjs
 node ./test/e2e_demo2_cdp.mjs
+node ./test/e2e_pantry_glb_cdp.mjs
 GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 
-# 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1)
+# 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1 · /api/health · /api/spec)
 node ./bin/passport-server.mjs
 
-# 5. Run performance benchmark, regenerate the 127-trace RLVR corpus (107 PASS + 20 BLOCK), & build Pages site
+# 5. Run performance benchmark, regenerate the 146-trace RLVR corpus (125 PASS + 21 BLOCK), & build Pages site
 node ./scripts/bench_passport.mjs
 node ./scripts/generate_rlvr_traces.mjs
 node ./scripts/build_site.mjs
@@ -83,8 +86,8 @@ node ./scripts/build_site.mjs
 
 ## Multi-Agent Co-Op & Universal 20-Genre Arcade Driver
 
-- **Multi-Agent Co-Op (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, and per-agent atomic SHA-256 rollback.
-- **20-Genre / 60-Game Arcade Coverage (`src/dual_loop/arcade_hook_driver.mjs`):** Strictly constrains every Layer 3 decision to each game's declared `allowed_actions` across all 20 genres (`kart_racer`, `cozy_animal_farm`, `tower_defense`, `physics_bowling`, `mini_golf`, `platformer_3d`, `party_minigame`, `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, `homeschool_portal`, `snake_garden`, `breakout_paddle`, `dodge_meteor`, `memory_match`).
+- **Multi-Agent Co-Op (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, per-agent atomic SHA-256 rollback, and live REST/WS endpoints (`/api/coop/*`, `coop_register`/`coop_execute`/`coop_undo`/`coop_list`).
+- **20-Genre / 100-Game Arcade Coverage (`src/dual_loop/arcade_hook_driver.mjs`):** Validates **100/100** `wishsmith-arcade v1.0.0` `passport.json` hooks and constrains every Layer 3 decision to each game's declared `allowed_actions` across all 20 genres (`kart_racer`, `cozy_animal_farm`, `tower_defense`, `physics_bowling`, `mini_golf`, `platformer_3d`, `party_minigame`, `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, `homeschool_portal`, `snake_garden`, `breakout_paddle`, `dodge_meteor`, `memory_match`).
 - **10-Scenario Adversarial Chaos Stress Suite (`node ./test/chaos_stress_test.mjs`):** Proves zero-corruption byte-flip/truncation backup refusal, disk-failure abort, 100-iteration fuzz blocking, 3×3 player burial rejection, 20-genre action sandboxing, path-traversal/Draco blocking, and 4-agent co-op isolation.
 - **Interactive Showcase Hub (`site/index.html`):** Zero-CDN GitHub Pages hub bundling both offline playable WebGL demos (`site/demos/voxel-sandbox/`, `site/demos/kart-racer/`) + live Node 22 CI workflows (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`).
 
@@ -102,7 +105,7 @@ node ./bin/passport-init.mjs /path/to/your-game-repo
 
 Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server.
 
-When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmith-pantry` bundle (`156/156` verified `.glb`s), Demo 1 streams real uncompressed `.glb` animals (cows, sheep, etc.) live into WebGL:
+When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmith-pantry v1.0.0` bundle (**306/306** verified `.glb`s), Demo 1 streams real uncompressed `.glb` animals (`animal_cow`, `animal_sheep`, `animal_horse`, `animal_llama`, `animal_pig`, `animal_pug`, `animal_zebra`, etc.) live into WebGL:
 
 ![Live Real CC0 GLB Pantry Animals in Demo 1](./docs/images/demo1_real_glb_pantry.png)
 
@@ -112,11 +115,11 @@ When `PASSPORT_PANTRY_ROOT` + `PASSPORT_PANTRY_CATALOG` point at a CC0 `wishsmit
 
 | Metric | Measured Result |
 |---|---:|
-| Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0024 ms / tick`** |
-| Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.57 ms`** |
-| Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`8.51 ms`** |
-| Layer 2 Compile + Doubt Kit Guard (`20 / 20` Voyager skills) | **`23.81 ms`** |
-| Layer 3 Local Spatial & Race Tactical Planner | **`0.0072 ms / call`** |
+| Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0022 ms / tick`** |
+| Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.42 ms`** |
+| Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.94 ms`** |
+| Layer 2 Compile + Doubt Kit Guard (`20 / 20` Voyager skills) | **`29.41 ms`** |
+| Layer 3 Local Spatial & Race Tactical Planner | **`0.0093 ms / call`** |
 
 ---
 

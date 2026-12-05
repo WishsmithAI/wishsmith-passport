@@ -334,7 +334,7 @@ async function main() {
       if (process.env.PASSPORT_PANTRY_CATALOG && existsSync(process.env.PASSPORT_PANTRY_CATALOG)) {
         const pantry = new PantryResolver({ catalogPath: process.env.PASSPORT_PANTRY_CATALOG });
         assert.ok(pantry.assets.size >= 200, `Expected >=200 Pantry assets, got ${pantry.assets.size}`);
-        for (const term of ['cow', 'sheep', 'kart', 'horse']) {
+        for (const term of ['cow', 'sheep', 'horse', 'llama', 'pig', 'zebra', 'kart']) {
           assert.ok(pantry.searchAssets(term, { limit: 5 }).length > 0, `Expected search hit for ${term}`);
         }
       }
@@ -431,6 +431,73 @@ async function main() {
       const uRes = initPassportInProject(unityProj, { genre: 'world_builder' });
       assert.equal(uRes.engine, 'unity');
       assert.equal(existsSync(join(unityProj, 'Assets', 'Scripts', 'PassportClient.cs')), true);
+    });
+
+    await run('REST /api/health, /api/spec, dry-run /api/preview-skill, WS coop & src/index barrel', async () => {
+      const sdk = await import('../src/index.mjs');
+      assert.equal(typeof sdk.PassportRuntime, 'function');
+      assert.equal(typeof sdk.CoopCoordinator, 'function');
+      assert.equal(typeof sdk.sanitizeBuildIntent, 'function');
+      assert.equal(typeof sdk.PassportClient, 'function');
+
+      const apiDir = join(tempRoot, 'api_v090_srv');
+      const srv = await startPassportServer({ port: 0, baseDir: apiDir });
+      const client = new PassportClient(srv.wsUrl);
+      try {
+        const healthResp = await fetch(`http://127.0.0.1:${srv.port}/api/health`);
+        assert.equal(healthResp.status, 200);
+        const health = await healthResp.json();
+        assert.equal(health.ok, true);
+        assert.ok(health.skills_count >= 20);
+
+        const specResp = await fetch(`http://127.0.0.1:${srv.port}/api/spec`);
+        assert.equal(specResp.status, 200);
+        const spec = await specResp.json();
+        assert.ok(spec.ws_messages.includes('preview_skill'));
+        assert.ok(spec.ws_messages.includes('coop_register'));
+
+        const prevPass = await fetch(`http://127.0.0.1:${srv.port}/api/preview-skill`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ skill: 'build_castle_keep', params: { origin: [12, 0, 12] } }),
+        });
+        assert.equal(prevPass.status, 200);
+        const prevJson = await prevPass.json();
+        assert.equal(prevJson.dry_run, true);
+        assert.equal(prevJson.verdict, 'PASS');
+        assert.equal(srv.runtime.world.blockCount(), 0, 'Preview must not mutate world');
+        assert.equal(srv.runtime.backups.listBackups().length, 0, 'Preview must not write backup');
+
+        const prevBlock = await fetch(`http://127.0.0.1:${srv.port}/api/preview-skill`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ skill: 'build_cottage', params: { origin: [31, 0, 43] } }),
+        });
+        assert.equal(prevBlock.status, 422);
+        const prevBlockJson = await prevBlock.json();
+        assert.equal(prevBlockJson.ok, false);
+        assert.equal(prevBlockJson.verdict, 'BLOCK');
+
+        await client.connect();
+        const wsPreview = await client.previewSkill('build_bakery', { origin: [10, 0, 10] });
+        assert.equal(wsPreview.ok, true);
+        assert.equal(wsPreview.dry_run, true);
+
+        const reg = await client.coopRegister('north_mason', { min: [4, 4], max: [26, 26] });
+        assert.equal(reg.ok, true);
+        const badMove = await client.coopExecute('north_mason', 'build_bakery', { origin: [38, 0, 10] });
+        assert.equal(badMove.ok, false);
+        assert.equal(badMove.code, 'COOP-R2-YARD-VIOLATION');
+        const goodMove = await client.coopExecute('north_mason', 'build_water_well', { origin: [10, 0, 10] });
+        assert.equal(goodMove.ok, true);
+        assert.ok(srv.runtime.world.blockCount() > 0);
+        const undone = await client.coopUndo('north_mason');
+        assert.equal(undone.ok, true);
+        assert.equal(undone.block_count, 0);
+      } finally {
+        client.close();
+        await srv.close();
+      }
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

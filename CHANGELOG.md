@@ -1,5 +1,11 @@
 # Changelog
 
+## `v0.9.0` — Voyager Critic Self-Repair, Dry-Run Preview & Co-Op Wire Protocol, Adapter Parity & Full Ecosystem Validation (`100/100` Arcade + `306/306` Pantry)
+- Upgraded `src/brain/brain_adapter.mjs` with `sanitizeBuildIntent`, `sanitizeRaceStrategy`, auto provider detection (`OpenAI` / `Ollama` / local), Pantry `v1.0.0` animals (`horse`, `llama`, `pig`, `pug`, `zebra`), OpenAI race strategy, and `doubt_kit_findings` feedback loops.
+- Upgraded `PassportRuntime` (`src/protocol/passport_runtime.mjs`) with non-mutating `previewSkill()`, embedded `CoopCoordinator`, and Voyager 1-turn Critic Self-Repair (`DK-R7-PLAYER-COLUMN -> PASS`).
+- Exposed `/api/health`, `/api/spec`, `/api/preview-skill`, and REST + WebSocket `coop_*` endpoints on `bin/passport-server.mjs`; added public SDK barrel `src/index.mjs`; synced `PassportClient` across Web/Node, Godot 4.4+, and Unity.
+- Added `test/e2e_brain_providers.mjs` (`5/5` checks PASS), upgraded Demo 1's 20-skill clickable inspector with zero-404 `has_glb` entity gating, expanded RLVR corpus to **146 traces** (`125` PASS + `21` BLOCK), and validated **100/100** `wishsmith-arcade v1.0.0` hooks & **306/306** `wishsmith-pantry v1.0.0` CC0 assets.
+
 ## `v0.8.0` — Live Godot 4.4.1 WebSocket E2E, 20 Voyager Skills & Open-Source Docs
 - Expanded Voyager Skill Library to **20 verified skills** (`build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock`).
 - Added live headless Godot 4.4.1 <-> `passport-server.mjs` TCP WebSocket integration test (`test/e2e_godot4_ws.mjs`) verifying `PassportClient.gd` signals end-to-end.

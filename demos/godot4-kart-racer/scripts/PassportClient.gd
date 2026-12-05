@@ -2,6 +2,7 @@ class_name PassportClient
 extends Node
 
 ## Wishsmith Agent Passport — Godot 4.4+ Drop-In Client (wishsmith.passport/1)
+## Connects over WebSocketPeer to passport-server.mjs with zero blocking of the 60 Hz frame loop.
 
 signal passport_connected(server_info: Dictionary)
 signal passport_disconnected()
@@ -12,6 +13,8 @@ signal build_completed(result: Dictionary)
 signal rollback_requested(snapshot: Dictionary)
 signal race_strategy_received(strategy: Dictionary)
 signal guard_blocked(findings: Array)
+signal preview_received(result: Dictionary)
+signal coop_result_received(result: Dictionary)
 
 @export var ws_url: String = "ws://127.0.0.1:47812/"
 @export var auto_connect: bool = false
@@ -27,7 +30,8 @@ func connect_passport(url: String = "") -> Error:
 	if url != "":
 		ws_url = url
 	_peer = WebSocketPeer.new()
-	return _peer.connect_to_url(ws_url)
+	var err: Error = _peer.connect_to_url(ws_url)
+	return err
 
 func disconnect_passport() -> void:
 	_peer.close()
@@ -74,6 +78,37 @@ func _handle_packet(raw: String) -> void:
 			race_strategy_received.emit(msg)
 		"guard_blocked":
 			guard_blocked.emit(msg.get("findings", []))
+		"preview_result":
+			preview_received.emit(msg)
+		"coop_result":
+			coop_result_received.emit(msg)
+
+func preview_skill(skill: String, params: Dictionary = {}) -> void:
+	_send_json({
+		"type": "preview_skill",
+		"skill": skill,
+		"params": params,
+	})
+
+func execute_skill(skill: String, params: Dictionary = {}) -> void:
+	_send_json({
+		"type": "execute_skill",
+		"skill": skill,
+		"params": params,
+	})
+
+func patch_blueprint(blueprint_id: String, patch: Dictionary = {}) -> void:
+	_send_json({
+		"type": "patch_blueprint",
+		"blueprint_id": blueprint_id,
+		"patch": patch,
+	})
+
+func register_hook(hook: Dictionary) -> void:
+	_send_json({
+		"type": "register_hook",
+		"hook": hook,
+	})
 
 func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) -> void:
 	_send_json({
@@ -84,7 +119,10 @@ func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) ->
 	})
 
 func request_rollback(backup_id: String = "latest") -> void:
-	_send_json({ "type": "rollback", "backup_id": backup_id })
+	_send_json({
+		"type": "rollback",
+		"backup_id": backup_id,
+	})
 
 func send_telemetry(telemetry: Dictionary) -> void:
 	var payload: Dictionary = telemetry.duplicate()

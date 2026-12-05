@@ -18,6 +18,8 @@ jobs:
         run: node ./test/run_tests.mjs
       - name: Run 10-scenario adversarial chaos stress suite
         run: node ./test/chaos_stress_test.mjs
+      - name: Run brain provider & critic self-repair E2E tests
+        run: node ./test/e2e_brain_providers.mjs
       - name: Verify 6-tool stdio MCP server
         run: node ./bin/passport-mcp.mjs --self-test
       - name: Run runtime benchmarks

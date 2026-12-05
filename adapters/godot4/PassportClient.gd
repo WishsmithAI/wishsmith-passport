@@ -13,6 +13,8 @@ signal build_completed(result: Dictionary)
 signal rollback_requested(snapshot: Dictionary)
 signal race_strategy_received(strategy: Dictionary)
 signal guard_blocked(findings: Array)
+signal preview_received(result: Dictionary)
+signal coop_result_received(result: Dictionary)
 
 @export var ws_url: String = "ws://127.0.0.1:47812/"
 @export var auto_connect: bool = false
@@ -76,6 +78,37 @@ func _handle_packet(raw: String) -> void:
 			race_strategy_received.emit(msg)
 		"guard_blocked":
 			guard_blocked.emit(msg.get("findings", []))
+		"preview_result":
+			preview_received.emit(msg)
+		"coop_result":
+			coop_result_received.emit(msg)
+
+func preview_skill(skill: String, params: Dictionary = {}) -> void:
+	_send_json({
+		"type": "preview_skill",
+		"skill": skill,
+		"params": params,
+	})
+
+func execute_skill(skill: String, params: Dictionary = {}) -> void:
+	_send_json({
+		"type": "execute_skill",
+		"skill": skill,
+		"params": params,
+	})
+
+func patch_blueprint(blueprint_id: String, patch: Dictionary = {}) -> void:
+	_send_json({
+		"type": "patch_blueprint",
+		"blueprint_id": blueprint_id,
+		"patch": patch,
+	})
+
+func register_hook(hook: Dictionary) -> void:
+	_send_json({
+		"type": "register_hook",
+		"hook": hook,
+	})
 
 func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) -> void:
 	_send_json({
