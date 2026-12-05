@@ -30,6 +30,8 @@ jobs:
         run: node ./scripts/generate_rlvr_traces.mjs
       - name: Audit & replay RLVR trajectory corpus
         run: node ./bin/passport-replay.mjs
+      - name: Diagnose all 4 built-in game integrations
+        run: node ./bin/passport-doctor.mjs --dir demos/voxel-sandbox --dir demos/kart-racer --dir demos/godot4-voxel-sandbox --dir demos/godot4-kart-racer
       - name: Build static showcase site
         run: node ./scripts/build_site.mjs
       - name: Public repo cleanliness gate

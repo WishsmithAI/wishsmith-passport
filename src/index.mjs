@@ -8,6 +8,7 @@ export { validateBuildPlan, orderOpsBottomUpSupported } from './core/doubt_kit_g
 export { PantryResolver, BUILTIN_PANTRY_ASSETS } from './core/pantry_resolver.mjs';
 export { TraceExporter } from './core/trace_exporter.mjs';
 export { inspectGlbBuffer, inspectGlbFile } from './core/glb_inspector.mjs';
+export { exportWorldToObj, exportWorldToMtl } from './core/mesh_exporter.mjs';
 
 export {
   lay_foundation,

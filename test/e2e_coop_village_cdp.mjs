@@ -180,6 +180,15 @@ async function main() {
     const shot = await cdp('Page.captureScreenshot', { format: 'png' });
     writeFileSync(join(imgDir, 'demo1_coop_village.png'), Buffer.from(shot.data, 'base64'));
 
+    const objExport = await evalJs(`(() => {
+      const r = window.__PASSPORT_SANDBOX__.exportBuildObj({ download: false });
+      return { ok: r.ok, triangles: r.triangles, culledFaces: r.culledFaces, hasMat: r.objText.includes('usemtl mat_') };
+    })()`);
+    assert.equal(objExport.ok, true);
+    assert.ok(objExport.triangles > 100, `Expected >100 exported OBJ triangles, got ${objExport.triangles}`);
+    assert.ok(objExport.culledFaces > 0, `Expected face culling > 0, got ${objExport.culledFaces}`);
+    assert.equal(objExport.hasMat, true);
+
     // 3. Undo both Co-Op builds back to initial 0000000000000000 Zobrist state
     await evalJs(`document.getElementById('btn-undo').click()`);
     await sleep(300);

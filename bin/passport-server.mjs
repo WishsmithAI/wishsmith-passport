@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectGlbFile } from '../src/core/glb_inspector.mjs';
+import { exportWorldToMtl, exportWorldToObj } from '../src/core/mesh_exporter.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
 
@@ -103,6 +104,8 @@ export async function startPassportServer(options = {}) {
             'GET /api/pantry',
             'GET /api/pantry-glb/:id',
             'GET /api/coop/agents',
+            'GET /api/export-obj',
+            'GET /api/export-mtl',
             'POST /api/prompt',
             'POST /api/preview-skill',
             'POST /api/execute-skill',
@@ -175,6 +178,46 @@ export async function startPassportServer(options = {}) {
         }
         res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-store' });
         res.end(readFileSync(absGlb));
+        return;
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/export-mtl') {
+        const mtlText = exportWorldToMtl();
+        const urlObj = new URL(req.url, 'http://127.0.0.1');
+        if (urlObj.searchParams.get('format') === 'json') {
+          return sendJson(200, { ok: true, filename: 'passport_world.mtl', mtl_text: mtlText });
+        }
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="passport_world.mtl"',
+          'Cache-Control': 'no-store',
+        });
+        res.end(mtlText);
+        return;
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/export-obj') {
+        const exported = exportWorldToObj(runtime.world, {
+          mtllib: '/api/export-mtl',
+          objectName: 'wishsmith_passport_build',
+        });
+        const urlObj = new URL(req.url, 'http://127.0.0.1');
+        if (urlObj.searchParams.get('format') === 'json') {
+          return sendJson(200, {
+            ok: true,
+            filename: 'passport_world.obj',
+            stats: exported.stats,
+            obj_text: exported.objText,
+            mtl_text: exported.mtlText,
+          });
+        }
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="passport_world.obj"',
+          'X-Passport-Triangles': String(exported.stats.triangles),
+          'X-Passport-Culled-Faces': String(exported.stats.culledFaces),
+          'X-Passport-Zobrist': String(exported.stats.zobrist || ''),
+          'Cache-Control': 'no-store',
+        });
+        res.end(exported.objText);
         return;
       }
       if (req.method === 'POST' && cleanUrl === '/api/prompt') {

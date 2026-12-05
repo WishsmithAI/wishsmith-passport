@@ -1,5 +1,11 @@
 # Changelog
 
+## `v1.4.0` — Face-Culled Voxel-to-OBJ/MTL 3D Mesh Exporter & `passport-doctor` Game Diagnostic CLI
+- Added [`src/core/mesh_exporter.mjs`](./src/core/mesh_exporter.mjs) (`exportWorldToObj`, `exportWorldToMtl`, re-exported via `src/index.mjs`) with 6-neighbor hidden-face culling, `0.75 m` voxel pitch, vertex deduplication, material grouping (`mat_1_stone`..`mat_12_slate_roof`), `50%` interior face culling on solid clusters, and `GET /api/export-obj` + `GET /api/export-mtl` endpoints on `bin/passport-server.mjs`.
+- Added 1-click **Export .OBJ** button (`#btn-export-obj`, `exportBuildObj()`) to Demo 1 (`demos/voxel-sandbox/`) supporting both live server and static Pages offline builds with identical `mat_<id>_<name>` material groups, verified live via Chrome CDP in `test/e2e_coop_village_cdp.mjs`.
+- Added [`bin/passport-doctor.mjs`](./bin/passport-doctor.mjs) (`wishsmith-passport-doctor` / `npm run doctor`) checking `passport.json` schema (`wishsmith.passport_hook/1`), Dual-Loop action dispatch bounds, engine adapter presence (`--strict`), Godot 4.4.1 GLB compatibility (Draco/quantization rejection), and static code safety; wired into `.github/workflows/ci.yml` across all 4 built-in demos.
+- Expanded `test/run_tests.mjs` to `17/17` suites (Suites 16 & 17) and updated `scripts/build_site.mjs`, `docs/PASSPORT_PROTOCOL_V1.md`, and `README.md`.
+
 ## `v1.3.0` — Valid-JSON 24 KB MCP Server, Full 6-Tool MCP E2E, Pages RLVR Trace Explorer & Demo 2 AI Presets
 - Hardened `bin/passport-mcp.mjs` `capPayload()` so every response stays valid, parseable JSON strictly `<= 24 KB`, and added `PASSPORT_SKILLS_DIR` isolation in `src/skills/registry.mjs`.
 - Added full 10-check stdio JSON-RPC 2.0 MCP suite `test/e2e_mcp_full.mjs` (wired into `.github/workflows/ci.yml`), verifying all `6` tools (`initialize`, `tools/list`, `ping`, `-32601`, `passport_list_skills`, `passport_execute_skill`, `passport_world_state` at `9,616` bytes `<= 24 KB`, `passport_patch_blueprint`, `passport_rollback`, and isolated `passport_save_skill` PASS/BLOCK).

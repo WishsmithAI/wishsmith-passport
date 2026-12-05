@@ -39,6 +39,8 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `GET` | `/api/pantry?q=` | Search CC0 3D asset descriptors (`wishsmith.pantry_catalog/1`) |
 | `GET` | `/api/pantry-glb/:id` | Stream root-confined uncompressed glTF 2.0 `.glb` (`inspectGlbFile` rejects Draco/quantization) |
 | `GET` | `/api/coop/agents` | List registered multi-agent co-op builders and yard bounds |
+| `GET` | `/api/export-obj` | Export the current world as a face-culled, grounded Wavefront `.obj` mesh (`0.75m` voxel scale; optional `?format=json`) |
+| `GET` | `/api/export-mtl` | Export the Wavefront `.mtl` material palette (`mat_1_stone`..`mat_12_slate_roof`) |
 | `POST` | `/api/prompt` | Plan (Layer 3 + Critic retry) and execute/patch/rollback from natural language |
 | `POST` | `/api/preview-skill` | Dry-run compile & `DoubtKitGuard` check (`dry_run: true`, zero world/backup mutation) |
 | `POST` | `/api/execute-skill` | Execute a named Voyager skill with mandatory SHA-256 backup |

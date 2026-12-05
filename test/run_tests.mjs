@@ -31,6 +31,8 @@ import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { CoopCoordinator } from '../src/protocol/coop_coordinator.mjs';
 import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
 import { auditTraceFile } from '../bin/passport-replay.mjs';
+import { exportWorldToObj, exportWorldToMtl } from '../src/core/mesh_exporter.mjs';
+import { diagnoseProject } from '../bin/passport-doctor.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -544,6 +546,101 @@ async function main() {
       const badReport = auditTraceFile(badPath, { replay: false });
       assert.equal(badReport.ok, false);
       assert.ok(badReport.schema_errors.length >= 2);
+    });
+
+    await run('mesh_exporter produces face-culled grounded OBJ/MTL and /api/export-obj + /api/export-mtl endpoints', async () => {
+      const world = new VoxelWorld();
+      const mtl = exportWorldToMtl();
+      assert.ok(mtl.includes('newmtl mat_2_oak_wall'));
+      assert.ok(mtl.includes('newmtl mat_5_glass'));
+
+      // 2x2x2 cube of solid oak_wall at y=0..1: 8 voxels -> 48 candidate faces -> only 24 exterior faces visible (50% culled)
+      for (let x = 10; x < 12; x++) {
+        for (let y = 0; y < 2; y++) {
+          for (let z = 10; z < 12; z++) {
+            world.setBlock(x, y, z, 2);
+          }
+        }
+      }
+      const cubeObj = exportWorldToObj(world);
+      assert.equal(cubeObj.ok, true);
+      assert.equal(cubeObj.stats.blockCount, 8);
+      assert.equal(cubeObj.stats.culledFaces, 24);
+      assert.equal(cubeObj.stats.emittedFaces, 24);
+      assert.equal(cubeObj.stats.cullRatioPct, 50);
+      assert.equal(cubeObj.stats.boundsM.min[1], 0);
+      assert.ok(cubeObj.objText.includes('usemtl mat_2_oak_wall'));
+      assert.ok(cubeObj.objText.includes('f '));
+
+      // Verify empty export + live HTTP server endpoints
+      const emptyObj = exportWorldToObj(new VoxelWorld());
+      assert.equal(emptyObj.stats.triangles, 0);
+
+      const srv = await startPassportServer({
+        port: 0,
+        backupDir: join(tempRoot, 'backups_obj'),
+        tracePath: join(tempRoot, 'traces_obj.jsonl'),
+      });
+      try {
+        await srv.runtime.executeSkill('build_cottage', { origin: [20, 0, 20] });
+        const mtlRes = await fetch(`http://127.0.0.1:${srv.port}/api/export-mtl`);
+        assert.equal(mtlRes.status, 200);
+        const mtlBody = await mtlRes.text();
+        assert.ok(mtlBody.includes('newmtl mat_4_cedar_roof'));
+
+        const objJsonRes = await fetch(`http://127.0.0.1:${srv.port}/api/export-obj?format=json`);
+        assert.equal(objJsonRes.status, 200);
+        const objJson = await objJsonRes.json();
+        assert.equal(objJson.ok, true);
+        assert.ok(objJson.stats.blockCount > 50);
+        assert.ok(objJson.stats.culledFaces > 0);
+        assert.ok(objJson.stats.triangles > 0);
+        assert.equal(objJson.stats.boundsM.min[1], 0);
+      } finally {
+        await srv.close();
+      }
+    });
+
+    await run('passport-doctor validates all 4 built-in demos, bootstrapped repos, and catches broken hooks/Draco GLBs', async () => {
+      for (const demoRel of [
+        'demos/voxel-sandbox',
+        'demos/kart-racer',
+        'demos/godot4-voxel-sandbox',
+        'demos/godot4-kart-racer',
+      ]) {
+        const rep = await diagnoseProject(join(ROOT, demoRel));
+        assert.equal(rep.ok, true, `Doctor failed on ${demoRel}: ${JSON.stringify(rep.errors)}`);
+      }
+
+      const godotBoot = join(tempRoot, 'doctor_godot_boot');
+      mkdirSync(godotBoot, { recursive: true });
+      writeFileSync(join(godotBoot, 'project.godot'), 'config_version=5\n', 'utf8');
+      initPassportInProject(godotBoot, { engine: 'godot4', genre: 'kart_racer' });
+      const strictOk = await diagnoseProject(godotBoot, { strictAdapter: true });
+      assert.equal(strictOk.ok, true, `Strict doctor failed: ${JSON.stringify(strictOk.errors)}`);
+
+      // Inject bad Draco GLB + broken passport.json and verify doctor flags both
+      const badProj = join(tempRoot, 'doctor_bad_proj');
+      mkdirSync(badProj, { recursive: true });
+      writeFileSync(join(badProj, 'passport.json'), JSON.stringify({ schema: 'wrong/0', game_id: 'bad' }), 'utf8');
+      const gltfJson = JSON.stringify({
+        asset: { version: '2.0' },
+        extensionsRequired: ['KHR_draco_mesh_compression'],
+      });
+      const jsonBuf = Buffer.from(gltfJson + ' '.repeat((4 - (gltfJson.length % 4)) % 4), 'utf8');
+      const dracoGlb = Buffer.alloc(12 + 8 + jsonBuf.length);
+      dracoGlb.writeUInt32LE(0x46546c67, 0);
+      dracoGlb.writeUInt32LE(2, 4);
+      dracoGlb.writeUInt32LE(dracoGlb.length, 8);
+      dracoGlb.writeUInt32LE(jsonBuf.length, 12);
+      dracoGlb.writeUInt32LE(0x4e4f534a, 16);
+      jsonBuf.copy(dracoGlb, 20);
+      writeFileSync(join(badProj, 'draco_trap.glb'), dracoGlb);
+
+      const badRep = await diagnoseProject(badProj, { strictAdapter: true });
+      assert.equal(badRep.ok, false);
+      assert.ok(badRep.errors.some((e) => e.includes('passport.json')));
+      assert.ok(badRep.errors.some((e) => e.includes('Incompatible GLB')));
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

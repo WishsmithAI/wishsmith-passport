@@ -13,6 +13,7 @@
   const btnDemoEdit = document.getElementById('btn-demo-edit');
   const btnPreviewMode = document.getElementById('btn-preview-mode');
   const btnCoopVillage = document.getElementById('btn-coop-village');
+  const btnExportObj = document.getElementById('btn-export-obj');
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
 
@@ -864,6 +865,75 @@
     btnCoopVillage.addEventListener('click', runCoopVillage);
   }
 
+  function exportBuildObj({ download = true } = {}) {
+    const blocks = [...state.blocks.values()].filter((b) => b.kind > 0);
+    const lookup = new Map();
+    for (const b of blocks) lookup.set(`${b.x},${b.y},${b.z}`, b.kind);
+    const faces = [
+      { dx: 1, dy: 0, dz: 0, n: [1, 0, 0], c: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]] },
+      { dx: -1, dy: 0, dz: 0, n: [-1, 0, 0], c: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]] },
+      { dx: 0, dy: 1, dz: 0, n: [0, 1, 0], c: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]] },
+      { dx: 0, dy: -1, dz: 0, n: [0, -1, 0], c: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]] },
+      { dx: 0, dy: 0, dz: 1, n: [0, 0, 1], c: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]] },
+      { dx: 0, dy: 0, dz: -1, n: [0, 0, -1], c: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]] },
+    ];
+    const verts = [];
+    const vMap = new Map();
+    const groups = new Map();
+    let culledFaces = 0;
+    let emittedFaces = 0;
+    const intern = (bx, by, bz) => {
+      const k = `${bx},${by},${bz}`;
+      let idx = vMap.get(k);
+      if (idx !== undefined) return idx;
+      idx = verts.length + 1;
+      verts.push([(bx * 0.75).toFixed(4), (by * 0.75).toFixed(4), (bz * 0.75).toFixed(4)]);
+      vMap.set(k, idx);
+      return idx;
+    };
+    for (const b of blocks) {
+      const isGlass = b.kind === 5;
+      for (let i = 0; i < faces.length; i++) {
+        const f = faces[i];
+        const nk = lookup.get(`${b.x + f.dx},${b.y + f.dy},${b.z + f.dz}`) || 0;
+        if (nk > 0 && (nk !== 5 || isGlass)) { culledFaces++; continue; }
+        emittedFaces++;
+        if (!groups.has(b.kind)) groups.set(b.kind, []);
+        const vs = f.c.map(([cx, cy, cz]) => intern(b.x + cx, b.y + cy, b.z + cz));
+        groups.get(b.kind).push({ vs, nIdx: i + 1 });
+      }
+    }
+    const matNames = ['', 'stone', 'oak_wall', 'dark_trim', 'cedar_roof', 'glass', 'door', 'fence_post', 'garden_turf', 'porch_plank', 'chimney_brick', 'lantern', 'slate_roof'];
+    const lines = ['# Wishsmith Passport Voxel Export', 'mtllib passport_world.mtl', 'o wishsmith_passport_build'];
+    for (const v of verts) lines.push(`v ${v[0]} ${v[1]} ${v[2]}`);
+    for (const f of faces) lines.push(`vn ${f.n[0]} ${f.n[1]} ${f.n[2]}`);
+    for (const k of [...groups.keys()].sort((a, b) => a - b)) {
+      const mName = `mat_${k}_${matNames[k] || `kind_${k}`}`;
+      lines.push(`g ${mName}`);
+      lines.push(`usemtl ${mName}`);
+      for (const q of groups.get(k)) {
+        lines.push(`f ${q.vs[0]}//${q.nIdx} ${q.vs[1]}//${q.nIdx} ${q.vs[2]}//${q.nIdx}`);
+        lines.push(`f ${q.vs[0]}//${q.nIdx} ${q.vs[2]}//${q.nIdx} ${q.vs[3]}//${q.nIdx}`);
+      }
+    }
+    const objText = lines.join('\n') + '\n';
+    const triangles = emittedFaces * 2;
+    if (download && blocks.length > 0 && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([objText], { type: 'text/plain;charset=utf-8' }));
+      a.download = 'passport_world.obj';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setToast(`Exported .OBJ: ${triangles} tris (${culledFaces} hidden faces culled)`);
+    return { ok: true, blockCount: blocks.length, vertices: verts.length, triangles, culledFaces, objText };
+  }
+
+  if (btnExportObj) {
+    btnExportObj.addEventListener('click', () => exportBuildObj({ download: true }));
+  }
+
   window.addEventListener('keydown', (e) => {
     if (document.activeElement === promptInput) return;
     state.keys.add(e.key.toLowerCase());
@@ -1089,6 +1159,7 @@
     sendPrompt,
     previewSkill,
     runCoopVillage,
+    exportBuildObj,
     clickUndo: triggerUndo,
     setCameraAngle: (yaw, pitch, dist) => {
       if (typeof yaw === 'number') state.camera.yaw = yaw;

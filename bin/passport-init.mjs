@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 
-function detectEngine(targetDir) {
+export function detectEngine(targetDir) {
   if (existsSync(join(targetDir, 'project.godot'))) return 'godot4';
   if (existsSync(join(targetDir, 'Assets')) || existsSync(join(targetDir, 'ProjectSettings'))) return 'unity';
   if (existsSync(join(targetDir, 'index.html'))) return 'web';

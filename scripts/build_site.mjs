@@ -165,7 +165,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v1.3.0 · 30 VOYAGER SKILLS · 6-TOOL MCP · RLVR TRACE EXPLORER · GODOT 4.4.1 &amp; WEBGL</div>
+    <div class="ver-pill">v1.4.0 · 30 VOYAGER SKILLS · FACE-CULLED .OBJ EXPORTER · PROJECT DOCTOR CLI · RLVR EXPLORER</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -200,7 +200,7 @@ export function buildSite() {
       ${allSkillBadges}
     </div>
 
-    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.2.0)</h2>
+    <h2>Measured Runtime Benchmarks &amp; Ecosystem Coverage (v1.4.0)</h2>
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
@@ -212,12 +212,14 @@ export function buildSite() {
         <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.1 games validated)</strong></td></tr>
         <tr><td>CC0 Pantry 3D Asset Catalog Compatibility</td><td><strong>377 / 377 uncompressed .glb assets (0 Draco, y=0 grounded)</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
-        <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB reply cap)</strong></td></tr>
+        <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
+        <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Face-culled Wavefront .OBJ/.MTL exporter + <code>wishsmith-passport-doctor</code> CLI (4/4 demos PASS)</strong></td></tr>
       </tbody>
     </table>
 
-    <h2>One-Command Drop-In Bootstrapper &amp; 6-Tool MCP Config</h2>
-    <pre>node ./bin/passport-init.mjs /path/to/your-game-repo   # Godot 4.4+ / HTML5 / Unity</pre>
+    <h2>One-Command Bootstrapper, Doctor CLI &amp; 6-Tool MCP Config</h2>
+    <pre>node ./bin/passport-init.mjs /path/to/your-game-repo     # Godot 4.4+ / HTML5 / Unity
+node ./bin/passport-doctor.mjs /path/to/your-game-repo   # Verify hook, dispatch, adapter &amp; GLBs</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {
     "wishsmith-passport": {
