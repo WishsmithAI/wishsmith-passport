@@ -36,6 +36,8 @@ jobs:
         run: node ./bin/passport-export.mjs --verify-all
       - name: Verify RLVR SFT/DPO/GRPO dataset compiler
         run: node ./bin/passport-rlvr-export.mjs --verify-all
+      - name: Verify GRPO verifiable reward oracle & umbrella CLI
+        run: node ./bin/passport.mjs score --self-test && node ./bin/passport.mjs --version
       - name: Build static showcase site
         run: node ./scripts/build_site.mjs
       - name: Public repo cleanliness gate

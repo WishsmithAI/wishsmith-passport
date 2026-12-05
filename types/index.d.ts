@@ -347,3 +347,22 @@ export declare class PassportClient {
   sendTelemetry(telemetry: Record<string, unknown>): Promise<Record<string, unknown>>;
   close(): void;
 }
+
+export interface GrpoRewardResult {
+  ok: boolean;
+  reward: number;
+  verdict: string;
+  findings: GuardFinding[];
+  breakdown: { format: number; schema: number; guard: number; intent: number };
+}
+
+export declare function extractJsonFromCompletion(text: unknown): { ok: boolean; value?: unknown; error?: string };
+export declare function scoreGrpoCompletion(
+  promptSpec?: Record<string, unknown>,
+  completionText?: unknown,
+  options?: { registry?: SkillRegistry; resolver?: PantryResolver }
+): GrpoRewardResult;
+export declare function scoreGrpoBatch(
+  items?: Array<{ promptSpec?: Record<string, unknown>; completion?: unknown; response?: unknown }>,
+  options?: { registry?: SkillRegistry; resolver?: PantryResolver }
+): { ok: boolean; count: number; meanReward: number; passCount: number; passRate: number; results: GrpoRewardResult[] };

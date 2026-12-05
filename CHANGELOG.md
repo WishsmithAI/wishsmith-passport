@@ -1,5 +1,11 @@
 # Changelog
 
+## `v1.9.0` — Deterministic GRPO Verifiable Reward Oracle (`grpo_reward.mjs`), Unified Umbrella CLI (`bin/passport.mjs`) & `docs/SDK_QUICKSTART.md`
+- Added [`src/rlvr/grpo_reward.mjs`](./src/rlvr/grpo_reward.mjs) (`extractJsonFromCompletion`, `scoreGrpoCompletion`, `scoreGrpoBatch`, re-exported via `src/index.mjs` and typed in `types/index.d.ts`) grading raw or fenced JSON completions across `world_builder`, `compose_village`, and 20-genre Arcade sandboxes with `DoubtKitGuard` + `COOP-R2` + strategy validation (`reward ∈ [-1.0, +1.0]`).
+- Preserved actual `{ ops, entities }` payloads inside `PassportRuntime.executeRawOps` RLVR traces (`src/protocol/passport_runtime.mjs`) so all `21/21` hard-negative DPO `rejected` completions carry genuine structural violations (`meanChosen = 1.0 > meanRejected < 0`).
+- Added unified CLI umbrella [`bin/passport.mjs`](./bin/passport.mjs) (`wishsmith-passport <serve|mcp|init|doctor|export|rlvr|score|replay>`) with `--self-test` & stdin batch scoring (`score:self-test`, wired into CI), plus developer walkthrough [`docs/SDK_QUICKSTART.md`](./docs/SDK_QUICKSTART.md) linked from the GitHub Pages hub.
+- Expanded `test/run_tests.mjs` to **`22/22` suites** (`Suite 22` scoring all `191` ChatML SFT rows at `meanReward >= 0.85` and separating all `21` DPO pairs).
+
 ## `v1.8.0` — Unsloth RLVR Dataset Compiler (`passport-rlvr-export`), World Diff API (`GET /api/diff`) & Full TypeScript SDK (`types/index.d.ts`)
 - Added [`bin/passport-rlvr-export.mjs`](./bin/passport-rlvr-export.mjs) (`wishsmith-passport-rlvr` / `npm run export:rlvr`, wired into CI via `--verify-all`) compiling `wishsmith.passport_trace/1` trajectories (`212` canonical traces) into Unsloth/TRL-ready **ChatML SFT (`191` rows)**, **DPO preference pairs (`21` pairs with non-empty `blocked_codes`)**, and **GRPO online-reward prompts (`165` prompts)** for Session 2's `Wishsmith-GameCoder` trainer.
 - Added read-only `BackupManager.loadBackup()` (`src/core/backup_manager.mjs`), deterministic `diffWorldStates()` (`src/core/voxel_world.mjs`, re-exported from `src/index.mjs`), and `GET /api/diff?from=<backup_id|latest|empty>` on `bin/passport-server.mjs` without mutating backup manifest `restored` flags.

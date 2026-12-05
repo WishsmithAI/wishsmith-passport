@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -35,6 +36,7 @@ import { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from '../src/cor
 import { diagnoseProject } from '../bin/passport-doctor.mjs';
 import { exportAllSkills, exportSkillToMesh, exportVillageToMesh } from '../bin/passport-export.mjs';
 import { compileRlvrDatasets } from '../bin/passport-rlvr-export.mjs';
+import { extractJsonFromCompletion, scoreGrpoBatch, scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -869,6 +871,82 @@ async function main() {
         const declared = new RegExp(`\\b${exportName}\\b`).test(dtsText);
         assert.equal(declared, true, `Missing TypeScript declaration for export '${exportName}' in types/index.d.ts`);
       }
+    });
+
+    await run('Deterministic GRPO verifiable reward oracle & unified bin/passport.mjs umbrella CLI', () => {
+      const fenced = extractJsonFromCompletion('Here is the plan:\n```json\n[{"skill":"build_cottage","params":{"origin":[14,0,14]}}]\n```');
+      assert.equal(fenced.ok, true);
+      assert.equal(fenced.value[0].skill, 'build_cottage');
+      assert.equal(extractJsonFromCompletion('unparseable text').ok, false);
+
+      const goodMansion = scoreGrpoCompletion(
+        { mode: 'world_builder', expected_skill: 'build_mansion' },
+        JSON.stringify([{ skill: 'build_mansion', params: { origin: [24, 0, 22], stories: 2, porch: true, yard: true } }])
+      );
+      assert.equal(goodMansion.ok, true);
+      assert.ok(goodMansion.reward >= 0.9);
+
+      const goodVillage = scoreGrpoCompletion(
+        { mode: 'world_builder' },
+        JSON.stringify([{ action: 'compose_village', theme: 'medieval_keep' }])
+      );
+      assert.equal(goodVillage.ok, true);
+      assert.equal(goodVillage.reward, 1.0);
+
+      const goodKart = scoreGrpoCompletion(
+        { mode: 'dual_loop_realtime', allowed_actions: ['set_race_strategy', 'trigger_boost'] },
+        JSON.stringify([{ action: 'set_race_strategy', strategy: { line: 'apex_hug', aggression: 0.8, drift_style: 'early', boost_now: true } }])
+      );
+      assert.equal(goodKart.ok, true);
+      assert.equal(goodKart.reward, 1.0);
+
+      const badFloat = scoreGrpoCompletion(
+        { mode: 'world_builder' },
+        JSON.stringify([{ skill: 'negative_probe', params: { ops: [{ x: 18, y: 7, z: 18, kind: 4 }] } }])
+      );
+      assert.equal(badFloat.ok, false);
+      assert.ok(badFloat.reward < 0);
+
+      const badSandbox = scoreGrpoCompletion(
+        { mode: 'dual_loop_realtime', allowed_actions: ['set_race_strategy'] },
+        JSON.stringify([{ action: 'delete_all_karts' }])
+      );
+      assert.equal(badSandbox.ok, false);
+      assert.ok(badSandbox.reward < 0);
+
+      // Score all SFT ChatML assistant rows and compare against DPO rejected pairs
+      const datasets = compileRlvrDatasets(join(ROOT, 'traces', 'passport_traces.jsonl'));
+      const sftItems = datasets.chatml.map((row) => ({
+        promptSpec: { mode: row.metadata.mode },
+        completion: row.messages[2].content,
+      }));
+      const sftScored = scoreGrpoBatch(sftItems);
+      assert.ok(sftScored.meanReward >= 0.85, `Expected SFT meanReward >= 0.85, got ${sftScored.meanReward} (passRate=${sftScored.passRate})`);
+
+      const chosenScored = scoreGrpoBatch(
+        datasets.dpo.map((p) => ({
+          promptSpec: { mode: p.metadata.mode },
+          completion: p.chosen,
+        }))
+      );
+      const rejectedScored = scoreGrpoBatch(
+        datasets.dpo.map((p) => ({
+          promptSpec: { mode: p.metadata.mode, world_context: { yard_bounds: { min: [2, 2], max: [26, 26] } } },
+          completion: p.rejected,
+        }))
+      );
+      assert.ok(
+        chosenScored.meanReward > rejectedScored.meanReward && rejectedScored.meanReward < 0,
+        `Expected chosen (${chosenScored.meanReward}) > rejected (${rejectedScored.meanReward}) < 0`
+      );
+
+      // Verify umbrella CLI --version & score --self-test
+      const verRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), '--version'], { encoding: 'utf8' });
+      assert.equal(verRun.status, 0);
+      assert.ok(verRun.stdout.includes('wishsmith-passport v'));
+
+      const scoreRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), 'score', '--self-test'], { encoding: 'utf8' });
+      assert.equal(scoreRun.status, 0, `score --self-test failed: ${scoreRun.stdout} ${scoreRun.stderr}`);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

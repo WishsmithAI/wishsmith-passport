@@ -10,6 +10,7 @@ export { TraceExporter } from './core/trace_exporter.mjs';
 export { inspectGlbBuffer, inspectGlbFile } from './core/glb_inspector.mjs';
 export { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from './core/mesh_exporter.mjs';
 export { VILLAGE_THEMES } from './protocol/coop_coordinator.mjs';
+export { extractJsonFromCompletion, scoreGrpoCompletion, scoreGrpoBatch } from './rlvr/grpo_reward.mjs';
 
 export {
   lay_foundation,

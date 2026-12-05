@@ -277,7 +277,10 @@ export class PassportRuntime {
       opId,
       blueprintId,
       skillName: label,
-      params: {},
+      params: {
+        ...(Array.isArray(ops) && ops.length > 0 ? { ops } : {}),
+        ...(Array.isArray(entities) && entities.length > 0 ? { entities } : {}),
+      },
       bounds: { min: [0, 0, 0], max: [0, 0, 0] },
       ops,
       entities,

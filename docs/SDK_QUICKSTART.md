@@ -1,0 +1,89 @@
+# Wishsmith Agent Passport — SDK & CLI Quickstart (`wishsmith.passport/1`)
+
+Get AI co-builders, 60 Hz race coaches, binary `.glb` / `.obj` exporters, and RLVR training pipelines running in under 60 seconds.
+
+---
+
+## 1. Unified Umbrella CLI (`bin/passport.mjs`)
+
+```bash
+node ./bin/passport.mjs --version
+node ./bin/passport.mjs serve --port 47812
+node ./bin/passport.mjs init /path/to/your-game-repo
+node ./bin/passport.mjs doctor --dir /path/to/your-game-repo --strict
+node ./bin/passport.mjs export --skill build_mansion --out ./mansion.glb
+node ./bin/passport.mjs export --theme medieval_keep --out ./medieval.glb
+node ./bin/passport.mjs rlvr --format all --out ./datasets
+node ./bin/passport.mjs score --self-test
+node ./bin/passport.mjs replay
+```
+
+---
+
+## 2. Node.js & TypeScript SDK (`src/index.mjs` + `types/index.d.ts`)
+
+```js
+import {
+  PassportRuntime,
+  exportWorldToGlb,
+  exportWorldToObj,
+  diffWorldStates,
+  scoreGrpoCompletion,
+} from 'wishsmith-passport';
+
+const rt = new PassportRuntime({ baseDir: './world_data', brainMode: 'local' });
+
+// 1. Safe co-building with mandatory SHA-256 pre_agent backup + DoubtKitGuard
+const buildRes = await rt.handlePrompt(
+  'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard'
+);
+
+// 2. Read-only world delta inspection without mutating backup manifest
+const prior = rt.backups.loadBackup(buildRes.backup_id);
+const diff = diffWorldStates(prior.world, rt.world);
+console.log(`Added ${diff.addedCount} blocks, entities:`, diff.entitiesAdded);
+
+// 3. Export grounded binary .glb (zero Draco, zero quantization, minY = 0.0)
+const { glbBuffer, stats } = exportWorldToGlb(rt.world, { objectName: 'player_mansion' });
+console.log(`GLB ready: ${stats.triangles} tris, ${stats.bytes} bytes`);
+
+// 4. Transactional 4-plot settlement + byte-identical undo
+const village = rt.coop.composeVillage({ theme: 'medieval_keep' });
+rt.rollback(village.pre_village_backup_id);
+```
+
+---
+
+## 3. Scoped 6-Tool MCP Server (`bin/passport-mcp.mjs`)
+
+```json
+{
+  "mcpServers": {
+    "wishsmith-passport": {
+      "command": "node",
+      "args": ["/path/to/wishsmith-passport/bin/passport-mcp.mjs"]
+    }
+  }
+}
+```
+
+Every MCP reply is guaranteed valid JSON `<= 24 KB` across all 6 tools (`passport_world_state`, `passport_list_skills`, `passport_execute_skill`, `passport_patch_blueprint`, `passport_rollback`, `passport_save_skill`).
+
+---
+
+## 4. Godot 4.4+ & Unity Integration
+
+1. Run `node ./bin/passport.mjs init /path/to/your-game` to install [`PassportClient.gd`](./../adapters/godot4/PassportClient.gd) or [`PassportClient.cs`](./../adapters/unity/PassportClient.cs) and a `wishsmith.passport_hook/1` `passport.json`.
+2. Run `node ./bin/passport.mjs doctor --dir /path/to/your-game --strict` to verify schema, Dual-Loop action dispatch, adapter presence, uncompressed GLBs, and code hygiene.
+
+---
+
+## 5. Unsloth SFT / DPO / GRPO Training Loop (`Wishsmith-GameCoder`)
+
+```bash
+# Export 212 canonical traces -> ChatML SFT (191), DPO (21), and GRPO (165) JSONL
+node ./bin/passport.mjs rlvr --format all --out ./datasets
+
+# Grade live rollout completions via stdin using DoubtKitGuard + 20-genre Sandbox
+cat rollouts.json | node ./bin/passport.mjs score
+```
