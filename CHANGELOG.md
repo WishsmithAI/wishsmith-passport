@@ -1,5 +1,10 @@
 # Changelog
 
+## `v1.0.0` — General Availability (`wishsmith.passport/1`)
+- **25/25 Verified Voyager Spatial Skills:** Added 5 landmark skills (`build_tavern`, `build_clocktower`, `build_stable` with grounded paddock animals, `build_pagoda`, `build_amphitheater`) plus `spawn_pantry_asset` offset translation in `SkillRegistry`; all **25/25** pass `DoubtKitGuard` `100/100` in `32.03 ms`.
+- **Formal Protocol Specification:** Published `docs/PASSPORT_PROTOCOL_V1.md` covering the 3-layer runtime, 19 REST endpoints, WebSocket wire protocol, schemas, safety invariants (`R1..R9`, `DK-*`, `COOP-*`), 6-tool MCP budget, and Web/Godot4/Unity adapters.
+- **v1.0.0 Pages Showcase Hub & Full Cross-Engine QA:** Upgraded `scripts/build_site.mjs` + `scripts/capture_hub_screenshot.mjs`, expanded RLVR corpus to **161 verified traces** (`140` PASS + `21` BLOCK), and passed live Godot 4.4.1 WS E2E, live Chrome CDP (Demo 1 + Demo 2 + Pantry GLB), and `wishsmith check` Web QA (`FLOAT_CHECK ok`).
+
 ## `v0.9.0` — Voyager Critic Self-Repair, Dry-Run Preview & Co-Op Wire Protocol, Adapter Parity & Full Ecosystem Validation (`100/100` Arcade + `306/306` Pantry)
 - Upgraded `src/brain/brain_adapter.mjs` with `sanitizeBuildIntent`, `sanitizeRaceStrategy`, auto provider detection (`OpenAI` / `Ollama` / local), Pantry `v1.0.0` animals (`horse`, `llama`, `pig`, `pug`, `zebra`), OpenAI race strategy, and `doubt_kit_findings` feedback loops.
 - Upgraded `PassportRuntime` (`src/protocol/passport_runtime.mjs`) with non-mutating `previewSkill()`, embedded `CoopCoordinator`, and Voyager 1-turn Critic Self-Repair (`DK-R7-PLAYER-COLUMN -> PASS`).

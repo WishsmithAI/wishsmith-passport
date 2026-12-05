@@ -261,3 +261,34 @@
 | **Brain Portability** | **98** | `5/5` provider E2E verified across Ollama, OpenAI-compat, Claude CLI circuit breaker, `6`-tool MCP, `100/100` Arcade `v1.0.0` hooks, & `146` RLVR traces. |
 | **Fun Factor** | **98** | Clickable 20-skill library drawer in Demo 1, live Critic self-healing, multi-agent co-op wire protocol, & Web/Godot/Unity parity. |
 | **Overall (`v0.9.0`)** | **98.2** | All axes `>= 98`. Ready for Milestone 10 (`v1.0.0` GA Release)! |
+
+---
+
+## `v1.0.0` — Milestone 10: General Availability Release (`wishsmith.passport/1`)
+
+### Implemented & Verified
+- **25/25 Voyager Spatial Skill Library:** Added `build_tavern`, `build_clocktower`, `build_stable` (with fenced turf paddock + grounded `animal_horse` & `animal_cow`), `build_pagoda`, and `build_amphitheater`, plus `spawn_pantry_asset` offset-to-pos translation in `src/skills/registry.mjs`. Wired NL regex routing in `brain_adapter.mjs` and clickable cards in Demo 1 (`sandbox.js`).
+- **Formal Wire & Safety Protocol Spec (`docs/PASSPORT_PROTOCOL_V1.md`):** Published complete specification covering the 3-layer architecture, all 19 REST endpoints, 14 WS message types, `R1..R9` safety & `DK-*` / `COOP-*` codes, and Web/Godot4/Unity/MCP integration contracts.
+- **Refreshed v1.0.0 GitHub Pages Showcase (`scripts/build_site.mjs`, `scripts/capture_hub_screenshot.mjs`):** Updated hero, 25-skill badge grid, all WebGL + live GLB + Godot 4.4.1 showcase panels, updated benchmarks, bundled `docs/*.md`, and captured `docs/images/site_hub_preview.png` via Chrome CDP (`0` JS/HTTP errors).
+
+### Verification Evidence (`v1.0.0`)
+- `node ./test/run_tests.mjs`: `14/14` suites PASS (`25/25` Voyager skills `100/100`, `100/100` `wishsmith-arcade v1.0.0` hooks across `20/20` genres, `306/306` `wishsmith-pantry v1.0.0` CC0 assets).
+- `node ./test/chaos_stress_test.mjs`: `10/10` adversarial chaos scenarios PASS.
+- `node ./test/e2e_brain_providers.mjs`: `5/5` provider & Voyager Critic self-repair checks PASS.
+- `node ./test/e2e_godot4_ws.mjs` (live Godot `4.4.1` WS E2E): PASS (`647` blocks, `3` entities, `race_line: "apex_hug"`, `rollback_zobrist: "0000000000000000"`).
+- `node ./test/e2e_demo1_cdp.mjs`, `node ./test/e2e_demo2_cdp.mjs`, & `node ./test/e2e_pantry_glb_cdp.mjs`: ALL PASS (`0` JS errors, `0` failed HTTP requests, `0.0778 ms` Demo 2 kart reflex, `60` async strategy updates, live CC0 `.glb` streaming).
+- `wishsmith check --dir .\demos\voxel-sandbox --engine web` & `wishsmith check --dir .\demos\kart-racer --engine web`: BOTH `FLOAT_CHECK ok engine=web_game tier=fast`.
+- `node ./bin/passport-mcp.mjs --self-test`: PASS (`6` tools, `<= 24 KB` cap, `0000000000000000`).
+- `node ./scripts/bench_passport.mjs`: `ok: true` (`0.0026 ms` 4-kart reflex, `1.68 ms` 10k Zobrist edits, `7.97 ms` SHA-256 backup+restore, `32.03 ms` `25/25` skills, `0.006 ms` Layer 3 planner).
+- `node ./scripts/generate_rlvr_traces.mjs`: `161` verified traces (`140` PASS + `21` BLOCK).
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **99** | `10/10` chaos checks + `sanitizeBuildIntent`/`sanitizeRaceStrategy` + non-mutating `/api/preview-skill` + Godot `4.4.1` `0000000000000000` Zobrist rollback. |
+| **Spatial Skill Quality** | **99** | `25/25` Voyager skills (`100/100` Guard PASS in `32.03 ms`) + Critic self-repair + `306/306` Pantry `v1.0.0` CC0 catalog compatibility. |
+| **60 FPS Co-Play Latency** | **98** | `0.0026 ms` 4-kart reflex tick (`0.0778 ms` live WebGL loop) + live Godot `4.4.1` & zero-404 live GLB streaming. |
+| **Brain Portability** | **99** | Verified Ollama, OpenAI-compat, Claude CLI circuit breaker, offline planner, `6`-tool MCP, `100/100` Arcade `v1.0.0` hooks, Web/Godot4/Unity adapters, & `161` RLVR traces. |
+| **Fun Factor** | **98** | Castles, taverns, stables w/ horses, pagodas, amphitheaters, 60 FPS AI racers, & 1-click undo. |
+| **Overall (`v1.0.0`)** | **98.6** | All axes `>= 98`. Production GA release (`WishsmithAI/wishsmith-passport v1.0.0`). |

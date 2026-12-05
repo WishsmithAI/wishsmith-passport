@@ -160,10 +160,13 @@ export class SkillRegistry {
       if (step.primitive && BUILTIN_PRIMITIVES[step.primitive]) {
         const p = { ...(step.args || {}) };
         if (Array.isArray(p.offset)) {
-          p.origin = [ox + p.offset[0], oy + (p.offset[1] || 0), oz + p.offset[2]];
+          const translated = [ox + p.offset[0], oy + (p.offset[1] || 0), oz + p.offset[2]];
+          p.origin = translated;
+          if (step.primitive === 'spawn_pantry_asset') p.pos = translated;
           delete p.offset;
         } else if (!p.origin) {
           p.origin = [ox, oy, oz];
+          if (step.primitive === 'spawn_pantry_asset' && !p.pos) p.pos = [ox, oy, oz];
         }
         const res = BUILTIN_PRIMITIVES[step.primitive]({ ...p, resolver: this.resolver });
         if (res.blocks) blocks.push(...res.blocks);

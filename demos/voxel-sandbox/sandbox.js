@@ -50,6 +50,11 @@
     { name: 'build_bakery', kind: 'community', description: 'Village brick-chimney bakery storefront.' },
     { name: 'build_water_well', kind: 'community', description: 'Stone village well under pitched canopy.' },
     { name: 'build_pier_dock', kind: 'community', description: 'Piled lakeside timber pier dock with lanterns.' },
+    { name: 'build_tavern', kind: 'community', description: 'Two-story timber village tavern with warm lanterns.' },
+    { name: 'build_clocktower', kind: 'community', description: 'Tall stone clocktower with 4 glass dials and spire.' },
+    { name: 'build_stable', kind: 'community', description: 'Timber horse stable with paddock and grounded livestock.' },
+    { name: 'build_pagoda', kind: 'community', description: 'Two-tier stepped wooden pagoda with lantern spire.' },
+    { name: 'build_amphitheater', kind: 'community', description: 'Open-air stepped stone amphitheater and stage.' },
   ];
 
   // World & visual state

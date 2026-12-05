@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Wishsmith Passport Performance Benchmark Harness (v0.4.0)
+ * Wishsmith Passport Performance Benchmark Harness (v1.0.0)
  * Measures Layer 1 reflex latency, Zobrist throughput, SHA-256 atomic backup/restore,
  * Layer 2 Voyager skill compilation + DoubtKitGuard, and Layer 3 intent planning.
  */

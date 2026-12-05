@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+/**
+ * Captures docs/images/site_hub_preview.png from the built site/ GitHub Pages bundle
+ * via headless Chrome CDP at 1280x720 with zero JS or HTTP errors.
+ */
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = resolve(fileURLToPath(import.meta.url), '..');
+const ROOT = resolve(__dirname, '..');
+const SITE_DIR = join(ROOT, 'site');
+
+const MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+  ].filter(Boolean);
+  for (const c of candidates) if (existsSync(c)) return c;
+  return null;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function getFreePort() {
+  const s = createServer();
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  const port = s.address().port;
+  await new Promise((r) => s.close(r));
+  return port;
+}
+
+async function waitForCdpWs(port, timeoutMs = 20000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/json/list`);
+      if (r.ok) {
+        const list = await r.json();
+        const page = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+        if (page) return page.webSocketDebuggerUrl;
+      }
+    } catch {}
+    await sleep(150);
+  }
+  throw new Error('Timed out waiting for Chrome CDP endpoint');
+}
+
+async function main() {
+  const chromeBin = findChrome();
+  assert.ok(chromeBin, 'Chrome/Edge binary required for site hub screenshot');
+  assert.ok(existsSync(join(SITE_DIR, 'index.html')), 'site/index.html missing; run build_site.mjs first');
+
+  const userDataDir = mkdtempSync(join(tmpdir(), 'passport-hub-shot-'));
+  const srv = createServer((req, res) => {
+    const cleanUrl = (req.url || '/').split('?')[0].split('#')[0].replace(/^\/+/, '');
+    const rel = cleanUrl || 'index.html';
+    const filePath = resolve(SITE_DIR, rel);
+    if (!filePath.startsWith(SITE_DIR) || !existsSync(filePath)) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+    const mime = MIME_MAP[extname(filePath).toLowerCase()] || 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': mime });
+    res.end(readFileSync(filePath));
+  });
+
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const httpPort = srv.address().port;
+  const cdpPort = await getFreePort();
+
+  const chrome = spawn(
+    chromeBin,
+    [
+      '--headless=new',
+      ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-setuid-sandbox'] : []),
+      `--remote-debugging-port=${cdpPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1280,720',
+      '--no-first-run',
+      '--no-default-browser-check',
+      'about:blank',
+    ],
+    { stdio: 'ignore' }
+  );
+
+  let ws = null;
+  try {
+    const wsUrl = await waitForCdpWs(cdpPort);
+    ws = new WebSocket(wsUrl);
+    await new Promise((res, rej) => {
+      ws.addEventListener('open', res, { once: true });
+      ws.addEventListener('error', rej, { once: true });
+    });
+
+    let msgId = 1;
+    const pending = new Map();
+    const jsErrors = [];
+    const failedHttp = [];
+
+    ws.addEventListener('message', (evt) => {
+      const data = JSON.parse(String(evt.data));
+      if (data.id && pending.has(data.id)) {
+        const { res, rej } = pending.get(data.id);
+        pending.delete(data.id);
+        if (data.error) rej(new Error(data.error.message));
+        else res(data.result || {});
+        return;
+      }
+      if (data.method === 'Runtime.exceptionThrown') {
+        jsErrors.push(data.params?.exceptionDetails?.text || 'JS error');
+      } else if (data.method === 'Network.responseReceived') {
+        const r = data.params?.response;
+        if (r && r.status >= 400 && !/favicon\.ico/i.test(r.url || '')) {
+          failedHttp.push(`${r.status} ${r.url}`);
+        }
+      }
+    });
+
+    const cdp = (method, params = {}) =>
+      new Promise((res, rej) => {
+        const id = msgId++;
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          rej(new Error(`CDP timeout: ${method}`));
+        }, 20000);
+        pending.set(id, {
+          res: (v) => { clearTimeout(timer); res(v); },
+          rej: (e) => { clearTimeout(timer); rej(e); },
+        });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+
+    await cdp('Page.enable');
+    await cdp('Runtime.enable');
+    await cdp('Network.enable');
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    await cdp('Page.navigate', { url: `http://127.0.0.1:${httpPort}/index.html` });
+    await sleep(800);
+
+    const outPath = join(ROOT, 'docs', 'images', 'site_hub_preview.png');
+    mkdirSync(join(ROOT, 'docs', 'images'), { recursive: true });
+    const shot = await cdp('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(outPath, Buffer.from(shot.data, 'base64'));
+
+    assert.deepEqual(jsErrors, [], `Hub JS errors: ${jsErrors.join('; ')}`);
+    assert.deepEqual(failedHttp, [], `Hub HTTP errors: ${failedHttp.join('; ')}`);
+    console.log(JSON.stringify({ ok: true, outPath }));
+  } finally {
+    if (ws) ws.close();
+    chrome.kill();
+    await new Promise((r) => srv.close(r));
+    await sleep(250);
+    try { rmSync(userDataDir, { recursive: true, force: true }); } catch {}
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
