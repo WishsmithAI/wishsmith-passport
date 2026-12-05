@@ -9,6 +9,9 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scoreGrpoBatch, scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
+import { PantryResolver } from '../src/core/pantry_resolver.mjs';
+import { SkillRegistry } from '../src/skills/registry.mjs';
+import { VILLAGE_THEMES } from '../src/protocol/coop_coordinator.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -34,7 +37,8 @@ Usage: wishsmith-passport <command> [options]
 Commands:
   serve    [--port 47812]               Start HTTP + WebSocket Passport server
   mcp                                   Run scoped 6-tool stdio JSON-RPC MCP server
-  init     <dir>                        Drop-in adapter + passport.json bootstrapper
+  init     <dir> [--ci]                 Drop-in adapter + passport.json (+ CI yml)
+  info                                  Print runtime capabilities JSON
   doctor   [--dir <dir>] [--strict]     Validate hooks, adapters & Godot 4 GLBs
   export   (--skill S | --theme T)      Export Voyager skill/settlement to .GLB or .OBJ
   rlvr     (--format all | --verify-all) Compile Unsloth SFT/DPO/GRPO datasets
@@ -123,6 +127,23 @@ if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
 }
 if (cmd === 'score') {
   handleScore(args.slice(1));
+  process.exit(0);
+}
+if (cmd === 'info') {
+  const pantry = new PantryResolver();
+  const registry = new SkillRegistry({ resolver: pantry });
+  const themes = Object.keys(VILLAGE_THEMES);
+  console.log(JSON.stringify({
+    ok: true,
+    schema: 'wishsmith.passport/1',
+    version: PKG_VERSION,
+    skills_count: registry.listSkills().length,
+    village_themes: themes,
+    village_themes_count: themes.length,
+    mcp_tools: 6,
+    pantry_count: pantry.assets.size,
+    adapters: ['web', 'godot4', 'unity'],
+  }, null, 2));
   process.exit(0);
 }
 

@@ -16,6 +16,7 @@
   const btnExportObj = document.getElementById('btn-export-obj');
   const btnExportGlb = document.getElementById('btn-export-glb');
   const btnVillageTheme = document.getElementById('btn-village-theme');
+  const btnWorldDiff = document.getElementById('btn-world-diff');
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
   const skillFilter = document.getElementById('skill-filter');
@@ -915,7 +916,11 @@
         if (msg.action === 'compose_village' && msg.ok) {
           if (msg.pre_village_backup_id) state.pendingRollbackId = msg.pre_village_backup_id;
           if (msg.zobrist_hash) state.zobrist = msg.zobrist_hash;
-          state.blueprints = (msg.results || []).map((r) => ({ id: r.blueprint_id, skill: r.skill }));
+          if (Array.isArray(msg.state?.blueprints) && msg.state.blueprints.length > 0) {
+            state.blueprints = msg.state.blueprints;
+          } else {
+            state.blueprints = (msg.results || []).map((r) => ({ id: r.blueprint_id, skill: r.skill }));
+          }
           setToast(`Village '${msg.theme}' built (${msg.plots_built} plots · ${msg.total_blocks} blocks)!`);
           updateHud();
         } else {
@@ -1132,6 +1137,12 @@
   }
   if (skillFilter) {
     skillFilter.addEventListener('input', () => renderSkillsDrawer());
+  }
+  if (btnWorldDiff) {
+    btnWorldDiff.addEventListener('click', async () => {
+      const d = await window.__PASSPORT_SANDBOX__.getWorldDiff();
+      setToast(`Diff vs backup: +${d.addedCount} / -${d.removedCount} / ~${d.changedCount} blocks`);
+    });
   }
 
   function exportBuildObj({ download = true } = {}) {
@@ -1624,10 +1635,11 @@
     composeVillage,
     exportBuildObj,
     exportBuildGlb,
-    getWorldDiff: async () => {
+    getWorldDiff: async (fromId = null) => {
       if (isLiveMode) {
         try {
-          const resp = await fetch('/api/diff?from=latest');
+          const targetId = fromId || state.pendingRollbackId || 'latest';
+          const resp = await fetch(`/api/diff?from=${encodeURIComponent(targetId)}`);
           if (resp.ok) return await resp.json();
         } catch {}
       }

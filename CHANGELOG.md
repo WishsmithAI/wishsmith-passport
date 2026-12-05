@@ -1,5 +1,11 @@
 # Changelog
 
+## `v2.3.0` — Resilient Godot 4 & Unity Adapters, 7-Stage Godot 4.4.1 `compose_village` E2E, `passport-init --ci`, `wishsmith-passport info` & `enchanted_sanctuary` CDP Proof
+- Upgraded `adapters/godot4/PassportClient.gd` (synced byte-identically to both `demos/godot4-voxel-sandbox` & `demos/godot4-kart-racer`) with opt-in `auto_reconnect`, `reconnect_interval_sec`, `request_state()`, and `state_received` signal; added `PatchBlueprintAsync` & `RequestStateAsync` to `adapters/unity/PassportClient.cs`.
+- Upgraded `test/e2e_godot4_ws.mjs` to a **7-Stage Live Headless Godot 4.4.1 WS E2E** verifying live `compose_village("enchanted_sanctuary")` (`4` plots, `464` blocks, `11` streamed entities) and atomic rollback to `0000000000000000`.
+- Added `--ci` workflow generator (`.github/workflows/passport-check.yml`) to `bin/passport-init.mjs` and structured JSON `wishsmith-passport info` to `bin/passport.mjs`.
+- Preserved full `state.blueprints` (exact AABB bounds) & entities in WS `compose_village` replies (`bin/passport-server.mjs`), updated `getWorldDiff()` + `#btn-world-diff` in Demo 1 to diff entire multi-plot settlements against `pre_village`, and certified `enchanted_sanctuary` + `#skill-filter` live in `test/e2e_coop_village_cdp.mjs` (`docs/images/demo1_enchanted_sanctuary.png`) and **Suite 26** (`26/26` suites PASS).
+
 ## `v2.2.0` — 40/40 Voyager Skills (5 Wildlife Sanctuaries), `enchanted_sanctuary` Theme, Exact Declarative AABB Bounds & Unified `wishsmith-pantry v1.3.0` (523/523) Certification
 - Expanded the Voyager Executable Spatial Skill Library from `35` to **`40/40` verified grounded skills** (`33` community + `7` built-in primitives) in `src/skills/community/`: `build_animal_sanctuary` (red panda, koala, capybara), `build_dragon_roost` (baby dragon dais), `build_koi_pond` (axolotl & rain frog), `build_beehive_apiary` (bee & fox), and `build_ice_igloo` (two arctic penguins), paired with NL routing in `src/brain/brain_adapter.mjs` and refreshed `demos/voxel-sandbox/offline_skills.js` (`65,765` bytes).
 - Fixed `SkillRegistry.compileDeclarativeSkill` (`src/skills/registry.mjs`) to compute tight exact 3D AABB bounds across generated blocks/entities (replacing hardcoded `+8`).

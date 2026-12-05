@@ -145,6 +145,17 @@ namespace Wishsmith.Passport
             return SendJsonAsync($"{{\"type\":\"compose_village\",\"theme\":\"{EscapeJson(theme)}\"}}");
         }
 
+        public Task PatchBlueprintAsync(string blueprintId, string patchJson = "{}")
+        {
+            var body = string.IsNullOrWhiteSpace(patchJson) ? "{}" : patchJson;
+            return SendJsonAsync($"{{\"type\":\"patch_blueprint\",\"blueprint_id\":\"{EscapeJson(blueprintId)}\",\"patch\":{body}}}");
+        }
+
+        public Task RequestStateAsync()
+        {
+            return SendJsonAsync("{\"type\":\"get_state\"}");
+        }
+
         public Task RequestRollbackAsync(string backupId = "latest")
         {
             return SendJsonAsync($"{{\"type\":\"rollback\",\"backup_id\":\"{EscapeJson(backupId)}\"}}");

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -1199,6 +1199,108 @@ async function main() {
             assert.equal(check.grounded_y0, true, `Not grounded: ${a.id}`);
           }
         }
+      }
+    });
+
+    await run('passport-init --ci, passport info, Godot/Unity adapter sync & MCP enchanted_sanctuary', async () => {
+      // 1. passport-init --ci generates GitHub Action workflow passing strict passport-doctor
+      const ciProj = join(tempRoot, 'ci_godot_proj');
+      mkdirSync(ciProj, { recursive: true });
+      writeFileSync(join(ciProj, 'project.godot'), 'config_version=5\n', 'utf8');
+      const initRes = initPassportInProject(ciProj, { engine: 'godot4', withCi: true });
+      assert.equal(initRes.ok, true);
+      assert.equal(initRes.withCi, true);
+      const wfPath = join(ciProj, '.github', 'workflows', 'passport-check.yml');
+      assert.equal(existsSync(wfPath), true, 'Missing generated passport-check.yml workflow');
+      const wfText = readFileSync(wfPath, 'utf8');
+      assert.ok(wfText.includes('wishsmith-passport-doctor --dir . --strict'));
+      const docRes = await diagnoseProject(ciProj, { strict: true });
+      assert.equal(docRes.ok, true, `Doctor failed on --ci project: ${JSON.stringify(docRes)}`);
+
+      // 2. wishsmith-passport info CLI command
+      const infoRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), 'info'], { encoding: 'utf8' });
+      assert.equal(infoRun.status, 0, `passport info failed: ${infoRun.stderr}`);
+      const info = JSON.parse(infoRun.stdout);
+      assert.equal(info.ok, true);
+      assert.equal(info.skills_count, 40);
+      assert.equal(info.village_themes_count, 4);
+      assert.equal(info.mcp_tools, 6);
+
+      // 3. Godot 4 & Unity adapter parity + exact byte-sync across demos
+      const gdAdapter = readFileSync(join(ROOT, 'adapters', 'godot4', 'PassportClient.gd'), 'utf8');
+      for (const rel of ['auto_reconnect', 'request_state', 'compose_village', 'state_received']) {
+        assert.ok(gdAdapter.includes(rel), `Missing '${rel}' in adapters/godot4/PassportClient.gd`);
+      }
+      for (const demoName of ['godot4-voxel-sandbox', 'godot4-kart-racer']) {
+        const synced = readFileSync(join(ROOT, 'demos', demoName, 'scripts', 'PassportClient.gd'), 'utf8');
+        assert.equal(synced, gdAdapter, `Out-of-sync PassportClient.gd in demos/${demoName}`);
+      }
+      const csAdapter = readFileSync(join(ROOT, 'adapters', 'unity', 'PassportClient.cs'), 'utf8');
+      for (const sym of ['ComposeVillageAsync', 'PatchBlueprintAsync', 'RequestStateAsync']) {
+        assert.ok(csAdapter.includes(sym), `Missing '${sym}' in adapters/unity/PassportClient.cs`);
+      }
+
+      // 4. 6-tool stdio MCP compose_village + rollback <= 24 KB
+      const mcpBase = join(tempRoot, 'mcp_v230');
+      mkdirSync(mcpBase, { recursive: true });
+      const child = spawn(process.execPath, [join(ROOT, 'bin', 'passport-mcp.mjs')], {
+        env: { ...process.env, PASSPORT_BASE_DIR: mcpBase },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      try {
+        let nextId = 1;
+        const pending = new Map();
+        let buf = '';
+        child.stdout.on('data', (chunk) => {
+          buf += String(chunk);
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            const msg = JSON.parse(line);
+            if (msg.id && pending.has(msg.id)) {
+              const p = pending.get(msg.id);
+              pending.delete(msg.id);
+              p.res(msg);
+            }
+          }
+        });
+        const rpc = (method, params = {}) =>
+          new Promise((res, rej) => {
+            const id = nextId++;
+            const timer = setTimeout(() => rej(new Error(`MCP timeout: ${method}`)), 10000);
+            pending.set(id, {
+              res: (v) => { clearTimeout(timer); res(v); },
+              rej,
+            });
+            child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+          });
+
+        await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'suite26', version: '1.0' } });
+        const builtRaw = (
+          await rpc('tools/call', {
+            name: 'passport_execute_skill',
+            arguments: { prompt: 'Compose an enchanted sanctuary village' },
+          })
+        ).result.content[0].text;
+        assert.ok(Buffer.byteLength(builtRaw, 'utf8') <= 24 * 1024, 'MCP compose_village payload exceeded 24 KB');
+        const built = JSON.parse(builtRaw);
+        assert.equal(built.ok, true);
+        assert.equal(built.theme, 'enchanted_sanctuary');
+        assert.equal(built.plots_built, 4);
+
+        const rbRaw = (
+          await rpc('tools/call', {
+            name: 'passport_rollback',
+            arguments: { backup_id: built.pre_village_backup_id },
+          })
+        ).result.content[0].text;
+        const rb = JSON.parse(rbRaw);
+        assert.equal(rb.ok, true);
+        assert.equal(rb.zobrist_hash, '0000000000000000');
+      } finally {
+        child.kill();
       }
     });
 

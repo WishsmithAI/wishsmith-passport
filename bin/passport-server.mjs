@@ -448,7 +448,13 @@ export async function startPassportServer(options = {}) {
             theme: msg.theme || 'cozy_meadow',
             plots: msg.plots || null,
           });
-          wsHub.sendJson(socket, { type: 'coop_result', action: 'compose_village', request_id: msg.request_id || null, ...result });
+          wsHub.sendJson(socket, {
+            type: 'coop_result',
+            action: 'compose_village',
+            request_id: msg.request_id || null,
+            ...result,
+            ...(result.ok ? { state: runtime.getState() } : {}),
+          });
         } else if (msg.type === 'patch_blueprint') {
           const result = runtime.patchBlueprint(msg.blueprint_id, msg.patch || {}, {
             userPrompt: msg.user_prompt || '',

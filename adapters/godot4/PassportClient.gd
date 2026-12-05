@@ -15,12 +15,16 @@ signal race_strategy_received(strategy: Dictionary)
 signal guard_blocked(findings: Array)
 signal preview_received(result: Dictionary)
 signal coop_result_received(result: Dictionary)
+signal state_received(state: Dictionary)
 
 @export var ws_url: String = "ws://127.0.0.1:47812/"
 @export var auto_connect: bool = false
+@export var auto_reconnect: bool = false
+@export var reconnect_interval_sec: float = 2.5
 
 var _peer: WebSocketPeer = WebSocketPeer.new()
 var _connected: bool = false
+var _reconnect_accum: float = 0.0
 
 func _ready() -> void:
 	if auto_connect:
@@ -37,17 +41,23 @@ func disconnect_passport() -> void:
 	_peer.close()
 	_connected = false
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var state: int = _peer.get_ready_state()
 	if state == WebSocketPeer.STATE_CLOSED:
 		if _connected:
 			_connected = false
 			passport_disconnected.emit()
+		if auto_reconnect:
+			_reconnect_accum += delta
+			if _reconnect_accum >= reconnect_interval_sec:
+				_reconnect_accum = 0.0
+				connect_passport(ws_url)
 		return
 
 	_peer.poll()
 	state = _peer.get_ready_state()
 	if state == WebSocketPeer.STATE_OPEN:
+		_reconnect_accum = 0.0
 		if not _connected:
 			_connected = true
 		while _peer.get_available_packet_count() > 0:
@@ -82,6 +92,8 @@ func _handle_packet(raw: String) -> void:
 			preview_received.emit(msg)
 		"coop_result":
 			coop_result_received.emit(msg)
+		"state":
+			state_received.emit(msg.get("state", msg))
 
 func preview_skill(skill: String, params: Dictionary = {}) -> void:
 	_send_json({
@@ -135,6 +147,11 @@ func compose_village(theme: String = "cozy_meadow") -> void:
 	_send_json({
 		"type": "compose_village",
 		"theme": theme,
+	})
+
+func request_state() -> void:
+	_send_json({
+		"type": "get_state",
 	})
 
 func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) -> void:

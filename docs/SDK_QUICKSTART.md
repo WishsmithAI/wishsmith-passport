@@ -8,8 +8,9 @@ Get AI co-builders, 60 Hz race coaches, binary `.glb` / `.obj` exporters, and RL
 
 ```bash
 node ./bin/passport.mjs --version
+node ./bin/passport.mjs info
 node ./bin/passport.mjs serve --port 47812
-node ./bin/passport.mjs init /path/to/your-game-repo
+node ./bin/passport.mjs init /path/to/your-game-repo --ci
 node ./bin/passport.mjs doctor --dir /path/to/your-game-repo --strict
 node ./bin/passport.mjs export --skill build_mansion --out ./mansion.glb
 node ./bin/passport.mjs export --theme medieval_keep --out ./medieval.glb

@@ -188,6 +188,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_forged_mit_animals.png" alt="Live Forged MIT WebP PBR Animals" /><strong>6. MIT Forge Batch 1 (WebP PBR .glb)</strong><span>Live 512x512 Cycles-baked UV WebP cows, koala, axolotl, red panda, baby dragon &amp; rain frog.</span></div>
       <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>7. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
       <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>8. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
+      <div class="card"><img src="./images/demo1_enchanted_sanctuary.png" alt="4-Plot Enchanted Sanctuary Village" /><strong>9. Enchanted Sanctuary (40 Skills)</strong><span>Animal Sanctuary, Dragon Roost, Koi Pond &amp; Bee Apiary with exact AABB wireframes &amp; World Diff.</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>
@@ -225,8 +226,9 @@ export function buildSite() {
     </table>
 
     <h2>One-Command Bootstrapper, Doctor, Skill-to-GLB Exporter &amp; 6-Tool MCP Config</h2>
-    <pre>node ./bin/passport-init.mjs /path/to/your-game-repo     # Godot 4.4+ / HTML5 / Unity
-node ./bin/passport-doctor.mjs /path/to/your-game-repo   # Verify hook, dispatch, adapter &amp; GLBs
+    <pre>node ./bin/passport.mjs info                                 # Print skills, themes &amp; adapters JSON
+node ./bin/passport-init.mjs /path/to/your-game-repo --ci    # Godot 4.4+ / HTML5 / Unity + CI yml
+node ./bin/passport-doctor.mjs /path/to/your-game-repo       # Verify hook, dispatch, adapter &amp; GLBs
 node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 40/40 Voyager skills to Godot 4 .GLB
 node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Export 4-building village GLB
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets      # Compile Unsloth SFT/DPO/GRPO JSONL

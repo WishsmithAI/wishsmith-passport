@@ -110,10 +110,11 @@ node ./scripts/build_site.mjs
 Drop `wishsmith.passport/1` into ANY existing **Godot 4.4+**, **HTML5/Web**, or **Unity** repo in one command, verify with `passport-doctor`, and batch-export any Voyager skill to grounded Godot 4.4+ binary `.glb` or `.obj`:
 
 ```bash
-node ./bin/passport-init.mjs /path/to/your-game-repo
-node ./bin/passport-doctor.mjs /path/to/your-game-repo
+node ./bin/passport.mjs info
+node ./bin/passport-init.mjs /path/to/your-game-repo --ci
+node ./bin/passport-doctor.mjs /path/to/your-game-repo --strict
 node ./bin/passport-export.mjs --skill build_mansion --out ./mansion.glb
-node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval_village.glb
+node ./bin/passport-export.mjs --theme enchanted_sanctuary --out ./sanctuary_village.glb
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets
 node ./bin/passport.mjs score --self-test
 node ./bin/passport.mjs eval --mode local --markdown

@@ -24,7 +24,7 @@ export function detectEngine(targetDir) {
   return 'web';
 }
 
-export function initPassportInProject(targetDir, { engine = 'auto', genre = 'world_builder', dryRun = false } = {}) {
+export function initPassportInProject(targetDir, { engine = 'auto', genre = 'world_builder', dryRun = false, withCi = false } = {}) {
   const absTarget = resolve(targetDir);
   if (!existsSync(absTarget)) {
     throw new Error(`Target game directory does not exist: ${absTarget}`);
@@ -96,24 +96,58 @@ export function initPassportInProject(targetDir, { engine = 'auto', genre = 'wor
   if (!dryRun) writeFileSync(mcpPath, `${JSON.stringify(mcpConfig, null, 2)}\n`, 'utf8');
   actionsWritten.push({ type: 'mcp_config', path: mcpPath });
 
+  // 4. Optional GitHub Actions CI workflow (--ci)
+  if (withCi) {
+    const wfDir = join(absTarget, '.github', 'workflows');
+    const ciPath = join(wfDir, 'passport-check.yml');
+    const ciYml = [
+      'name: Wishsmith Passport Verification',
+      '',
+      'on:',
+      '  push:',
+      '    branches: [main]',
+      '  pull_request:',
+      '    branches: [main]',
+      '',
+      'jobs:',
+      '  passport-doctor:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - uses: actions/checkout@v4',
+      '      - uses: actions/setup-node@v4',
+      '        with:',
+      "          node-version: '22'",
+      '      - name: Run Wishsmith Passport Doctor',
+      '        run: npx -y wishsmith-passport-doctor --dir . --strict',
+      '',
+    ].join('\n');
+    if (!dryRun) {
+      mkdirSync(wfDir, { recursive: true });
+      writeFileSync(ciPath, ciYml, 'utf8');
+    }
+    actionsWritten.push({ type: 'ci_workflow', path: ciPath });
+  }
+
   return {
     ok: true,
     targetDir: absTarget,
     engine: resolvedEngine,
     genre,
+    withCi,
     dryRun,
     written: actionsWritten,
   };
 }
 
 function parseCli(argv) {
-  const out = { target: '.', engine: 'auto', genre: 'world_builder', dryRun: false };
+  const out = { target: '.', engine: 'auto', genre: 'world_builder', dryRun: false, withCi: false };
   const positional = [];
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--engine' && argv[i + 1]) out.engine = argv[++i];
     else if (a === '--genre' && argv[i + 1]) out.genre = argv[++i];
     else if (a === '--dry-run') out.dryRun = true;
+    else if (a === '--ci') out.withCi = true;
     else if (!a.startsWith('-')) positional.push(a);
   }
   if (positional[0]) out.target = positional[0];

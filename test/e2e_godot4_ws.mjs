@@ -56,6 +56,9 @@ var connected_ok: bool = false
 var preview_ok: bool = false
 var build_ok: bool = false
 var coop_guard_code: String = ""
+var village_plots: int = 0
+var village_blocks: int = 0
+var village_rollback_zobrist: String = ""
 
 func _initialize() -> void:
 	start_ms = Time.get_ticks_msec()
@@ -98,10 +101,14 @@ func _on_built(res: Dictionary) -> void:
 		client.request_rollback("latest")
 
 func _on_rollback(snap: Dictionary) -> void:
-	rollback_zobrist = str(snap.get("zobrist_hash", ""))
+	var z: String = str(snap.get("zobrist_hash", ""))
 	if stage == 3:
+		rollback_zobrist = z
 		stage = 4
 		client.coop_register("gd_mason", {"min": [4, 4], "max": [24, 24]})
+	elif stage == 8:
+		village_rollback_zobrist = z
+		_finish(true, "")
 
 func _on_coop(res: Dictionary) -> void:
 	var act: String = str(res.get("action", ""))
@@ -121,11 +128,19 @@ func _on_coop(res: Dictionary) -> void:
 			"next_curve": 0.42,
 			"boost_charge": 0.8
 		})
+	elif act == "compose_village" and stage == 7:
+		village_plots = int(res.get("plots_built", 0))
+		village_blocks = int(res.get("total_blocks", 0))
+		var pre_backup: String = str(res.get("pre_village_backup_id", "latest"))
+		stage = 8
+		client.request_rollback(pre_backup)
 
 func _on_race(msg: Dictionary) -> void:
 	var strat: Dictionary = msg.get("strategy", {})
 	race_line = str(strat.get("line", ""))
-	_finish(true, "")
+	if stage == 6:
+		stage = 7
+		client.compose_village("enchanted_sanctuary")
 
 func _process(_delta: float) -> bool:
 	if Time.get_ticks_msec() - start_ms > 10000:
@@ -145,7 +160,10 @@ func _finish(ok: bool, err: String) -> void:
 		"entities_received": entities_received,
 		"rollback_zobrist": rollback_zobrist,
 		"coop_guard_code": coop_guard_code,
-		"race_line": race_line
+		"race_line": race_line,
+		"village_plots": village_plots,
+		"village_blocks": village_blocks,
+		"village_rollback_zobrist": village_rollback_zobrist
 	}))
 	f.close()
 	quit(0 if ok else 1)
@@ -178,10 +196,13 @@ func _finish(ok: bool, err: String) -> void:
     assert.equal(out.preview_ok, true);
     assert.equal(out.build_ok, true);
     assert.ok(out.blocks_received >= 600, `Expected >= 600 blocks, got ${out.blocks_received}`);
-    assert.equal(out.entities_received, 3);
+    assert.equal(out.entities_received, 11);
     assert.equal(out.rollback_zobrist, '0000000000000000');
     assert.equal(out.coop_guard_code, 'COOP-R2-YARD-VIOLATION');
     assert.equal(out.race_line, 'apex_hug');
+    assert.equal(out.village_plots, 4);
+    assert.ok(out.village_blocks > 350, `Expected >350 village blocks, got ${out.village_blocks}`);
+    assert.equal(out.village_rollback_zobrist, '0000000000000000');
 
     console.log(JSON.stringify(out));
   } finally {

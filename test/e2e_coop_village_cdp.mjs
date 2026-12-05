@@ -137,7 +137,7 @@ async function main() {
         ws.send(JSON.stringify({ id, method, params }));
       });
 
-    const evalJs = async (expression) => (await cdp('Runtime.evaluate', { expression, returnByValue: true })).result?.value;
+    const evalJs = async (expression) => (await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
 
     const waitIdle = async (condExpr = 'true') => {
       for (let i = 0; i < 100; i++) {
@@ -229,6 +229,38 @@ async function main() {
     const stVillageRestored = await waitIdle('s.blockCount === 0');
     assert.equal(stVillageRestored.zobrist, '0000000000000000');
 
+    // 5. Filter 40-skill drawer by 'koi', compose 'enchanted_sanctuary', inspect world diff & undo
+    const filterInfo = await evalJs(`(() => {
+      document.getElementById('btn-skills').click();
+      const inp = document.getElementById('skill-filter');
+      inp.value = 'koi';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      const rows = [...document.querySelectorAll('#skills-list .skill-row')].map((n) => n.textContent);
+      inp.value = '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('btn-skills').click();
+      return { count: rows.length, text: rows[0] || '' };
+    })()`);
+    assert.equal(filterInfo.count, 1, `Expected 1 filtered skill for 'koi', got ${JSON.stringify(filterInfo)}`);
+    assert.ok(filterInfo.text.includes('build_koi_pond'), `Expected build_koi_pond match, got ${filterInfo.text}`);
+
+    await evalJs(`window.__PASSPORT_SANDBOX__.composeVillage('enchanted_sanctuary')`);
+    const stSanctuary = await waitIdle('s.blueprints.length === 4 && s.blockCount > 350 && s.entityCount >= 6 && s.pendingOps === 0', 12000);
+    await evalJs('window.__PASSPORT_SANDBOX__.setCameraAngle(0.36, 0.44, 48);');
+    await sleep(400);
+    const sanctuaryDiff = await evalJs(`window.__PASSPORT_SANDBOX__.getWorldDiff()`);
+    assert.equal(sanctuaryDiff.ok, true);
+    assert.ok(sanctuaryDiff.addedCount > 350, `Expected >350 added sanctuary blocks, got ${sanctuaryDiff.addedCount}`);
+    assert.equal(sanctuaryDiff.removedCount, 0);
+
+    const sanctuaryShot = await cdp('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(imgDir, 'demo1_enchanted_sanctuary.png'), Buffer.from(sanctuaryShot.data, 'base64'));
+
+    await evalJs(`document.getElementById('btn-undo').click()`);
+    await sleep(350);
+    const stSanctuaryRestored = await waitIdle('s.blockCount === 0');
+    assert.equal(stSanctuaryRestored.zobrist, '0000000000000000');
+
     assert.deepEqual(jsErrors, [], `Unexpected JS errors: ${jsErrors.join('; ')}`);
     assert.deepEqual(failedHttp, [], `Unexpected failed HTTP requests: ${failedHttp.join('; ')}`);
 
@@ -241,7 +273,11 @@ async function main() {
         medievalPlots: stVillage.blueprints.length,
         medievalBlocks: stVillage.blockCount,
         medievalGlbTriangles: villageGlb.triangles,
-        restoredZobrist: stVillageRestored.zobrist,
+        sanctuaryPlots: stSanctuary.blueprints.length,
+        sanctuaryBlocks: stSanctuary.blockCount,
+        sanctuaryEntities: stSanctuary.entityCount,
+        sanctuaryDiffAdded: sanctuaryDiff.addedCount,
+        restoredZobrist: stSanctuaryRestored.zobrist,
       })
     );
   } finally {
