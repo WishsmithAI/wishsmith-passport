@@ -26,6 +26,8 @@ jobs:
         run: node ./scripts/bench_passport.mjs
       - name: Verify RLVR trace factory
         run: node ./scripts/generate_rlvr_traces.mjs
+      - name: Audit & replay RLVR trajectory corpus
+        run: node ./bin/passport-replay.mjs
       - name: Build static showcase site
         run: node ./scripts/build_site.mjs
       - name: Public repo cleanliness gate

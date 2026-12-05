@@ -16,6 +16,7 @@ const MAT_COLORS := {
 	9: Color("#ddb892"), # porch_plank
 	10: Color("#9e3b33"), # chimney_brick
 	11: Color("#ffd166"), # lantern
+	12: Color("#525e66"), # slate_roof
 }
 
 var player: CharacterBody3D

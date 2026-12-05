@@ -30,6 +30,7 @@ import { PassportClient } from '../adapters/web/passport-client.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { CoopCoordinator } from '../src/protocol/coop_coordinator.mjs';
 import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
+import { auditTraceFile } from '../bin/passport-replay.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -503,6 +504,20 @@ async function main() {
         client.close();
         await srv.close();
       }
+    });
+
+    await run('passport-replay audits & deterministically replays RLVR corpus and rejects corrupted JSONL', () => {
+      const report = auditTraceFile(join(ROOT, 'traces', 'passport_traces.jsonl'), { replay: true });
+      assert.equal(report.ok, true, `Trace audit failed: ${JSON.stringify(report.schema_errors.concat(report.replay_failures))}`);
+      assert.ok(report.total >= 150, `Expected >= 150 traces, got ${report.total}`);
+      assert.ok(report.replay_verified >= 20, `Expected >= 20 replayed skills, got ${report.replay_verified}`);
+      assert.equal(report.replay_failures.length, 0);
+
+      const badPath = join(tempRoot, 'corrupt_traces.jsonl');
+      writeFileSync(badPath, '{"schema":"wrong/0"}\n{not valid json\n', 'utf8');
+      const badReport = auditTraceFile(badPath, { replay: false });
+      assert.equal(badReport.ok, false);
+      assert.ok(badReport.schema_errors.length >= 2);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

@@ -59,13 +59,14 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
 Prerequisites: **Node.js 22+** (built-in `WebSocket`, `fetch`, `crypto`, `http`), **Chrome/Edge** for headless web E2E, and optional **Godot 4.4.1** for native GDScript WS verification.
 
 ```bash
-# 1. Run unit & integration suites (14 suites), 10-scenario chaos suite, & brain provider E2E (5 checks)
+# 1. Run unit & integration suites (15 suites incl. trace replay), 10-scenario chaos suite, & brain provider E2E (5 checks)
 node ./test/run_tests.mjs
 node ./test/chaos_stress_test.mjs
 node ./test/e2e_brain_providers.mjs
 
-# 2. Verify the 6-tool stdio MCP server (initialize -> tools/list -> build -> patch -> rollback)
+# 2. Verify the 6-tool stdio MCP server & deterministically audit/replay the 161-trace RLVR corpus
 node ./bin/passport-mcp.mjs --self-test
+node ./bin/passport-replay.mjs
 
 # 3. Run live Chrome CDP E2E (Demo 1 + Demo 2 + Pantry GLB) and live Godot 4.4.1 WebSocket E2E
 node ./test/e2e_demo1_cdp.mjs

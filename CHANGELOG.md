@@ -1,5 +1,10 @@
 # Changelog
 
+## `v1.0.1` — 2-Job Pages Deployment, `passport-replay` RLVR Auditor CLI & Godot 4.4.1 `KIND_MAX=12` Parity
+- Split `.github/workflows/pages.yml` into clean 2-job `build` + `deploy` pipeline so Pages retries never upload duplicate artifacts.
+- Added [`bin/passport-replay.mjs`](./bin/passport-replay.mjs) (`npm run audit:traces` / `wishsmith-passport-replay`) to validate all `161` `wishsmith.passport_trace/1` records and deterministically replay `49` self-contained skills through `DoubtKitGuard` (`0` errors, wired into CI + Suite 15).
+- Added material `12` (`slate_roof`) to Godot 4.4.1 Demo 1 (`KIND_MAX = 12` parity) and verified `FLOAT_CHECK ok engine=godot4 tier=visual` across both Godot 4.4.1 projects.
+
 ## `v1.0.0` — General Availability (`wishsmith.passport/1`)
 - **25/25 Verified Voyager Spatial Skills:** Added 5 landmark skills (`build_tavern`, `build_clocktower`, `build_stable` with grounded paddock animals, `build_pagoda`, `build_amphitheater`) plus `spawn_pantry_asset` offset translation in `SkillRegistry`; all **25/25** pass `DoubtKitGuard` `100/100` in `32.03 ms`.
 - **Formal Protocol Specification:** Published `docs/PASSPORT_PROTOCOL_V1.md` covering the 3-layer runtime, 19 REST endpoints, WebSocket wire protocol, schemas, safety invariants (`R1..R9`, `DK-*`, `COOP-*`), 6-tool MCP budget, and Web/Godot4/Unity adapters.

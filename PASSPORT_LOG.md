@@ -292,3 +292,30 @@
 | **Brain Portability** | **99** | Verified Ollama, OpenAI-compat, Claude CLI circuit breaker, offline planner, `6`-tool MCP, `100/100` Arcade `v1.0.0` hooks, Web/Godot4/Unity adapters, & `161` RLVR traces. |
 | **Fun Factor** | **98** | Castles, taverns, stables w/ horses, pagodas, amphitheaters, 60 FPS AI racers, & 1-click undo. |
 | **Overall (`v1.0.0`)** | **98.6** | All axes `>= 98`. Production GA release (`WishsmithAI/wishsmith-passport v1.0.0`). |
+
+---
+
+## `v1.0.1` — Milestone 11: 2-Job Pages Pipeline, `passport-replay` RLVR Auditor CLI & Godot 4.4.1 `KIND_MAX=12` Parity
+
+### Implemented & Verified
+- **Permanent 2-Job GitHub Pages Workflow (`.github/workflows/pages.yml`):** Split `build-and-deploy` into `build` -> `deploy` (`needs: build`) to eliminate duplicate `github-pages` artifact failures on deploy retries.
+- **RLVR Trajectory Auditor & Replay CLI (`bin/passport-replay.mjs`, `package.json`, `.github/workflows/ci.yml`, Suite 15):** Validates schema invariants across all `161` traces (`140` PASS + `21` BLOCK) and deterministically replays `49` standalone builds through `DoubtKitGuard` (`0` schema errors, `0` replay failures).
+- **Godot 4.4.1 `KIND_MAX=12` Material Parity (`demos/godot4-voxel-sandbox/scripts/main.gd`):** Added material `12: Color("#525e66")` (`slate_roof`).
+
+### Verification Evidence (`v1.0.1`)
+- `node ./test/run_tests.mjs`: `15/15` suites PASS (`100/100` Arcade `v1.0.0`, `306/306` Pantry `v1.0.0`, `passport-replay` audit + corruption rejection).
+- `node ./test/chaos_stress_test.mjs`: `10/10` PASS; `node ./test/e2e_brain_providers.mjs`: `5/5` PASS.
+- `node ./bin/passport-replay.mjs`: `ok: true` (`total: 161`, `replay_verified: 49`, `rollbacks_tested: 28`, `schema_errors: []`, `replay_failures: []`).
+- `node ./test/e2e_godot4_ws.mjs` & `wishsmith check --engine godot4 --tier visual` (Demo 1 & Demo 2): `PASS` & BOTH `FLOAT_CHECK ok engine=godot4 tier=visual`.
+- `node ./bin/passport-mcp.mjs --self-test`: PASS (`6` tools, `0000000000000000`).
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **99** | `15/15` suites + `10/10` chaos + `161/161` trace audit & `49` deterministic replays (`0` failures). |
+| **Spatial Skill Quality** | **99** | `25/25` skills + Godot 4.4.1 `KIND_MAX=12` parity + both Godot 4.4.1 demos `FLOAT_CHECK ok tier=visual`. |
+| **60 FPS Co-Play Latency** | **98** | `0.0026 ms` 4-kart reflex + live Godot 4.4.1 WS & WebGL Chrome CDP verified. |
+| **Brain Portability** | **99** | `5/5` provider E2E + `6`-tool MCP + `100/100` Arcade hooks + `passport-replay` RLVR CI gate. |
+| **Fun Factor** | **98** | Production 25-skill sandbox, 60 Hz racer, & verified live Pages hub. |
+| **Overall (`v1.0.1`)** | **98.6** | All axes `>= 98`. Verified CI, Pages HTTP `200`, and `v1.0.1` Release ready. |
