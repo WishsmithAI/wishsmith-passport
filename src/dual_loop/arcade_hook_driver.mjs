@@ -342,6 +342,65 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
     };
   }
 
+  if (genre === 'snake_garden') {
+    const fd = telemetry.food_delta || [1, 0];
+    const desired = Math.abs(fd[0]) >= Math.abs(fd[1])
+      ? (fd[0] >= 0 ? 'turn_right' : 'turn_left')
+      : (fd[1] >= 0 ? 'turn_down' : 'turn_up');
+    const action = allowed.has(desired) ? desired : hook.allowed_actions[0];
+    return { ok: true, game_id: hook.game_id, genre, action };
+  }
+
+  if (genre === 'breakout_paddle') {
+    const action = telemetry.ball_stuck && allowed.has('launch_ball')
+      ? 'launch_ball'
+      : allowed.has('move_paddle_x')
+      ? 'move_paddle_x'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      target_x: Number(telemetry.ball_x ?? 0),
+      ...(allowed.has('chat_callout') ? { callout: 'Tracking the rebound angle!' } : {}),
+    };
+  }
+
+  if (genre === 'dodge_meteor') {
+    const action = Number(telemetry.meteor_dist ?? 5) < 2.5 && allowed.has('dash_evade')
+      ? 'dash_evade'
+      : telemetry.star_near && allowed.has('grab_star')
+      ? 'grab_star'
+      : allowed.has('move_vector')
+      ? 'move_vector'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      move_vector: telemetry.safe_dir || [0.7, 0, -0.7],
+      ...(allowed.has('chat_callout') ? { callout: 'Dodging the incoming meteor shower!' } : {}),
+    };
+  }
+
+  if (genre === 'memory_match') {
+    const action = telemetry.on_target_card && allowed.has('flip_card')
+      ? 'flip_card'
+      : allowed.has('move_cursor')
+      ? 'move_cursor'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      card_index: Number(telemetry.target_card_index ?? 0),
+      ...(allowed.has('chat_callout') ? { callout: 'Found a matching pair!' } : {}),
+    };
+  }
+
   return {
     ok: true,
     game_id: hook.game_id,

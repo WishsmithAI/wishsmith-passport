@@ -13,9 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Run unit and integration tests
         run: node ./test/run_tests.mjs
+      - name: Run 10-scenario adversarial chaos stress suite
+        run: node ./test/chaos_stress_test.mjs
       - name: Verify 6-tool stdio MCP server
         run: node ./bin/passport-mcp.mjs --self-test
       - name: Run runtime benchmarks
@@ -24,3 +26,9 @@ jobs:
         run: node ./scripts/generate_rlvr_traces.mjs
       - name: Build static showcase site
         run: node ./scripts/build_site.mjs
+      - name: Public repo cleanliness gate
+        run: |
+          if grep -rnE "C:\\\\Users\\\\|\\beval\\s*\\(|new Function\\s*\\(" bin src adapters demos scripts test; then
+            echo "Cleanliness check failed"
+            exit 1
+          fi

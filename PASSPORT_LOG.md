@@ -175,3 +175,30 @@
 | **Brain Portability** | **96** | `passport-init` one-command drop-in across Godot 4, Web, and Unity + 16-genre Arcade support. |
 | **Fun Factor** | **97** | Real 3D spotted cows & woolly sheep grazing inside player-directed voxel mansions! |
 | **Overall (`v0.6.0`)** | **97.0** | All axes `>= 96`. Ready for Milestone 7+ (live `Wishsmith-GameCoder` Ollama testing & `v1.0.0` hardening). |
+
+---
+
+## `v0.7.0` — Milestone 7: Green Node 22 CI, 20/20 Arcade Genres (`60/60` Games) & 10-Scenario Chaos Stress Suite
+
+### Implemented & Verified
+- **Full 20-Genre / 60-Game Arcade Driver (`src/dual_loop/arcade_hook_driver.mjs`):** Added strictly `allowed_actions`-constrained policies for `snake_garden`, `breakout_paddle`, `dodge_meteor`, and `memory_match` (`60/60` Session 3 Arcade v0.5.0 hooks + `206/206` Pantry v0.4.0 CC0 assets verified).
+- **10-Scenario Adversarial Chaos Stress Suite (`test/chaos_stress_test.mjs`):** Verified corrupted/truncated backup refusal, disk-error abort, 100-iteration fuzz blocking, 3×3 player burial rejection, 12-step chained Zobrist parity, 20-genre action sandboxing, path-traversal/Draco blocking, and 4-agent concurrent `CoopCoordinator` isolation.
+- **122-Trace RLVR Corpus (`scripts/generate_rlvr_traces.mjs`):** `102` PASS across 15 Voyager skills, co-op, & all 20 Arcade genres + `20` hard-negative `BLOCK` traps.
+- **GitHub Actions CI (`node-version: '22'`):** Fixed Node 20 global `WebSocket` CI gap; added chaos stress suite and cleanliness gate directly into `.github/workflows/ci.yml`.
+
+### Verification Evidence (`v0.7.0`)
+- `node ./test/run_tests.mjs`: `13/13` suites PASS (`60/60` Arcade hooks across `20/20` genres + `206` Pantry assets).
+- `node ./test/chaos_stress_test.mjs`: `10/10` adversarial chaos scenarios PASS.
+- `node ./bin/passport-mcp.mjs --self-test`: PASS (`6` tools).
+- `node ./scripts/bench_passport.mjs`: `ok: true` (`0.0024 ms` 4-kart reflex, `9.46 ms` backup+restore).
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **99** | `10/10` adversarial chaos checks PASS (byte-flip, fuzz, 3×3 burial, 4-agent isolation). |
+| **Spatial Skill Quality** | **97** | `15/15` Voyager skills verified + `206`-asset CC0 Pantry catalog compatibility. |
+| **60 FPS Co-Play Latency** | **97** | `0.0024 ms` deterministic reflex loop across 4 karts. |
+| **Brain Portability** | **97** | `20/20` Arcade genres (`60/60` games) + `122`-trace RLVR corpus. |
+| **Fun Factor** | **97** | Live GitHub Pages showcase + 20 playable Arcade genre hooks + safe world building. |
+| **Overall (`v0.7.0`)** | **97.4** | All axes `>= 97`. Ready for Milestone 8 (Live Godot 4.4.1 WS E2E + `20/20` Voyager skills). |

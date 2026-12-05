@@ -79,11 +79,12 @@ node ./scripts/build_site.mjs
 
 ---
 
-## Multi-Agent Co-Op & Universal 16-Genre Arcade Driver
+## Multi-Agent Co-Op & Universal 20-Genre Arcade Driver
 
 - **Multi-Agent Co-Op (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, and per-agent atomic SHA-256 rollback.
-- **16-Genre / 45-Game Arcade Coverage (`src/dual_loop/arcade_hook_driver.mjs`):** Strictly constrains every Layer 3 decision to each game's declared `allowed_actions` across `kart_racer`, `cozy_animal_farm`, `tower_defense`, `physics_bowling`, `mini_golf`, `platformer_3d`, `party_minigame`, `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, and `homeschool_portal`.
-- **Interactive Showcase Hub (`site/index.html`):** Zero-CDN GitHub Pages hub bundling both offline playable WebGL demos (`site/demos/voxel-sandbox/`, `site/demos/kart-racer/`) + live CI workflows (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`).
+- **20-Genre / 60-Game Arcade Coverage (`src/dual_loop/arcade_hook_driver.mjs`):** Strictly constrains every Layer 3 decision to each game's declared `allowed_actions` across all 20 genres (`kart_racer`, `cozy_animal_farm`, `tower_defense`, `physics_bowling`, `mini_golf`, `platformer_3d`, `party_minigame`, `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, `homeschool_portal`, `snake_garden`, `breakout_paddle`, `dodge_meteor`, `memory_match`).
+- **10-Scenario Adversarial Chaos Stress Suite (`node ./test/chaos_stress_test.mjs`):** Proves zero-corruption byte-flip/truncation backup refusal, disk-failure abort, 100-iteration fuzz blocking, 3×3 player burial rejection, 20-genre action sandboxing, path-traversal/Draco blocking, and 4-agent co-op isolation.
+- **Interactive Showcase Hub (`site/index.html`):** Zero-CDN GitHub Pages hub bundling both offline playable WebGL demos (`site/demos/voxel-sandbox/`, `site/demos/kart-racer/`) + live Node 22 CI workflows (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`).
 
 ![Wishsmith Passport Showcase Hub](./docs/images/site_hub_preview.png)
 

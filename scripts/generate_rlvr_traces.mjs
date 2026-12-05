@@ -139,12 +139,16 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       { schema: 'wishsmith.passport_hook/1', game_id: 'meadow_cup_soccer', genre: 'soccer_brawl', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'dash_kick', 'defend_goal', 'chat_callout'] },
       { schema: 'wishsmith.passport_hook/1', game_id: 'castle_fortress_voxel', genre: 'voxel_builder_mini', mode: 'world_builder', ws_port_default: 47812, allowed_actions: ['place_block', 'break_block', 'select_material', 'rollback_snapshot'] },
       { schema: 'wishsmith.passport_hook/1', game_id: 'biology_food_web_portal', genre: 'homeschool_portal', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['walk_to_station', 'submit_choice', 'celebrate', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'berry_patch_snake', genre: 'snake_garden', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['turn_up', 'turn_down', 'turn_left', 'turn_right'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'castle_gate_breakout', genre: 'breakout_paddle', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_paddle_x', 'launch_ball', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'comet_storm_dodge', genre: 'dodge_meteor', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'dash_evade', 'grab_star', 'chat_callout'] },
+      { schema: 'wishsmith.passport_hook/1', game_id: 'cosmic_planet_memory', genre: 'memory_match', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['move_cursor', 'flip_card', 'chat_callout'] },
     ];
 
     const telemetryScenarios = [
-      { rank: 1, gap_m: 0, next_curve: 0.08, boost_charge: 0.85, gold: 150, crop_ready: true, hazard_ahead: true, has_key: false, bite_active: false, next_lane: 0, next_step: 'step_right', ring_dy: 0.2, ball_close: true, at_station: true },
-      { rank: 2, gap_m: 6.5, next_curve: 0.44, boost_charge: 0.55, gold: 80, animal_near: true, hole_delta: [2, 0, -9], has_key: true, bite_active: true, next_lane: 2, next_step: 'step_up', ring_dy: 1.8, incoming_projectile: true, own_goal_threat: false, at_station: false },
-      { rank: 3, gap_m: 12.0, next_curve: -0.10, boost_charge: 0.72, existing_towers: 2, gold: 120, rival_dist: 1.2, next_lane: 3, next_step: 'step_left', ring_dy: -1.1, enemy_in_sight: true, own_goal_threat: true },
+      { rank: 1, gap_m: 0, next_curve: 0.08, boost_charge: 0.85, gold: 150, crop_ready: true, hazard_ahead: true, has_key: false, bite_active: false, next_lane: 0, next_step: 'step_right', ring_dy: 0.2, ball_close: true, at_station: true, food_delta: [3, 0], ball_stuck: true, meteor_dist: 1.8, on_target_card: true },
+      { rank: 2, gap_m: 6.5, next_curve: 0.44, boost_charge: 0.55, gold: 80, animal_near: true, hole_delta: [2, 0, -9], has_key: true, bite_active: true, next_lane: 2, next_step: 'step_up', ring_dy: 1.8, incoming_projectile: true, own_goal_threat: false, at_station: false, food_delta: [0, -2], ball_x: -3.2, star_near: true, target_card_index: 4 },
+      { rank: 3, gap_m: 12.0, next_curve: -0.10, boost_charge: 0.72, existing_towers: 2, gold: 120, rival_dist: 1.2, next_lane: 3, next_step: 'step_left', ring_dy: -1.1, enemy_in_sight: true, own_goal_threat: true, food_delta: [-4, 1], ball_x: 2.5, meteor_dist: 5.0, on_target_card: false },
     ];
 
     for (const hook of arcadeHooks) {

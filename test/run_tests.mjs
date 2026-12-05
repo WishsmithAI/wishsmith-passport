@@ -316,11 +316,11 @@ async function main() {
       const dropsDir = process.env.PASSPORT_ARCADE_DROPS_DIR;
       if (dropsDir && existsSync(dropsDir)) {
         const hookFiles = readdirSync(dropsDir).filter((x) => x.endsWith('.json'));
-        assert.ok(hookFiles.length >= 6, `Expected >=6 Arcade hook sidecars, got ${hookFiles.length}`);
+        assert.ok(hookFiles.length >= 60, `Expected >=60 Arcade hook sidecars, got ${hookFiles.length}`);
         for (const f of hookFiles) {
           const sidecar = JSON.parse(readFileSync(join(dropsDir, f), 'utf8'));
           assert.equal(validatePassportHook(sidecar).ok, true, `Invalid hook ${f}`);
-          const d = await decideHookAction(sidecar, { rank: 2, gap_m: 4, next_curve: 0.2, boost_charge: 0.6, gold: 120, animal_near: true }, brain);
+          const d = await decideHookAction(sidecar, { rank: 2, gap_m: 4, next_curve: 0.2, boost_charge: 0.6, gold: 120, animal_near: true, food_delta: [1, 0], meteor_dist: 2.0 }, brain);
           assert.equal(d.ok, true, `Driver failed on ${f}`);
           assert.ok(sidecar.allowed_actions.includes(d.action), `Action ${d.action} not allowed in ${f}`);
         }
@@ -328,7 +328,7 @@ async function main() {
 
       if (process.env.PASSPORT_PANTRY_CATALOG && existsSync(process.env.PASSPORT_PANTRY_CATALOG)) {
         const pantry = new PantryResolver({ catalogPath: process.env.PASSPORT_PANTRY_CATALOG });
-        assert.ok(pantry.assets.size >= 100, `Expected >=100 Pantry assets, got ${pantry.assets.size}`);
+        assert.ok(pantry.assets.size >= 200, `Expected >=200 Pantry assets, got ${pantry.assets.size}`);
         for (const term of ['cow', 'sheep', 'kart', 'horse']) {
           assert.ok(pantry.searchAssets(term, { limit: 5 }).length > 0, `Expected search hit for ${term}`);
         }
