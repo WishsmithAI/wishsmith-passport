@@ -132,6 +132,63 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
     };
   }
 
+  if (genre === 'cozy_animal_farm') {
+    const action = telemetry.crop_ready && allowed.has('tend_crop')
+      ? 'tend_crop'
+      : telemetry.animal_near && allowed.has('pet_animal')
+      ? 'pet_animal'
+      : allowed.has('move_to')
+      ? 'move_to'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      target_pos: telemetry.animal_pos || [4, 0, -2],
+      ...(allowed.has('chat_callout') ? { callout: 'Checking on the animals and watering crops!' } : {}),
+    };
+  }
+
+  if (genre === 'tower_defense') {
+    const action = telemetry.gold >= 100 && telemetry.existing_towers > 0 && allowed.has('upgrade_tower')
+      ? 'upgrade_tower'
+      : allowed.has('place_tower')
+      ? 'place_tower'
+      : allowed.has('select_pad')
+      ? 'select_pad'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      pad_index: Number(telemetry.best_pad_index ?? 0),
+      tower_type: telemetry.wave > 2 ? 'frost_turret' : 'arrow_keep',
+      ...(allowed.has('chat_callout') ? { callout: 'Fortifying the choke point!' } : {}),
+    };
+  }
+
+  if (genre === 'physics_bowling') {
+    const action = allowed.has('aim_lane_x')
+      ? 'aim_lane_x'
+      : allowed.has('set_spin')
+      ? 'set_spin'
+      : allowed.has('roll_ball')
+      ? 'roll_ball'
+      : hook.allowed_actions[0];
+    return {
+      ok: true,
+      game_id: hook.game_id,
+      genre,
+      action,
+      lane_x: Number(telemetry.pocket_offset_x ?? 0.12),
+      spin: Number(telemetry.recommended_spin ?? -0.25),
+      power: 0.88,
+      ...(allowed.has('chat_callout') ? { callout: 'Aiming for the 1-3 strike pocket!' } : {}),
+    };
+  }
+
   return {
     ok: true,
     game_id: hook.game_id,

@@ -1,0 +1,15 @@
+{
+  "schema": "wishsmith.passport_hook/1",
+  "game_id": "godot4_turbo_meadow_kart",
+  "genre": "kart_racer",
+  "mode": "dual_loop_realtime",
+  "ws_port_default": 47812,
+  "telemetry_hz": 2,
+  "reflex_hz": 60,
+  "allowed_actions": [
+    "set_race_strategy",
+    "trigger_boost",
+    "chat_callout"
+  ],
+  "rollback_supported": false
+}

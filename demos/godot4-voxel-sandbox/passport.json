@@ -1,0 +1,18 @@
+{
+  "schema": "wishsmith.passport_hook/1",
+  "game_id": "godot4_voxel_pantry_sandbox",
+  "genre": "voxel_sandbox",
+  "mode": "world_builder",
+  "ws_port_default": 47812,
+  "telemetry_hz": 2,
+  "reflex_hz": 60,
+  "allowed_actions": [
+    "execute_skill",
+    "patch_blueprint",
+    "rollback_backup",
+    "spawn_pantry_asset",
+    "chat_callout"
+  ],
+  "rollback_supported": true,
+  "atomic_backup_required": true
+}

@@ -27,6 +27,16 @@
 
 ---
 
+## Native Godot 4.4.1 Playable Demos (`PassportClient.gd`, `FLOAT_CHECK ok`)
+
+Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired to [`PassportClient.gd`](./adapters/godot4/PassportClient.gd) and verified live with `wishsmith check --engine godot4 --tier visual`:
+
+| Godot 4.4.1 Demo 1 (`575` voxels + critters) | Godot 4.4.1 Demo 2 (`60 Hz` Dual-Loop Racer) |
+|---|---|
+| ![Godot 4 Demo 1](./docs/images/demo1_godot4_contact.png) | ![Godot 4 Demo 2](./docs/images/demo2_godot4_contact.png) |
+
+---
+
 ## 3-Layer Voyager + Dual-Loop Architecture
 
 1. **Layer 1 — Deterministic 60 Hz Safety & Reflex Kernel (`src/core/`):**
