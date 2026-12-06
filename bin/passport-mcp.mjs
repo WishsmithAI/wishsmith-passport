@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
+import { diffWorldStates, VoxelWorld } from '../src/core/voxel_world.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -28,30 +29,35 @@ const TOOLS = [
       type: 'object',
       properties: {
         include_blocks: { type: 'boolean', default: false },
+        diff_from: { type: 'string', description: 'Optional backup ID, "latest", or "empty" to include compact world diff stats.' },
       },
     },
   },
   {
     name: 'passport_list_skills',
     description:
-      'List all verified Voyager built-in & community spatial skills plus optionally search CC0 Pantry 3D assets.',
+      'List all verified Voyager built-in & community spatial skills plus optionally search CC0/MIT Pantry 3D assets.',
     inputSchema: {
       type: 'object',
       properties: {
-        pantry_query: { type: 'string', description: 'Optional keyword search against CC0 Pantry assets.' },
+        pantry_query: { type: 'string', description: 'Optional keyword search against CC0/MIT Pantry assets.' },
+        pantry_category: { type: 'string', description: 'Optional asset category filter (e.g. animals, props).' },
+        pantry_license: { type: 'string', description: 'Optional asset license filter (e.g. MIT, CC0-1.0).' },
+        pantry_limit: { type: 'number', default: 15, description: 'Max Pantry matches to return (1..30).' },
       },
     },
   },
   {
     name: 'passport_execute_skill',
     description:
-      'Execute a Voyager spatial skill (e.g. build_mansion, fence_pasture, spawn_pantry_asset) with automatic SHA-256 backup and Doubt Kit pre-commit grounding guard.',
+      'Execute or dry-run a Voyager spatial skill (e.g. build_mansion, fence_pasture, spawn_pantry_asset) with automatic SHA-256 backup and Doubt Kit pre-commit grounding guard.',
     inputSchema: {
       type: 'object',
       properties: {
         skill: { type: 'string', description: 'Skill name from passport_list_skills.' },
         params: { type: 'object', description: 'Skill parameters (origin, stories, width, depth, porch, yard, animals, etc.).' },
         prompt: { type: 'string', description: 'Optional natural-language prompt (used if skill is omitted).' },
+        dry_run: { type: 'boolean', default: false, description: 'If true, preview & validate through Doubt Kit without mutating the world.' },
       },
     },
   },
@@ -147,14 +153,63 @@ async function handleToolCall(runtime, name, args = {}) {
     case 'passport_world_state': {
       const st = runtime.getState();
       if (!args.include_blocks) delete st.blocks;
+      if (args.diff_from) {
+        if (args.diff_from === 'empty') {
+          const d = diffWorldStates(new VoxelWorld(), runtime.world, { sampleLimit: 0 });
+          st.diff = {
+            ok: true,
+            from_backup_id: 'empty',
+            identical: d.identical,
+            beforeBlocks: d.beforeBlocks,
+            afterBlocks: d.afterBlocks,
+            addedCount: d.addedCount,
+            removedCount: d.removedCount,
+            changedCount: d.changedCount,
+            netDelta: d.netDelta,
+            entitiesAdded: d.entitiesAdded,
+            entitiesRemoved: d.entitiesRemoved,
+          };
+        } else {
+          const loaded = runtime.backups.loadBackup(args.diff_from);
+          if (!loaded.ok) {
+            st.diff = { ok: false, error: loaded.error || loaded.code || 'Backup not found' };
+          } else {
+            const d = diffWorldStates(loaded.world, runtime.world, { sampleLimit: 0 });
+            st.diff = {
+              ok: true,
+              from_backup_id: loaded.id,
+              identical: d.identical,
+              beforeBlocks: d.beforeBlocks,
+              afterBlocks: d.afterBlocks,
+              addedCount: d.addedCount,
+              removedCount: d.removedCount,
+              changedCount: d.changedCount,
+              netDelta: d.netDelta,
+              entitiesAdded: d.entitiesAdded,
+              entitiesRemoved: d.entitiesRemoved,
+            };
+          }
+        }
+      }
       return st;
     }
     case 'passport_list_skills': {
       const skills = runtime.skills.listSkills();
-      const assets = args.pantry_query ? runtime.pantry.searchAssets(args.pantry_query, { limit: 10 }) : [];
+      const hasPantryFilter = Boolean(args.pantry_query || args.pantry_category || args.pantry_license);
+      const limit = Math.max(1, Math.min(30, Number(args.pantry_limit || 15)));
+      const assets = hasPantryFilter
+        ? runtime.pantry.searchAssets(args.pantry_query || '', {
+            category: args.pantry_category || null,
+            license: args.pantry_license || null,
+            limit,
+          })
+        : [];
       return { schema: 'wishsmith.passport_skills/1', skills, ...(assets.length ? { pantry_matches: assets } : {}) };
     }
     case 'passport_execute_skill': {
+      if (args.dry_run === true && args.skill) {
+        return runtime.previewSkill(args.skill, args.params || {});
+      }
       let res;
       if (args.prompt && !args.skill) {
         res = await runtime.handlePrompt(args.prompt);

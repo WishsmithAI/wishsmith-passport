@@ -429,7 +429,11 @@ export class PassportRuntime {
     return { ok: true, game_id: hookJson.game_id, genre: hookJson.genre };
   }
 
-  async handleRaceTelemetry(telemetry = {}) {
+  async handleRaceTelemetry(rawTelemetry = {}) {
+    const telemetry =
+      rawTelemetry && typeof rawTelemetry.telemetry === 'object' && rawTelemetry.telemetry !== null
+        ? { ...rawTelemetry, ...rawTelemetry.telemetry }
+        : rawTelemetry || {};
     const t0 = performance.now();
     const gameId = telemetry.game_id || 'turbo_meadow_kart';
     const hook = this.hooks.get(gameId) || {

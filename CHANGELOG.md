@@ -1,5 +1,18 @@
 # Changelog
 
+## `v2.7.0` — Richer 6-Tool Scoped MCP (`dry_run`, Pantry Filters, `diff_from`), Cross-Engine Adapter & Unity Telemetry Fix, XSS-Safe RLVR Explorer
+- **6-Tool Scoped MCP Upgrades (`bin/passport-mcp.mjs`, strict `6`-tool budget, `<= 24 KB`):**
+  - Added optional `diff_from` (`"empty"`, `"latest"`, or backup ID) to `passport_world_state` attaching compact `diffWorldStates()` deltas without sample bloat.
+  - Added `pantry_category`, `pantry_license` (`MIT`/`CC0-1.0`), and `pantry_limit` (`1..30`) filtering to `passport_list_skills`.
+  - Added `dry_run` preview validation (`runtime.previewSkill()`) to `passport_execute_skill` with zero world mutation.
+- **Unity Telemetry Envelope Fix & Web/Unity Adapter Parity (`src/protocol/passport_runtime.mjs`, `adapters/web/passport-client.mjs`, `adapters/unity/PassportClient.cs`, `types/index.d.ts`):**
+  - Updated `handleRaceTelemetry()` to unwrap nested Unity `{ type: "telemetry", telemetry: {...} }` envelopes automatically.
+  - Upgraded `adapters/web/passport-client.mjs` with `on(eventType, cb)` event filtering, `connect(timeoutMs)` timeout control, `updatePlayer()`, Promise-returning `sendTelemetry()`, and clean `close()` timer cleanup; synced `types/index.d.ts`.
+  - Upgraded `adapters/unity/PassportClient.cs` with `autoReconnect`, `reconnectIntervalSec`, `DisconnectAsync()`, `CoopListAsync()`, and `UpdatePlayerAsync()`.
+- **GitHub Pages Showcase Hub & XSS-Safe Sliceable RLVR Explorer (`scripts/build_site.mjs`, `test/e2e_explorer_cdp.mjs`):**
+  - Updated showcase captions/benchmarks in `site/index.html` (`523`-asset Pantry `v1.3.0`, 8-stage Godot 4 Demo 1 & Dual-Loop Godot 4 Demo 2) and hardened `site/explorer.html` with `textContent`-safe DOM rows, **Copy JSON** (`#btn-copy-trace`), and **Download Filtered JSONL** (`#btn-download-filtered`).
+  - Added **Suite 30** (`test/run_tests.mjs`), passing **`30/30` suites** with zero trace leak (`258 -> 258`), **`50/50` model benchmark (`100.0%`)**, all 6 Chrome CDP proofs, 8-stage Godot 4 WS E2E, and Web/Godot 4 visual `FLOAT_CHECK ok`.
+
 ## `v2.6.0` — Zero-Leak Test Isolation, Enriched Directional/Spawner RLVR Drop, Demo 1 Blueprint & Diff Tab, & Godot 4.4.1 Racer Parity
 - **Zero-Leak Test Isolation & Enriched RLVR Corpus (`test/run_tests.mjs`, `scripts/generate_rlvr_traces.mjs`):**
   - Fixed 4 `startPassportServer()` calls in `test/run_tests.mjs` (`srv_obj`, `srv_glb`, `srv_village`, `srv_diff`) to use isolated `baseDir` folders so `npm test` causes **0** trace leaks into `traces/passport_traces.jsonl` (`258 -> 258`).

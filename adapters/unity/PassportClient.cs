@@ -16,6 +16,8 @@ namespace Wishsmith.Passport
     {
         [SerializeField] private string wsUrl = "ws://127.0.0.1:47812/";
         [SerializeField] private bool autoConnect = false;
+        [SerializeField] private bool autoReconnect = false;
+        [SerializeField] private float reconnectIntervalSec = 2.5f;
 
         public event Action<string> OnRawMessage;
         public event Action OnConnected;
@@ -24,6 +26,8 @@ namespace Wishsmith.Passport
         private ClientWebSocket _ws;
         private CancellationTokenSource _cts;
         private readonly ConcurrentQueue<string> _inbox = new ConcurrentQueue<string>();
+        private bool _connecting = false;
+        private float _reconnectAccum = 0f;
 
         private async void Start()
         {
@@ -35,12 +39,36 @@ namespace Wishsmith.Passport
 
         public async Task ConnectAsync(string url = null)
         {
-            if (!string.IsNullOrEmpty(url)) wsUrl = url;
-            _cts = new CancellationTokenSource();
-            _ws = new ClientWebSocket();
-            await _ws.ConnectAsync(new Uri(wsUrl), _cts.Token);
-            OnConnected?.Invoke();
-            _ = Task.Run(() => ReceiveLoopAsync(_cts.Token));
+            if (_connecting) return;
+            _connecting = true;
+            try
+            {
+                if (!string.IsNullOrEmpty(url)) wsUrl = url;
+                _cts?.Cancel();
+                _ws?.Dispose();
+                _cts = new CancellationTokenSource();
+                _ws = new ClientWebSocket();
+                await _ws.ConnectAsync(new Uri(wsUrl), _cts.Token);
+                _reconnectAccum = 0f;
+                OnConnected?.Invoke();
+                _ = Task.Run(() => ReceiveLoopAsync(_cts.Token));
+            }
+            finally
+            {
+                _connecting = false;
+            }
+        }
+
+        public async Task DisconnectAsync()
+        {
+            autoReconnect = false;
+            _cts?.Cancel();
+            if (_ws != null && _ws.State == WebSocketState.Open)
+            {
+                await _ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "client_disconnect", CancellationToken.None);
+            }
+            _ws?.Dispose();
+            _ws = null;
         }
 
         private async Task ReceiveLoopAsync(CancellationToken token)
@@ -75,11 +103,20 @@ namespace Wishsmith.Passport
             }
         }
 
-        private void Update()
+        private async void Update()
         {
             while (_inbox.TryDequeue(out var json))
             {
                 OnRawMessage?.Invoke(json);
+            }
+            if (autoReconnect && !_connecting && (_ws == null || _ws.State != WebSocketState.Open))
+            {
+                _reconnectAccum += Time.deltaTime;
+                if (_reconnectAccum >= reconnectIntervalSec)
+                {
+                    _reconnectAccum = 0f;
+                    try { await ConnectAsync(wsUrl); } catch { /* retry next interval */ }
+                }
             }
         }
 
@@ -154,6 +191,16 @@ namespace Wishsmith.Passport
         public Task RequestStateAsync()
         {
             return SendJsonAsync("{\"type\":\"get_state\"}");
+        }
+
+        public Task CoopListAsync()
+        {
+            return SendJsonAsync("{\"type\":\"coop_list\"}");
+        }
+
+        public Task UpdatePlayerAsync(float x, float y, float z, float lx = 0f, float ly = 0f, float lz = -1f)
+        {
+            return SendJsonAsync($"{{\"type\":\"player_update\",\"pos\":[{x},{y},{z}],\"look_dir\":[{lx},{ly},{lz}]}}");
         }
 
         public Task RequestRollbackAsync(string backupId = "latest")

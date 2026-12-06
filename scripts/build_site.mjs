@@ -184,7 +184,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_02_mansion_built.png" alt="Mansion Built" /><strong>2. Mansion + Porch + Fenced Yard</strong><span>Atomic SHA-256 backup -&gt; Doubt Kit PASS (100/100) -&gt; 647 blocks + 2 cows + koala.</span></div>
       <div class="card"><img src="./images/demo1_03_live_edited.png" alt="Live Edit" /><strong>3. Live In-Place Blueprint Patch</strong><span>Taller roof, grounded 2nd-floor balcony facing player, and rain frog by porch.</span></div>
       <div class="card"><img src="./images/demo1_04_rollback.png" alt="Rollback" /><strong>4. Byte-Identical Undo</strong><span>1-Click rollback restores exact pre-agent Zobrist hash (0 blocks).</span></div>
-      <div class="card"><img src="./images/demo1_real_glb_pantry.png" alt="Live CC0 Pantry GLB Streaming" /><strong>5. Live CC0 .glb Pantry Streaming</strong><span>Uncompressed Quaternius cows &amp; sheep streamed live from 503-asset Pantry v1.2.0.</span></div>
+      <div class="card"><img src="./images/demo1_real_glb_pantry.png" alt="Live CC0 Pantry GLB Streaming" /><strong>5. Live CC0 .glb Pantry Streaming</strong><span>Uncompressed Quaternius cows &amp; sheep streamed live from 523-asset Pantry v1.3.0.</span></div>
       <div class="card"><img src="./images/demo1_forged_mit_animals.png" alt="Live Forged MIT WebP PBR Animals" /><strong>6. MIT Forge Batch 1 (WebP PBR .glb)</strong><span>Live 512x512 Cycles-baked UV WebP cows, koala, axolotl, red panda, baby dragon &amp; rain frog.</span></div>
       <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>7. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
       <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>8. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
@@ -196,8 +196,8 @@ export function buildSite() {
       <div class="card"><img src="./images/demo2_01_start_grid.png" alt="Kart Start Grid" /><strong>WebGL Kart Racer — Start Grid</strong><span>4-kart pack under start arch with live 2 Hz tactical HUD.</span></div>
       <div class="card"><img src="./images/demo2_02_mid_race_drift.png" alt="Kart Drift" /><strong>WebGL Kart Racer — Mid-Race</strong><span>0.0023 ms 4-kart reflex steering + dynamic AI tactical lines.</span></div>
       <div class="card"><img src="./images/demo2_03_tactical_overtake.png" alt="Kart Tactical Overtake" /><strong>WebGL Kart Racer — Tactical Overtake</strong><span>Async Layer 3 inside-apex overtake &amp; boost decision without stalling 60 FPS.</span></div>
-      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 6-Stage Live WS</strong><span>Preview + 647-block build + 0000000000000000 rollback + COOP-R2 yard guard + Apex race.</span></div>
-      <div class="card"><img src="./images/demo2_godot4_contact.png" alt="Godot 4 Demo 2" /><strong>Godot 4.4.1 Demo 2 (FLOAT_CHECK ok)</strong><span>72-segment spline track + 60 Hz reflex + 2 Hz PassportClient.gd.</span></div>
+      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 8-Stage Live WS</strong><span>Preview + 1,111 blocks + Enchanted Sanctuary + request_state() + red panda -&gt; 0000000000000000.</span></div>
+      <div class="card"><img src="./images/demo2_godot4_contact.png" alt="Godot 4 Demo 2" /><strong>Godot 4.4.1 Demo 2 (FLOAT_CHECK ok)</strong><span>72-segment spline track + 60 Hz reflex + 2 Hz send_telemetry() + register_hook() + autopilot.</span></div>
     </div>
 
     <h2>${builtinSkills.length + communitySkills.length} Verified Voyager Executable Spatial Skills (100/100 DoubtKitGuard PASS)</h2>
@@ -210,10 +210,10 @@ export function buildSite() {
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
         <tr><td>Layer 1 60 Hz 4-Kart Reflex Tick (5,000 ticks)</td><td><strong>0.0023 ms / tick</strong></td></tr>
-        <tr><td>Layer 1 Zobrist XOR State Hash (10,000 edits)</td><td><strong>1.58 ms</strong></td></tr>
-        <tr><td>Layer 1 Atomic SHA-256 Backup + Verify + Restore</td><td><strong>9.24 ms</strong></td></tr>
-        <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 36.99 ms)</strong></td></tr>
-        <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0052 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
+        <tr><td>Layer 1 Zobrist XOR State Hash (10,000 edits)</td><td><strong>1.29 ms</strong></td></tr>
+        <tr><td>Layer 1 Atomic SHA-256 Backup + Verify + Restore</td><td><strong>8.66 ms</strong></td></tr>
+        <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 70.58 ms)</strong></td></tr>
+        <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0077 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
         <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.1 games validated)</strong></td></tr>
         <tr><td>Pantry CC0 &amp; MIT Forge 3D Catalog Compatibility</td><td><strong>523 / 523 Pantry v1.3.0 (503 CC0 + 20 MIT WebP PBR GLB, 0 Draco, y=0)</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
@@ -299,6 +299,7 @@ node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown</pre>
     </div>
     <div class="nav-row">
       <a class="btn outline" href="./index.html">&larr; Hub</a>
+      <button id="btn-download-filtered" class="btn" type="button">Download Filtered JSONL</button>
       <a class="btn secondary" href="./data/passport_traces.jsonl" download="passport_traces.jsonl">Download JSONL</a>
     </div>
   </header>
@@ -332,7 +333,10 @@ node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown</pre>
         </table>
       </div>
       <div class="inspector">
-        <h2>Selected Trajectory Payload</h2>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <h2 style="margin-bottom:0;">Selected Trajectory Payload</h2>
+          <button id="btn-copy-trace" class="btn outline" type="button" style="padding:4px 10px;font-size:12px;">Copy JSON</button>
+        </div>
         <pre id="trace-detail">Click any trajectory row to inspect its JSON payload.</pre>
       </div>
     </div>
@@ -382,11 +386,20 @@ node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown</pre>
           if (idx === 0) tr.className = 'selected';
           const v = t.doubt_kit_verdict === 'PASS' ? 'pass' : 'block';
           const fCodes = (t.findings || []).map((f) => f.code).join(', ') || '-';
-          tr.innerHTML = '<td>' + (idx + 1) + '</td>' +
-            '<td><span class="tag ' + v + '">' + t.doubt_kit_verdict + '</span></td>' +
-            '<td>' + t.mode + '</td>' +
-            '<td>' + String(t.user_prompt || '').slice(0, 64) + '</td>' +
-            '<td>' + fCodes + '</td>';
+          const tdIdx = document.createElement('td');
+          tdIdx.textContent = String(idx + 1);
+          const tdVerdict = document.createElement('td');
+          const tagSpan = document.createElement('span');
+          tagSpan.className = 'tag ' + v;
+          tagSpan.textContent = String(t.doubt_kit_verdict || '');
+          tdVerdict.appendChild(tagSpan);
+          const tdMode = document.createElement('td');
+          tdMode.textContent = String(t.mode || '');
+          const tdPrompt = document.createElement('td');
+          tdPrompt.textContent = String(t.user_prompt || '').slice(0, 64);
+          const tdFindings = document.createElement('td');
+          tdFindings.textContent = fCodes;
+          tr.append(tdIdx, tdVerdict, tdMode, tdPrompt, tdFindings);
           tr.addEventListener('click', () => {
             tbody.querySelectorAll('tr.selected').forEach((n) => n.classList.remove('selected'));
             tr.classList.add('selected');
@@ -412,8 +425,35 @@ node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown</pre>
       searchEl.addEventListener('input', () => { query = searchEl.value; render(); });
       render();
 
+      const btnDownloadFiltered = document.getElementById('btn-download-filtered');
+      const btnCopyTrace = document.getElementById('btn-copy-trace');
+      if (btnDownloadFiltered) {
+        btnDownloadFiltered.addEventListener('click', () => {
+          const jsonl = filtered.map((r) => JSON.stringify(r)).join('\\n') + (filtered.length ? '\\n' : '');
+          const blob = new Blob([jsonl], { type: 'application/x-ndjson;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'passport_traces_filtered.jsonl';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+      }
+      if (btnCopyTrace) {
+        btnCopyTrace.addEventListener('click', async () => {
+          try {
+            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(detail.textContent || '');
+            btnCopyTrace.textContent = 'Copied!';
+            setTimeout(() => { btnCopyTrace.textContent = 'Copy JSON'; }, 1200);
+          } catch {
+            btnCopyTrace.textContent = 'Ready';
+          }
+        });
+      }
+
       window.__PASSPORT_EXPLORER__ = {
         getCounts: () => ({ total: traces.length, filtered: filtered.length, skills: skills.length }),
+        getFilteredJsonl: () => filtered.map((r) => JSON.stringify(r)).join('\\n'),
         setVerdict,
       };
     })();

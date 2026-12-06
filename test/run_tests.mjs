@@ -1549,6 +1549,151 @@ async function main() {
       }
     });
 
+    await run('Richer 6-Tool MCP (dry_run, Pantry Filters, diff_from), Unity Telemetry, Web Adapter Parity, & XSS-Safe Explorer', async () => {
+      // 1. Web PassportClient full parity + Unity nested telemetry unwrapping
+      const srv = await startPassportServer({ port: 0, baseDir: join(tempRoot, 'srv_v270_client') });
+      const client = new PassportClient(srv.wsUrl);
+      try {
+        await client.connect(5000);
+        const strategyEvents = [];
+        const unsub = client.on('race_strategy', (evt) => strategyEvents.push(evt));
+        client.updatePlayer([28, 0, 40], [1, 0, 0]);
+        await new Promise((r) => setTimeout(r, 80));
+        assert.deepEqual(srv.runtime.world.player.pos, [28, 0, 40]);
+        assert.deepEqual(srv.runtime.world.player.lookDir, [1, 0, 0]);
+
+        const telemRes = await client.sendTelemetry({
+          game_id: 'turbo_meadow_kart',
+          genre: 'kart_racer',
+          kart_id: 'ai_2',
+          lap: 2,
+          rank: 2,
+          gap_m: 5.5,
+          next_curve: 0.44,
+          boost_charge: 0.9,
+        });
+        assert.equal(telemRes.ok, true);
+        assert.equal(telemRes.kart_id, 'ai_2');
+        assert.equal(telemRes.strategy?.line, 'apex_hug');
+        assert.ok(strategyEvents.length >= 1, 'Expected client.on("race_strategy") callback to fire');
+        unsub();
+
+        const unityNestedRes = await srv.runtime.handleRaceTelemetry({
+          type: 'telemetry',
+          telemetry: {
+            game_id: 'turbo_meadow_kart',
+            kart_id: 'unity_kart',
+            next_curve: 0.48,
+            rank: 2,
+            gap_m: 6.0,
+          },
+        });
+        assert.equal(unityNestedRes.ok, true);
+        assert.equal(unityNestedRes.kart_id, 'unity_kart');
+        assert.equal(unityNestedRes.strategy?.line, 'apex_hug');
+      } finally {
+        client.close();
+        await srv.close();
+      }
+
+      // 2. 6-tool stdio MCP enhancements (pantry_license, pantry_category, dry_run, diff_from)
+      const mcpBase = join(tempRoot, 'mcp_v270');
+      mkdirSync(mcpBase, { recursive: true });
+      const child = spawn(process.execPath, [join(ROOT, 'bin', 'passport-mcp.mjs')], {
+        env: { ...process.env, PASSPORT_BASE_DIR: mcpBase },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      try {
+        let nextId = 1;
+        const pending = new Map();
+        let buf = '';
+        child.stdout.on('data', (chunk) => {
+          buf += String(chunk);
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            const msg = JSON.parse(line);
+            if (msg.id && pending.has(msg.id)) {
+              const p = pending.get(msg.id);
+              pending.delete(msg.id);
+              p.res(msg);
+            }
+          }
+        });
+        const rpc = (method, params = {}) =>
+          new Promise((res, rej) => {
+            const id = nextId++;
+            const timer = setTimeout(() => rej(new Error(`MCP timeout: ${method}`)), 8000);
+            pending.set(id, { res: (v) => { clearTimeout(timer); res(v); }, rej });
+            child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+          });
+
+        const listed = await rpc('tools/list');
+        assert.equal(listed.result?.tools?.length, 6, 'MCP must stay strictly at 6 tools');
+
+        const mitRes = JSON.parse(
+          (await rpc('tools/call', {
+            name: 'passport_list_skills',
+            arguments: { pantry_license: 'MIT', pantry_category: 'animals', pantry_limit: 20 },
+          })).result.content[0].text
+        );
+        assert.ok(Array.isArray(mitRes.pantry_matches) && mitRes.pantry_matches.length >= 8);
+        assert.ok(mitRes.pantry_matches.every((a) => a.license === 'MIT' && a.category === 'animals'));
+
+        const dryRes = JSON.parse(
+          (await rpc('tools/call', {
+            name: 'passport_execute_skill',
+            arguments: { skill: 'build_koi_pond', params: { origin: [14, 0, 14] }, dry_run: true },
+          })).result.content[0].text
+        );
+        assert.equal(dryRes.ok, true);
+        assert.equal(dryRes.dry_run, true);
+
+        const stAfterDry = JSON.parse(
+          (await rpc('tools/call', { name: 'passport_world_state', arguments: {} })).result.content[0].text
+        );
+        assert.equal(stAfterDry.block_count, 0, 'dry_run must leave world unmutated');
+
+        const realExec = JSON.parse(
+          (await rpc('tools/call', {
+            name: 'passport_execute_skill',
+            arguments: { skill: 'build_koi_pond', params: { origin: [14, 0, 14] }, dry_run: false },
+          })).result.content[0].text
+        );
+        assert.equal(realExec.ok, true);
+
+        const diffRaw = (await rpc('tools/call', {
+          name: 'passport_world_state',
+          arguments: { diff_from: 'latest' },
+        })).result.content[0].text;
+        assert.ok(Buffer.byteLength(diffRaw, 'utf8') <= 24 * 1024);
+        const diffState = JSON.parse(diffRaw);
+        assert.equal(diffState.diff?.identical, false);
+        assert.ok(diffState.diff?.addedCount > 40, `Expected >40 added blocks in diff, got ${diffState.diff?.addedCount}`);
+
+        const rb = JSON.parse(
+          (await rpc('tools/call', { name: 'passport_rollback', arguments: { backup_id: 'latest' } })).result.content[0].text
+        );
+        assert.equal(rb.ok, true);
+        assert.equal(rb.zobrist_hash, '0000000000000000');
+      } finally {
+        child.kill();
+      }
+
+      // 3. Unity adapter parity + XSS-safe Explorer static check
+      const unityAdapter = readFileSync(join(ROOT, 'adapters', 'unity', 'PassportClient.cs'), 'utf8');
+      for (const sym of ['autoReconnect', 'reconnectIntervalSec', 'DisconnectAsync', 'CoopListAsync', 'UpdatePlayerAsync']) {
+        assert.ok(unityAdapter.includes(sym), `Missing '${sym}' in adapters/unity/PassportClient.cs`);
+      }
+      const buildSiteSrc = readFileSync(join(ROOT, 'scripts', 'build_site.mjs'), 'utf8');
+      assert.equal(buildSiteSrc.includes('tr.innerHTML'), false, 'explorer.html must build rows with safe DOM APIs instead of innerHTML');
+      for (const token of ['btn-download-filtered', 'btn-copy-trace', 'getFilteredJsonl']) {
+        assert.ok(buildSiteSrc.includes(token), `Missing '${token}' in scripts/build_site.mjs`);
+      }
+    });
+
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

@@ -175,6 +175,14 @@ async function main() {
     await sleep(150);
     const blockCounts = await evalJs('window.__PASSPORT_EXPLORER__.getCounts()');
     assert.equal(blockCounts.filtered, 21, `Expected 21 BLOCK traces, got ${blockCounts.filtered}`);
+    const explorerUi = await evalJs(`(() => ({
+      hasDownloadBtn: Boolean(document.getElementById('btn-download-filtered')),
+      hasCopyBtn: Boolean(document.getElementById('btn-copy-trace')),
+      jsonlLines: window.__PASSPORT_EXPLORER__.getFilteredJsonl().split('\\n').filter(Boolean).length,
+    }))()`);
+    assert.equal(explorerUi.hasDownloadBtn, true);
+    assert.equal(explorerUi.hasCopyBtn, true);
+    assert.equal(explorerUi.jsonlLines, blockCounts.filtered);
 
     await evalJs(`
       const s = document.getElementById('filter-search');

@@ -158,9 +158,9 @@ When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_C
 
 | Tool | Purpose |
 |---|---|
-| `passport_world_state` | Read Zobrist hash, block/entity counts, active `blueprint_id`s, and latest backup |
-| `passport_list_skills` | List verified built-in & community spatial skills and search CC0 Pantry assets |
-| `passport_execute_skill` | Execute a spatial skill with mandatory SHA-256 backup and Doubt Kit guard |
+| `passport_world_state` | Read Zobrist hash, block/entity counts, active `blueprint_id`s, optional `diff_from` delta, and latest backup |
+| `passport_list_skills` | List verified built-in & community spatial skills and search CC0/MIT Pantry assets (`pantry_license`, `pantry_category`) |
+| `passport_execute_skill` | Execute or `dry_run` validate a spatial skill with mandatory SHA-256 backup and Doubt Kit guard |
 | `passport_patch_blueprint` | Patch an existing `blueprint_id` in place (minimal diff, zero stray blocks) |
 | `passport_rollback` | Restore byte-identically to a verified pre-agent SHA-256 snapshot |
 | `passport_save_skill` | Validate and persist a new declarative spatial skill into `skills/community/` |

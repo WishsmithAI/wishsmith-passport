@@ -337,7 +337,9 @@ export declare function attachWebSocketServer(
 export declare class PassportClient {
   constructor(wsUrl?: string);
   connect(timeoutMs?: number): Promise<Record<string, unknown>>;
+  onEvent(handler: (msg: Record<string, unknown>) => void): () => void;
   on(eventType: string, cb: (msg: Record<string, unknown>) => void): () => void;
+  updatePlayer(pos: Vec3, look_dir?: Vec3): void;
   sendPrompt(prompt: string, opts?: { player_pos?: Vec3; look_dir?: Vec3 }): Promise<Record<string, unknown>>;
   previewSkill(skill: string, params?: Record<string, unknown>): Promise<Record<string, unknown>>;
   executeSkill(skill: string, params?: Record<string, unknown>, opts?: { blueprint_id?: string; user_prompt?: string }): Promise<Record<string, unknown>>;

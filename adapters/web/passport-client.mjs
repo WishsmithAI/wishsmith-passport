@@ -16,16 +16,41 @@ export class PassportClient {
     return () => this.listeners.delete(handler);
   }
 
-  connect() {
+  on(eventType, cb) {
+    const wrapper = (msg) => {
+      if (eventType === '*' || msg.type === eventType) cb(msg);
+    };
+    this.listeners.add(wrapper);
+    return () => this.listeners.delete(wrapper);
+  }
+
+  connect(timeoutMs = 10000) {
     return new Promise((resolve, reject) => {
       const WS = globalThis.WebSocket;
       if (!WS) {
         reject(new Error('WebSocket global not available in this runtime'));
         return;
       }
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error(`PassportClient connect timeout (${timeoutMs}ms)`));
+        }
+      }, timeoutMs);
       this.ws = new WS(this.wsUrl);
-      this.ws.addEventListener('open', () => resolve(this), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
+      this.ws.addEventListener('open', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(this);
+      }, { once: true });
+      this.ws.addEventListener('error', (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      }, { once: true });
       this.ws.addEventListener('message', (evt) => {
         let msg;
         try {
@@ -34,9 +59,9 @@ export class PassportClient {
           return;
         }
         if (msg.request_id && this._pending.has(msg.request_id)) {
-          const resolver = this._pending.get(msg.request_id);
+          const entry = this._pending.get(msg.request_id);
           this._pending.delete(msg.request_id);
-          resolver(msg);
+          entry.resolve(msg);
         }
         for (const fn of this.listeners) fn(msg);
       });
@@ -53,9 +78,12 @@ export class PassportClient {
         this._pending.delete(request_id);
         reject(new Error(`Passport request timeout: ${payload.type}`));
       }, timeoutMs);
-      this._pending.set(request_id, (msg) => {
-        clearTimeout(timer);
-        resolve(msg);
+      this._pending.set(request_id, {
+        timer,
+        resolve: (msg) => {
+          clearTimeout(timer);
+          resolve(msg);
+        },
       });
       this.ws.send(JSON.stringify({ ...payload, request_id }));
     });
@@ -109,13 +137,21 @@ export class PassportClient {
     return this._request({ type: 'compose_village', theme, plots });
   }
 
-  sendTelemetry(telemetry) {
+  updatePlayer(pos, look_dir = [0, 0, -1]) {
     if (this.ws && this.ws.readyState === 1) {
-      this.ws.send(JSON.stringify({ type: 'telemetry', ...telemetry }));
+      this.ws.send(JSON.stringify({ type: 'player_update', pos, look_dir }));
     }
   }
 
+  sendTelemetry(telemetry) {
+    return this._request({ type: 'telemetry', ...telemetry });
+  }
+
   close() {
+    for (const entry of this._pending.values()) {
+      clearTimeout(entry.timer);
+    }
+    this._pending.clear();
     if (this.ws) this.ws.close();
   }
 }
