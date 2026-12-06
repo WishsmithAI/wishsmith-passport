@@ -221,6 +221,7 @@
     lastFpsAt: performance.now(),
     roomId: null,
     roomMembers: [],
+    roomEvents: [],
     undoDepth: 0,
     redoDepth: 0,
   };
@@ -1275,6 +1276,18 @@
     return rid;
   }
 
+  function sendRoomEvent(event, payload = {}) {
+    const rid = state.roomId || parseHashRoom() || 'MAIN';
+    const msg = { type: 'room_event', room_id: rid, event: String(event || 'sync'), payload: payload || {}, from: 'tab_client' };
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+    }
+    if (roomBroadcast) {
+      try { roomBroadcast.postMessage(msg); } catch {}
+    }
+    return { ok: true, room_id: rid, event: msg.event };
+  }
+
   function connectLive() {
     const wsUrl = urlParams.get('ws') || `ws://${window.location.host}/`;
     ws = new WebSocket(wsUrl);
@@ -1314,14 +1327,24 @@
         state.roomMembers = msg.members || msg.room?.members || state.roomMembers;
         setToast(`Room #${state.roomId}: ${state.roomMembers.length} co-builder(s) online`);
         updateHud();
+      } else if (msg.type === 'room_event') {
+        state.roomEvents.push({ from: msg.from, event: msg.event, payload: msg.payload || {}, ts: msg.ts || null });
+        if (state.roomEvents.length > 20) state.roomEvents.shift();
+        setToast(`Room #${state.roomId || msg.room_id} · ${msg.from}: ${msg.event}`);
+        if (voiceBank) voiceBank.playForEvent('room_event', msg);
+        updateHud();
       } else if (msg.type === 'block_batch') {
         if (Array.isArray(msg.ops)) state.pendingOps.push(...msg.ops);
       } else if (msg.type === 'build_completed') {
         if (msg.state) {
-          state.entities = msg.state.entities || [];
-          state.blueprints = msg.state.blueprints || [];
-          state.zobrist = msg.zobrist_after || msg.state.zobrist_hash;
-          state.backupId = msg.backup_id || state.backupId;
+          if (document.hidden && Array.isArray(msg.state.blocks)) {
+            applyWorldSnapshot(msg.state);
+          } else {
+            state.entities = msg.state.entities || [];
+            state.blueprints = msg.state.blueprints || [];
+            state.zobrist = msg.zobrist_after || msg.state.zobrist_hash;
+            state.backupId = msg.backup_id || state.backupId;
+          }
         }
         if (msg.skill === 'spawn_pantry_asset') {
           const lastEnt = msg.state?.entities?.[msg.state.entities.length - 1];
@@ -2543,6 +2566,7 @@
     undoPatch,
     redoPatch,
     joinRoom,
+    sendRoomEvent,
     playVoice: (clipId) => (voiceBank ? voiceBank.playClip(clipId) : { ok: false }),
     setAnimationClip: (assetIdOrAll, clipName) => {
       let updated = 0;
@@ -2578,7 +2602,7 @@
       coopActive: state.coopActive,
       pendingOps: state.pendingOps.length,
       building: state.agent.building || state.agent2.building,
-      room: { id: state.roomId, members: state.roomMembers },
+      room: { id: state.roomId, members: state.roomMembers, events: state.roomEvents },
       patchDepth: { undo: state.undoDepth, redo: state.redoDepth },
       voice: voiceBank ? voiceBank.getState() : null,
       loadedGlbs: [...glbMeshCache.entries()]

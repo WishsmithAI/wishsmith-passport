@@ -198,6 +198,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_enchanted_sanctuary.png" alt="4-Plot Enchanted Sanctuary Village" /><strong>9. Enchanted Sanctuary &amp; Wildwood (${builtinSkills.length + communitySkills.length} Skills)</strong><span>Animal Sanctuary, Dragon Roost, Koi Pond &amp; Bee Apiary plus Wildwood Frontier Forge habitats.</span></div>
       <div class="card"><img src="./images/demo1_storybook_hamlet.png" alt="4-Plot Storybook Hamlet Village" /><strong>10. Storybook Hamlet (Batch 2 · 6 Themes)</strong><span>Bamboo Pavilion, Otter Dock, Bunny Warren &amp; Cat Cafe with pandas, otters, bunnies &amp; calico cats.</span></div>
       <div class="card"><img src="./images/demo1_batch7_animated_heroes.png" alt="Batch 7 Rigged &amp; Animated Heroes" /><strong>11. Batch 7 Rigged &amp; Animated Heroes (WebP PBR)</strong><span>Live 60 FPS rigged knights, wizard, baby T-Rex, waddling penguin, koala &amp; spinning prize wheel (idle/walk/jump/wave clips).</span></div>
+      <div class="card"><img src="./images/demo1_multi_room_coop.png" alt="Multi-Tab #room= Co-Op Sync" /><strong>12. Multi-Tab <code>#room=</code> Co-Op Sync &amp; Undo/Redo</strong><span>Live 2-tab WebSocket room build sync, 6 Couch-Co-Op verb events, Kokoro voice cues &amp; reversible RFC 6902 undo/redo.</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>
@@ -218,19 +219,19 @@ export function buildSite() {
     <table>
       <thead><tr><th>Capability</th><th>Measured Result</th></tr></thead>
       <tbody>
-        <tr><td>Layer 1 60 Hz 4-Kart Reflex Tick (5,000 ticks)</td><td><strong>0.0023 ms / tick</strong></td></tr>
-        <tr><td>Layer 1 Zobrist XOR State Hash (10,000 edits)</td><td><strong>1.29 ms</strong></td></tr>
-        <tr><td>Layer 1 Atomic SHA-256 Backup + Verify + Restore</td><td><strong>8.66 ms</strong></td></tr>
-        <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 70.58 ms)</strong></td></tr>
-        <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0077 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
-        <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.1 games validated)</strong></td></tr>
-        <tr><td>Pantry CC0 &amp; MIT Forge 3D Catalog Compatibility</td><td><strong>583 / 583 Pantry v2.0.0 + 140 / 140 Forged Batches 1–7 (incl. 20/20 rigged animated Batch 7, 0 Draco, y=0) = 643 assets</strong></td></tr>
+        <tr><td>Layer 1 60 Hz 4-Kart Reflex Tick (5,000 ticks)</td><td><strong>0.0024 ms / tick</strong></td></tr>
+        <tr><td>Layer 1 Zobrist XOR State Hash (10,000 edits)</td><td><strong>1.40 ms</strong></td></tr>
+        <tr><td>Layer 1 Atomic SHA-256 Backup + Verify + Restore</td><td><strong>13.78 ms</strong></td></tr>
+        <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 50.23 ms)</strong></td></tr>
+        <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0114 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
+        <tr><td>Universal Arcade &amp; Couch-Co-Op Toybox Driver</td><td><strong>20 / 20 Arcade genres + 6 / 6 Couch-Co-Op Toybox Verbs (<code>chained_players</code>, <code>shared_body</code>, <code>one_input_many_players</code>, <code>physics_ball_sport</code>, <code>seek_and_scan</code>, <code>familiar_p2</code>)</strong></td></tr>
+        <tr><td>Pantry v2.1.1 Range-206 Packs &amp; OMI Collider Gate</td><td><strong>643 / 643 Smart GLBs (<code>PantryPackReader</code> HTTP 206 + SHA-256 · 20/20 Batch 7 animated + <code>CollisionShape3D</code> verified on Godot 4.4.1)</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + tamper-proof <code>wishsmith.passport_snapshot/1</code> (<code>--from-snapshot</code>) + <code>passport-doctor</code> CLI</strong></td></tr>
         <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 6 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>, <code>enchanted_sanctuary</code>, <code>wildwood_frontier</code>, <code>storybook_hamlet</code>) with atomic rollback</strong></td></tr>
         <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + GRPO Reward Oracle + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
-        <tr><td>80-Task Strict-LLM RLVR Benchmark (4 Tracks · 20/20 Genres)</td><td><strong><code>wishsmith-passport eval --strict-llm --preset 4b-v04</code> (80 / 80 PASS local · clean-room Apache-2.0 <code>Wishsmith-GameCoder-4B-v0.4</code> + SPDX Firewall + 36 Kokoro Opus Voices)</strong></td></tr>
+        <tr><td>86-Task Strict-LLM RLVR Benchmark (4 Tracks · 26 Hooks)</td><td><strong><code>wishsmith-passport eval --strict-llm --preset 4b-v04</code> (86 / 86 PASS local · 20 genres + 6 Couch-Co-Op verbs · Apache-2.0 <code>Wishsmith-GameCoder-4B-v0.4</code> + Live Studio &lt;-&gt; Godot 4.4.1 Bridge)</strong></td></tr>
       </tbody>
     </table>
 

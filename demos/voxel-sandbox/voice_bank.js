@@ -121,6 +121,7 @@
       if (eventType === 'guard_blocked') return this.playClip('builder_blocked');
       if (eventType === 'export_glb') return this.playClip('guide_glb_ok');
       if (eventType === 'room_joined') return this.playClip('guide_coop_join');
+      if (eventType === 'room_event') return this.playClip('guide_follow');
       if (eventType === 'race_boost') return this.playClip('race_boost', { cooldownMs: 4000 });
       if (eventType === 'race_drift') return this.playClip('race_drift', { cooldownMs: 5500 });
       if (eventType === 'race_overtake') return this.playClip('race_overtake', { cooldownMs: 4500 });

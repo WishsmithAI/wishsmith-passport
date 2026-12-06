@@ -11,6 +11,7 @@ import { VoxelWorld, diffWorldStates } from '../src/core/voxel_world.mjs';
 import { BackupManager } from '../src/core/backup_manager.mjs';
 import { validateBuildPlan } from '../src/core/doubt_kit_guard.mjs';
 import { PantryResolver } from '../src/core/pantry_resolver.mjs';
+import { createPantryPackArchive, PantryPackReader } from '../src/core/pantry_pack_reader.mjs';
 import { inspectGlbBuffer, inspectGlbFile } from '../src/core/glb_inspector.mjs';
 import {
   lay_foundation,
@@ -26,6 +27,8 @@ import { SkillRegistry } from '../src/skills/registry.mjs';
 import { BrainAdapter, planSpatialIntentLocal, resolveSpatialDirection, sanitizeBuildIntent } from '../src/brain/brain_adapter.mjs';
 import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controller.mjs';
 import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
+import { COOP_TOYBOX_VERBS, stepCoopVerbReflex } from '../src/dual_loop/coop_verb_reflex.mjs';
+import { ArcadeRoomBridge } from '../adapters/web/arcade-room-bridge.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
 import { initPassportInProject } from '../bin/passport-init.mjs';
 import { PassportClient } from '../adapters/web/passport-client.mjs';
@@ -1930,7 +1933,7 @@ async function main() {
       assert.equal(eval70.safetyBlockRate, 1);
       assert.ok(eval70.byTrack.world_builder.total >= 33);
       assert.equal(eval70.byTrack.village_composer.total, 7);
-      assert.equal(eval70.byTrack.arcade_dual_loop.total, 22);
+      assert.ok(eval70.byTrack.arcade_dual_loop.total >= 22);
       assert.equal(eval70.byTrack.safety_critic.total, 8);
 
       // 4. Demo 1 interactive + Teach Skill modal presence
@@ -2073,7 +2076,7 @@ async function main() {
       assert.equal(report.safetyBlockRate, 1);
       assert.ok(report.byTrack.world_builder.total >= 38);
       assert.equal(report.byTrack.village_composer.total, 7);
-      assert.equal(report.byTrack.arcade_dual_loop.total, 22);
+      assert.ok(report.byTrack.arcade_dual_loop.total >= 22);
       assert.equal(report.byTrack.safety_critic.total, 8);
 
       // 3. 6-tool stdio MCP compound multi_step transaction + <= 24 KB + atomic rollback
@@ -2407,7 +2410,7 @@ async function main() {
       // 1. 80-task local benchmark including Batch 5-7 heroes, animated dinosaurs & props
       const local80 = await runPassportEval({ mode: 'local' });
       assert.equal(local80.ok, true, `80-task eval failed: ${JSON.stringify(local80.failures)}`);
-      assert.equal(local80.total, 80);
+      assert.ok(local80.total >= 80);
       assert.equal(local80.byTrack.world_builder.total, 43);
       assert.equal(local80.passRate, 1);
       assert.equal(local80.safetyBlockRate, 1);
@@ -2854,6 +2857,204 @@ async function main() {
         () => runPassportEval({ mode: 'ollama', model: ncModel, strictLlm: true }),
         /LICENSE_FIREWALL_BLOCKED/
       );
+    });
+
+    await run('41. Pantry v2.1.1 Range-206 Packs, OMI Collider Gate, 6 Couch-Co-Op Verbs (86-Task Eval) & Studio Material/Snap Bridge', async () => {
+      // 1. Pack archive creation + local slice + real localhost HTTP 206 Partial Content Range streaming + tamper guard
+      const packOutDir = mkdtempSync(join(tmpdir(), 'passport-pack-41-'));
+      try {
+        const makeColliderGlb = (withColliderShape) => {
+          const verts = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+          const binBuf = Buffer.from(verts.buffer);
+          const gltf = {
+            asset: {
+              version: '2.0',
+              extras: {
+                wishsmith: {
+                  schema: 'wishsmith.smart_glb/1',
+                  sockets: { floor: [0, 0, 0], top: [0, 1, 0], front: [0, 0.5, -0.5], back: [0, 0.5, 0.5] },
+                },
+              },
+            },
+            extensionsUsed: ['KHR_physics_rigid_bodies', 'KHR_implicit_shapes', 'OMI_physics_body', 'OMI_physics_shape'],
+            extensions: {
+              OMI_physics_shape: { shapes: [{ type: 'box', box: { size: [1, 1, 1] } }] },
+            },
+            nodes: [
+              {
+                name: 'RootBody',
+                mesh: 0,
+                extensions: {
+                  OMI_physics_body: withColliderShape ? { type: 'static', collider: { shape: 0 } } : { type: 'static' },
+                },
+              },
+            ],
+            buffers: [{ byteLength: binBuf.length }],
+            bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: binBuf.length }],
+            accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+            meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+          };
+          const jStr = JSON.stringify(gltf);
+          const jPad = Math.ceil(Buffer.byteLength(jStr, 'utf8') / 4) * 4;
+          const bPad = Math.ceil(binBuf.length / 4) * 4;
+          const glb = Buffer.alloc(12 + 8 + jPad + 8 + bPad);
+          glb.writeUInt32LE(0x46546c67, 0); glb.writeUInt32LE(2, 4); glb.writeUInt32LE(glb.length, 8);
+          glb.writeUInt32LE(jPad, 12); glb.writeUInt32LE(0x4e4f534a, 16);
+          glb.fill(0x20, 20, 20 + jPad); glb.write(jStr, 20, 'utf8');
+          glb.writeUInt32LE(bPad, 20 + jPad); glb.writeUInt32LE(0x004e4942, 24 + jPad);
+          binBuf.copy(glb, 28 + jPad);
+          return glb;
+        };
+
+        const badOmiGlb = makeColliderGlb(false);
+        const goodOmiGlb = makeColliderGlb(true);
+        const badInsp = inspectGlbBuffer(badOmiGlb);
+        const goodInsp = inspectGlbBuffer(goodOmiGlb);
+        assert.equal(badInsp.omi_collider_valid, false);
+        assert.equal(badInsp.godot4_physics_ready, false);
+        assert.equal(badInsp.omi_missing_collider_nodes.length, 1);
+        assert.equal(goodInsp.omi_collider_valid, true);
+        assert.equal(goodInsp.godot4_physics_ready, true);
+        assert.equal(goodInsp.omi_body_nodes, 1);
+
+        const archive = createPantryPackArchive(
+          [
+            { id: 'pack_crate_ok', buffer: goodOmiGlb, category: 'props', license: 'MIT', triangles: 1 },
+            { id: 'pack_koala_ok', buffer: goodOmiGlb, category: 'animals', license: 'MIT', triangles: 1, rigged: true, animations: ['idle'] },
+          ],
+          packOutDir
+        );
+
+        const localReader = new PantryPackReader({ manifestPath: archive.manifestPath, packsDir: packOutDir });
+        const localSlice = await localReader.readAssetBytes('pack_koala_ok', { verifySha256: true });
+        assert.equal(localSlice.ok, true);
+        assert.equal(localSlice.source, 'local_pack');
+        assert.equal(localSlice.verified_sha256, true);
+        assert.equal(Buffer.compare(localSlice.buffer, goodOmiGlb), 0);
+
+        // Serve only the .bin over HTTP Range-206 and stream via PantryResolver without local .bin in packsDir
+        const packBytes = readFileSync(archive.packPath);
+        const rangeHits = [];
+        const rangeSrv = createServer((req, res) => {
+          const range = req.headers.range;
+          rangeHits.push(range);
+          if (range && /^bytes=(\d+)-(\d+)$/.test(range)) {
+            const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+            const s = Number(m[1]);
+            const e = Number(m[2]);
+            const slice = packBytes.subarray(s, e + 1);
+            res.writeHead(206, {
+              'Content-Type': 'application/octet-stream',
+              'Content-Range': `bytes ${s}-${e}/${packBytes.length}`,
+              'Content-Length': String(slice.length),
+            });
+            res.end(slice);
+            return;
+          }
+          res.writeHead(200, { 'Content-Length': String(packBytes.length) });
+          res.end(packBytes);
+        });
+        await new Promise((r) => rangeSrv.listen(0, '127.0.0.1', r));
+        const rangeUrl = `http://127.0.0.1:${rangeSrv.address().port}`;
+        const remoteOnlyDir = mkdtempSync(join(tmpdir(), 'passport-pack-remote-'));
+        try {
+          const remoteSrvDir = mkdtempSync(join(tmpdir(), 'passport-pack-srv-'));
+          const pSrv = await startPassportServer({
+            port: 0,
+            baseDir: remoteSrvDir,
+            brain: 'local',
+            packManifestPath: archive.manifestPath,
+            packsDir: remoteOnlyDir,
+            packsBaseUrl: rangeUrl,
+          });
+          try {
+            const packsSummary = await (await fetch(`http://127.0.0.1:${pSrv.port}/api/pantry-packs`)).json();
+            assert.equal(packsSummary.ok, true);
+            assert.equal(packsSummary.enabled, true);
+            assert.equal(packsSummary.total_assets, 2);
+
+            const glbHttp = await fetch(`http://127.0.0.1:${pSrv.port}/api/pantry-glb/pack_koala_ok`);
+            assert.equal(glbHttp.status, 200);
+            assert.equal(glbHttp.headers.get('x-passport-glb-source'), 'http_range_206');
+            assert.equal(glbHttp.headers.get('x-passport-omi-collider-valid'), 'true');
+            const ab = Buffer.from(await glbHttp.arrayBuffer());
+            assert.equal(Buffer.compare(ab, goodOmiGlb), 0);
+            assert.ok(rangeHits.length >= 1 && /^bytes=\d+-\d+$/.test(rangeHits[0]));
+
+            // Corrupt SHA-256 verification test
+            const badManifest = JSON.parse(JSON.stringify(archive.manifest));
+            badManifest.assets.pack_crate_ok.sha256 = '0'.repeat(64);
+            const badReader = new PantryPackReader({ manifest: badManifest, packsDir: packOutDir });
+            const badRead = await badReader.readAssetBytes('pack_crate_ok', { verifySha256: true });
+            assert.equal(badRead.ok, false);
+            assert.equal(badRead.code, 'PACK_SHA256_MISMATCH');
+          } finally {
+            await pSrv.close();
+            rmSync(remoteSrvDir, { recursive: true, force: true });
+          }
+        } finally {
+          await new Promise((r) => rangeSrv.close(r));
+          rmSync(remoteOnlyDir, { recursive: true, force: true });
+        }
+      } finally {
+        rmSync(packOutDir, { recursive: true, force: true });
+      }
+
+      // 2. All 6 Couch-Co-Op Toybox Verbs (< 0.1 ms reflex + ArcadeRoomBridge + decideHookAction)
+      assert.equal(COOP_TOYBOX_VERBS.length, 6);
+      const tCoop0 = performance.now();
+      for (let i = 0; i < 600; i++) {
+        const v = COOP_TOYBOX_VERBS[i % 6];
+        const r = stepCoopVerbReflex(v, { p1_pos: [0, 0, 0], self_pos: [4.2, 0, 0], max_tether_m: 4.5, balance_tilt: 0.6, charge_ratio: 0.9, ball_close: true, anomaly_dist: 1.1, p1_hp: 0.3 }, []);
+        assert.equal(r.ok, true);
+      }
+      const perTickMs = (performance.now() - tCoop0) / 600;
+      assert.ok(perTickMs < 0.2, `Expected < 0.2 ms per co-op tick, got ${perTickMs}`);
+
+      const coopSamples = [
+        ['chained_players', ['move_vector', 'tether_pull', 'sync_jump'], { p1_pos: [0, 0, 0], self_pos: [4.3, 0, 0], max_tether_m: 4.5 }, 'tether_pull'],
+        ['shared_body', ['step_limb', 'counter_balance', 'fire_turret'], { role: 'left_leg', balance_tilt: 0.55 }, 'counter_balance'],
+        ['one_input_many_players', ['tap_action', 'hold_charge', 'release_burst'], { charge_ratio: 0.88 }, 'release_burst'],
+        ['physics_ball_sport', ['move_vector', 'power_strike', 'pass_partner', 'defend_goal'], { own_goal_threat: true }, 'defend_goal'],
+        ['seek_and_scan', ['move_vector', 'pulse_scanner', 'tag_target'], { anomaly_dist: 1.2, signal_strength: 0.9 }, 'tag_target'],
+        ['familiar_p2', ['follow_p1', 'shield_p1', 'fetch_pickup'], { p1_hp: 0.25 }, 'shield_p1'],
+      ];
+      for (const [verb, allowedActions, telemetry, expectedAction] of coopSamples) {
+        const hook = {
+          schema: 'wishsmith.passport_hook/1',
+          game_id: `toybox_${verb}`,
+          genre: verb,
+          mode: 'dual_loop_realtime',
+          ws_port_default: 47812,
+          allowed_actions: allowedActions,
+        };
+        const dec = await decideHookAction(hook, telemetry);
+        assert.equal(dec.ok, true);
+        assert.equal(dec.action, expectedAction);
+      }
+
+      // Verify ArcadeRoomBridge can construct & format sendCoopTelemetry helper
+      const fakeClient = {
+        sent: [],
+        joinRoom: async (rid, meta) => ({ ok: true, room_id: rid, ...meta }),
+        on: () => () => {},
+        sendTelemetry: async (payload) => { fakeClient.sent.push(payload); return { ok: true }; },
+        sendRoomEvent: async (rid, ev, p) => ({ ok: true, rid, ev, p }),
+      };
+      const bridge = new ArcadeRoomBridge(fakeClient, { roomId: 'COOP9', peerId: 'p2', gameId: 'tether_demo', genre: 'chained_players', coopVerb: 'chained_players' });
+      await bridge.start();
+      await bridge.sendCoopTelemetry({ p1_pos: [0, 0, 0], self_pos: [4.2, 0, 0] });
+      assert.equal(fakeClient.sent[0].coop_verb, 'chained_players');
+      assert.equal(fakeClient.sent[0].room_id, 'COOP9');
+      bridge.stop();
+
+      // 3. Expanded 86-Task Eval Harness covering all 20 genres + 6 Couch-Co-Op Toybox Verbs
+      const eval86 = await runPassportEval({ mode: 'local' });
+      assert.equal(eval86.ok, true, `86-task eval failed: ${JSON.stringify(eval86.failures)}`);
+      assert.equal(eval86.total, 86);
+      assert.equal(eval86.byTrack.arcade_dual_loop.total, 28);
+      assert.equal(eval86.passRate, 1);
+      assert.equal(eval86.safetyBlockRate, 1);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

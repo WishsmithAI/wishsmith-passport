@@ -102,6 +102,24 @@ export function inspectGlbBuffer(buf) {
   const wishsmithExtras = jsonChunk.asset?.extras?.wishsmith || null;
   const hasKhrPhysics = exts.has('KHR_physics_rigid_bodies') || Boolean(jsonChunk.extensions?.KHR_implicit_shapes);
   const hasOmiPhysics = exts.has('OMI_physics_body') || Boolean(jsonChunk.extensions?.OMI_physics_shape);
+  const omiShapes = Array.isArray(jsonChunk.extensions?.OMI_physics_shape?.shapes)
+    ? jsonChunk.extensions.OMI_physics_shape.shapes
+    : [];
+  let omiBodyNodes = 0;
+  const omiMissingColliderNodes = [];
+  for (let i = 0; i < (jsonChunk.nodes || []).length; i++) {
+    const node = jsonChunk.nodes[i];
+    const omiBody = node?.extensions?.OMI_physics_body;
+    if (!omiBody || typeof omiBody !== 'object') continue;
+    omiBodyNodes++;
+    const shapeIdx = omiBody.collider?.shape;
+    const validShape = Number.isInteger(shapeIdx) && shapeIdx >= 0 && shapeIdx < omiShapes.length;
+    if (!validShape) {
+      omiMissingColliderNodes.push({ index: i, name: node.name || `node_${i}` });
+    }
+  }
+  const omiColliderValid = omiMissingColliderNodes.length === 0;
+  const godot4PhysicsReady = !hasOmiPhysics || (omiBodyNodes > 0 ? omiColliderValid : true);
   const sockets = wishsmithExtras?.sockets || null;
   const physicsBoxM =
     jsonChunk.extensions?.KHR_implicit_shapes?.shapes?.[0]?.box?.size ||
@@ -127,6 +145,10 @@ export function inspectGlbBuffer(buf) {
     has_khr_physics: hasKhrPhysics,
     has_omi_physics: hasOmiPhysics,
     dual_physics_ready: hasKhrPhysics && hasOmiPhysics,
+    omi_body_nodes: omiBodyNodes,
+    omi_collider_valid: omiColliderValid,
+    omi_missing_collider_nodes: omiMissingColliderNodes,
+    godot4_physics_ready: godot4PhysicsReady,
     physics_box_m: physicsBoxM,
     sfx_profile: wishsmithExtras?.sfx_profile || null,
     juice: wishsmithExtras?.juice || null,

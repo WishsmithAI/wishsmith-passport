@@ -63,12 +63,18 @@ export async function startPassportServer(options = {}) {
     demoDir: options.demoDir ? resolve(options.demoDir) : join(ROOT, 'demos', 'voxel-sandbox'),
     brain: options.brain ?? 'auto',
     skillsDir: options.skillsDir || null,
+    packManifestPath: options.packManifestPath || null,
+    packsDir: options.packsDir || null,
+    packsBaseUrl: options.packsBaseUrl || null,
   };
 
   const runtime = new PassportRuntime({
     baseDir: cfg.baseDir,
     brainMode: cfg.brain,
     skillsDir: cfg.skillsDir,
+    packManifestPath: cfg.packManifestPath,
+    packsDir: cfg.packsDir,
+    packsBaseUrl: cfg.packsBaseUrl,
   });
   const rooms = new RoomManager(runtime.coop);
   const voicesRoot = join(ROOT, 'assets', 'voices');
@@ -100,6 +106,7 @@ export async function startPassportServer(options = {}) {
           hooks_count: runtime.hooks.size,
           pantry_count: runtime.pantry.assets.size,
           pantry_glb_enabled: runtime.pantry.hasGlbRoots(pantryRoots),
+          pantry_packs_enabled: Boolean(runtime.pantry.packReader?.hasReadablePacks()),
           coop_agents_count: runtime.coop.listAgents().length,
           rooms_count: rooms.listRooms().length,
           voices_enabled: existsSync(voiceManifestPath),
@@ -124,6 +131,7 @@ export async function startPassportServer(options = {}) {
             'GET /api/skills',
             'GET /api/backups',
             'GET /api/pantry',
+            'GET /api/pantry-packs',
             'GET /api/pantry-glb/:id',
             'GET /api/coop/agents',
             'GET /api/export-obj',
@@ -234,21 +242,38 @@ export async function startPassportServer(options = {}) {
         const assets = runtime.pantry.searchAssets(q, { category, license, limit });
         return sendJson(200, { ok: true, count: assets.length, total_catalog: runtime.pantry.assets.size, assets });
       }
+      if (req.method === 'GET' && cleanUrl === '/api/pantry-packs') {
+        return sendJson(200, {
+          ok: true,
+          ...(runtime.pantry.packReader
+            ? runtime.pantry.packReader.summary()
+            : { enabled: false, schema: 'wishsmith.pantry_packs/1', pack_count: 0, total_assets: 0, packs: [] }),
+        });
+      }
       if (req.method === 'GET' && cleanUrl.startsWith('/api/pantry-glb/')) {
         if (!runtime.pantry.hasGlbRoots(pantryRoots)) {
           return sendJson(404, { ok: false, error: 'PASSPORT_PANTRY_ROOT / catalog root not configured' });
         }
         const assetId = decodeURIComponent(cleanUrl.slice('/api/pantry-glb/'.length));
-        const resolved = runtime.pantry.resolveGlbFilePath(assetId, pantryRoots);
-        if (!resolved.ok) {
-          return sendJson(404, { ok: false, error: resolved.error });
+        const loaded = await runtime.pantry.readGlbBuffer(assetId, pantryRoots, {
+          allowRemote: Boolean(cfg.packsBaseUrl || process.env.PASSPORT_PANTRY_PACKS_URL),
+        });
+        if (!loaded.ok || !loaded.buffer) {
+          return sendJson(loaded.code === 'PACK_SHA256_MISMATCH' ? 422 : 404, { ok: false, error: loaded.error || 'GLB not found', code: loaded.code || 'NOT_FOUND' });
         }
-        const check = inspectGlbFile(resolved.absPath);
+        const check = inspectGlbBuffer(loaded.buffer);
         if (!check.godot4_compatible) {
           return sendJson(422, { ok: false, error: 'Incompatible GLB (Draco/quantization rejected)' });
         }
-        res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-store' });
-        res.end(readFileSync(resolved.absPath));
+        res.writeHead(200, {
+          'Content-Type': 'model/gltf-binary',
+          'X-Passport-Glb-Source': String(loaded.source || 'file'),
+          'X-Passport-Pack': String(loaded.pack || ''),
+          'X-Passport-Dual-Physics': String(Boolean(check.dual_physics_ready)),
+          'X-Passport-Omi-Collider-Valid': String(Boolean(check.omi_collider_valid)),
+          'Cache-Control': 'no-store',
+        });
+        res.end(loaded.buffer);
         return;
       }
       if (req.method === 'GET' && cleanUrl === '/api/export-mtl') {
@@ -409,17 +434,98 @@ export async function startPassportServer(options = {}) {
         }
         return sendJson(left.ok ? 200 : 404, left);
       }
+const STUDIO_MAT_MAP = {
+  stone: 1,
+  wood: 2,
+  oak: 2,
+  trim: 3,
+  roof: 4,
+  glass: 5,
+  water: 5,
+  door: 6,
+  fence: 7,
+  grass: 8,
+  turf: 8,
+  porch: 9,
+  brick: 10,
+  lantern: 11,
+  gold: 11,
+  slate: 12,
+};
+
+const STUDIO_PROP_MAP = {
+  koala: 'animal_koala',
+  cow: 'animal_cow',
+  frog: 'animal_rain_frog',
+  chest: 'anim_party_treasure_chest',
+  windmill: 'prop_oak_tree',
+};
+
+function mapStudioKind(kind) {
+  if (typeof kind === 'number' && Number.isFinite(kind)) return Math.trunc(kind);
+  const k = String(kind || 'oak_wall').toLowerCase().trim();
+  return STUDIO_MAT_MAP[k] || 2;
+}
+
       if (req.method === 'POST' && cleanUrl === '/api/studio/bridge') {
         const body = await readJsonBody(req);
+        const bridgeAction = String(body.action || '').toLowerCase().trim();
+        if (bridgeAction === 'undo' || bridgeAction === 'redo') {
+          const patchRes = bridgeAction === 'undo' ? runtime.undoPatch() : runtime.redoPatch();
+          if (patchRes.ok && body.room_id && wsHub) {
+            rooms.broadcastRoom(
+              body.room_id,
+              { type: 'room_event', room_id: rooms.normalizeRoomId(body.room_id), event: `studio_${bridgeAction}`, result: patchRes },
+              wsHub.sendJson
+            );
+          }
+          return sendJson(patchRes.ok ? 200 : 400, {
+            ...patchRes,
+            mode: 'passport_ws_live',
+            reply: patchRes.ok
+              ? `Studio RFC 6902 ${bridgeAction} applied (Zobrist ${patchRes.zobrist_hash}).`
+              : patchRes.error || `Studio ${bridgeAction} failed`,
+            voice_clip: patchRes.ok ? 'builder_undo' : 'builder_blocked',
+          });
+        }
+
         let result;
         if (Array.isArray(body.blocks) && body.blocks.length > 0) {
+          const ox = body.studio_coords === true ? 32 : 0;
+          const oz = body.studio_coords === true ? 32 : 0;
           const ops = body.blocks.map((b) => ({
-            x: Math.trunc(Number(b.x ?? 0)),
+            x: Math.trunc(Number(b.x ?? 0)) + ox,
             y: Math.trunc(Number(b.y ?? 0)),
-            z: Math.trunc(Number(b.z ?? 0)),
-            kind: typeof b.kind === 'number' ? b.kind : 2,
+            z: Math.trunc(Number(b.z ?? 0)) + oz,
+            kind: mapStudioKind(b.kind),
           }));
-          result = runtime.executeRawOps(ops, [], {
+          const entities = [];
+          const rawProp = String(body.spawn_prop || '').trim().toLowerCase();
+          if (rawProp && rawProp !== 'none') {
+            const mappedId = STUDIO_PROP_MAP[rawProp] || rawProp;
+            const asset = runtime.pantry.getAsset(mappedId) || runtime.pantry.searchAssets(rawProp, { limit: 1 })[0];
+            if (asset) {
+              let snapRes = null;
+              if (Array.isArray(body.snap_to_block) || body.snap_to_entity) {
+                snapRes = runtime.pantry.computeSocketSnapPosition(asset.id, {
+                  targetBlock: body.snap_to_block || null,
+                  targetEntity: body.snap_to_entity || null,
+                  targetSocket: body.target_socket || 'top',
+                  childSocket: body.child_socket || 'floor',
+                });
+              }
+              const pos = snapRes?.pos || [ops[0].x, Math.max(0, ops[0].y + 1), ops[0].z];
+              entities.push({
+                id: `studio_${asset.id}_${Date.now().toString(36)}`,
+                asset_id: asset.id,
+                pos,
+                yaw: 0,
+                bbox_m: asset.bbox_m || [0.6, 0.8, 0.6],
+                ...(snapRes ? { snapped_to: snapRes.snapped_to, snap_error_m: snapRes.snap_error_m } : {}),
+              });
+            }
+          }
+          result = runtime.executeRawOps(ops, entities, {
             label: body.genre || 'studio_bridge',
             userPrompt: String(body.prompt || 'studio build'),
             modelId: body.model ? `ollama/${body.model}` : 'local/studio-bridge',

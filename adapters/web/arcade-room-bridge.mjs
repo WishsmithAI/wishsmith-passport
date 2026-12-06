@@ -10,12 +10,13 @@ export function parseRoomCodeFromHash(hash = '') {
 }
 
 export class ArcadeRoomBridge {
-  constructor(passportClient, { roomId = null, peerId = null, gameId = 'arcade_game', genre = 'kart_racer' } = {}) {
+  constructor(passportClient, { roomId = null, peerId = null, gameId = 'arcade_game', genre = 'kart_racer', coopVerb = null } = {}) {
     this.client = passportClient;
     this.roomId = roomId || (typeof window !== 'undefined' ? parseRoomCodeFromHash(window.location.hash) : null) || 'ARCD';
     this.peerId = peerId || `arcade_${Math.random().toString(36).slice(2, 8)}`;
     this.gameId = gameId;
     this.genre = genre;
+    this.coopVerb = coopVerb;
     this.channel = null;
     this._unsub = null;
   }
@@ -46,6 +47,27 @@ export class ArcadeRoomBridge {
     });
 
     return joined;
+  }
+
+  sendCoopTelemetry(telemetry = {}) {
+    return this.client.sendTelemetry({
+      game_id: this.gameId,
+      genre: this.coopVerb || this.genre,
+      ...(this.coopVerb ? { coop_verb: this.coopVerb } : {}),
+      room_id: this.roomId,
+      peer_id: this.peerId,
+      ...telemetry,
+    });
+  }
+
+  sendRoomEvent(event, payload = {}) {
+    return this.client.sendRoomEvent(this.roomId, event, payload, this.peerId);
+  }
+
+  onCoopDecision(cb) {
+    return this.client.on('*', (msg) => {
+      if (msg.type === 'race_strategy' || msg.type === 'room_event') cb(msg);
+    });
   }
 
   stop() {

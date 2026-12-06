@@ -1,11 +1,11 @@
 {
   "schema": "wishsmith.provenance/1",
-  "generated_at": "2026-12-06T13:55:37.624Z",
+  "generated_at": "2026-12-06T14:19:53.538Z",
   "package": "wishsmith-passport",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "spdx_license": "MIT",
   "clean_room_verified": true,
-  "files_scanned": 59,
+  "files_scanned": 63,
   "dataset_rows_checked": 304,
   "voice_clips_checked": 36,
   "blocked_rules_enforced": [
@@ -19,7 +19,7 @@
   ],
   "sha256": {
     "LICENSE": "277292ea2a4940c05107005c5af7655dce5cd76bd80279d42e484e3bc3aaaf1d",
-    "package.json": "9d79c092ef9db22460823a5078e08ec7f8103988095802b7ba790eebdb9b1891",
+    "package.json": "f33058b79351719932adae76bf3f637a758ae3a4315ce0bc75f8737bd6a50af5",
     "licenses.yaml": "001ba17e5626588067ae48d677888df3d023c70ed10a8bacde69af92e543eaee",
     "assets/voices/voice_manifest.json": "3a43ab0c553ec242644ac78ce138c371540b8016b5a8776f0d142dd7ea7c1d16"
   },

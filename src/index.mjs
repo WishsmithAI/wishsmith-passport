@@ -6,6 +6,7 @@ export { VoxelWorld, TokenBucket, MATERIALS, MATERIAL_BY_NAME, GRID_W, GRID_D, G
 export { BackupManager } from './core/backup_manager.mjs';
 export { validateBuildPlan, orderOpsBottomUpSupported } from './core/doubt_kit_guard.mjs';
 export { PantryResolver, BUILTIN_PANTRY_ASSETS, splitCatalogPaths } from './core/pantry_resolver.mjs';
+export { PantryPackReader, createPantryPackArchive } from './core/pantry_pack_reader.mjs';
 export { TraceExporter } from './core/trace_exporter.mjs';
 export { inspectGlbBuffer, inspectGlbFile } from './core/glb_inspector.mjs';
 export { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from './core/mesh_exporter.mjs';
@@ -35,6 +36,7 @@ export {
 } from './brain/brain_adapter.mjs';
 
 export { validatePassportHook, decideHookAction } from './dual_loop/arcade_hook_driver.mjs';
+export { COOP_TOYBOX_VERBS, COOP_VERB_SET, stepCoopVerbReflex } from './dual_loop/coop_verb_reflex.mjs';
 export { createCircuit, sampleTrack, findNearestU, stepKartReflex, createRaceState } from './dual_loop/race_controller.mjs';
 
 export { PassportRuntime } from './protocol/passport_runtime.mjs';

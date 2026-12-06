@@ -17,7 +17,7 @@
    - **7 Built-in Composable Primitives:** `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
    - **43 Declarative Community Skills (`src/skills/community/*.json`):** `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock`, `build_tavern`, `build_clocktower`, `build_stable`, `build_pagoda`, `build_amphitheater`, `build_observatory`, `build_library`, `build_market_stall`, `build_courtyard_fountain`, `build_space_launchpad`, `build_dungeon_gate`, `build_food_cafe`, `build_wizard_tower`, `build_boat_house`, `build_stone_arch_bridge`, `build_animal_sanctuary`, `build_dragon_roost`, `build_koi_pond`, `build_beehive_apiary`, `build_ice_igloo`, `build_reef_cove`, `build_woodland_lodge`, `build_owl_roost`, `build_spider_grotto`, `build_compost_garden`, `build_bamboo_pavilion`, `build_otter_dock`, `build_bunny_warren`, `build_cat_cafe`, `build_flamingo_lagoon`.
    - Purely declarative JSON (`wishsmith.passport_skill/1`) verified by `DoubtKitGuard` before persistence (`PASSPORT_R` path-safe `[a-z0-9_]{3,48}`). Dynamic code execution is strictly forbidden.
-   - **Automated RLVR Evaluation Harness (`bin/passport-eval.mjs`):** `75`-task benchmark across 4 tracks (`38 world_builder` incl. compound `multi_step` prompts, `7 village_composer` across all 6 themes, `22 arcade_dual_loop` covering all `20/20` genres, `8 safety_critic`) with `--compare base.json cand.json --markdown`.
+   - **Automated RLVR Evaluation Harness (`bin/passport-eval.mjs`):** `86`-task benchmark across 4 tracks (`43 world_builder` incl. Batches 1–7 heroes/critters & compound `multi_step` prompts, `7 village_composer` across all 6 themes, `28 arcade_dual_loop` covering all `20/20` genres + `6` Couch-Co-Op Toybox Verbs, `8 safety_critic`) with `--preset 4b-v04`, `--strict-llm`, and `--compare base.json cand.json --markdown`.
 
 3. **Layer 3 — Async Brain Adapter & Voyager 1-Turn Critic Self-Repair:**
    - Pluggable providers: **Ollama**, **OpenAI-compatible REST** (runtime env vars only), **Claude Code CLI** (with automatic ToS/403/rate-limit circuit breaker), and zero-latency offline deterministic spatial & race planners.
@@ -38,7 +38,8 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `GET` | `/api/skills` | List all verified built-in & community Voyager skills (`wishsmith.passport_skills/1`) |
 | `GET` | `/api/backups` | List verified SHA-256 pre-agent backup manifests |
 | `GET` | `/api/pantry?q=` | Search CC0 & MIT Forge 3D asset descriptors (`?q=&category=&license=&limit=`) |
-| `GET` | `/api/pantry-glb/:id` | Stream root-confined uncompressed glTF 2.0 `.glb` (`inspectGlbFile` rejects Draco/quantization, supports `EXT_texture_webp`) |
+| `GET` | `/api/pantry-packs` | Inspect `wishsmith.pantry_packs/1` Range-206 binary pack manifest & local/HTTP status |
+| `GET` | `/api/pantry-glb/:id` | Stream root-confined or Range-206 SHA-256-verified `.glb` (`OMI_physics_body.collider` + `EXT_texture_webp`) |
 | `GET` | `/api/coop/agents` | List registered multi-agent co-op builders and yard bounds |
 | `GET` | `/api/export-obj` | Export the current world as a face-culled, grounded Wavefront `.obj` mesh (`0.75m` voxel scale; optional `?format=json`) |
 | `GET` | `/api/export-mtl` | Export the Wavefront `.mtl` material palette (`mat_1_stone`..`mat_12_slate_roof`) |
@@ -85,11 +86,13 @@ Every request message may include `"request_id"` for correlated async promises (
 - `compose_village` `{ theme?, plots? }`
 - `save_skill` `{ spec }`
 - `import_snapshot` `{ snapshot }`
+- `undo_patch` `{}` · `redo` `{}`
+- `join_room` `{ room_id, peer_id?, role? }` · `leave_room` `{ room_id, peer_id? }` · `room_event` `{ room_id, event, payload? }`
 
 ### Server -> Client Events & Replies
-- On connect: `hello` `{ schema: "wishsmith.passport/1", pantry_glb_enabled, skills, state }`
+- On connect: `hello` `{ schema: "wishsmith.passport/1", pantry_glb_enabled, skills, rooms, state }`
 - Request replies: `prompt_result`, `preview_result`, `skill_result`, `patch_result`, `rollback_result`, `import_snapshot_result`, `save_skill_result`, `state`, `hook_result`, `race_strategy`, `coop_result`, `error`
-- Live world broadcasts: `build_started`, `block_batch` (chunks of `<= 64` R6-ordered ops for 60 FPS avatar placement), `entity_spawned`, `build_completed`, `rollback_completed`, `snapshot_imported`, `skill_saved`, `guard_blocked`
+- Live world & room broadcasts: `build_started`, `patch_applied`, `patch_undone`, `patch_redone`, `room_state`, `room_event`, `block_batch` (chunks of `<= 64` R6-ordered ops for 60 FPS avatar placement), `entity_spawned`, `build_completed`, `rollback_completed`, `snapshot_imported`, `skill_saved`, `guard_blocked`
 
 ---
 

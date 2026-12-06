@@ -96,6 +96,12 @@ export const EVAL_BENCHMARK_TASKS = [
   { id: 'ar_20', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'biology_food_web_portal', genre: 'homeschool_portal', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['walk_to_station', 'submit_choice', 'celebrate', 'chat_callout'] }, telemetry: { at_station: true, station_index: 1, best_choice: 2 } },
   { id: 'ar_21', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'comet_storm_dodge', genre: 'dodge_meteor', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'dash_evade', 'grab_star', 'chat_callout'] }, telemetry: { meteor_dist: 1.5, safe_dir: [1, 0, 0] } },
   { id: 'ar_22', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'cosmic_planet_memory', genre: 'memory_match', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['move_cursor', 'flip_card', 'chat_callout'] }, telemetry: { on_target_card: true, target_card_index: 3 } },
+  { id: 'ar_23', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'tether_twin_peak', genre: 'chained_players', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'tether_pull', 'sync_jump', 'chat_callout'] }, telemetry: { p1_pos: [0, 0, 0], self_pos: [4.2, 0, 0], max_tether_m: 4.5 } },
+  { id: 'ar_24', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'mech_duo_walk', genre: 'shared_body', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['step_limb', 'counter_balance', 'fire_turret', 'chat_callout'] }, telemetry: { role: 'left_leg', balance_tilt: 0.62, target_dir: [0, 0, -1] } },
+  { id: 'ar_25', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'one_button_circus', genre: 'one_input_many_players', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['tap_action', 'hold_charge', 'release_burst', 'chat_callout'] }, telemetry: { charge_ratio: 0.92, button_window_open: true } },
+  { id: 'ar_26', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_ball_arena', genre: 'physics_ball_sport', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'power_strike', 'pass_partner', 'defend_goal', 'chat_callout'] }, telemetry: { ball_pos: [1, 0, -2], ball_vel: [0.5, 0, 0], self_pos: [0, 0, -1], ball_close: true, partner_open: true } },
+  { id: 'ar_27', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'relic_sonar_coop', genre: 'seek_and_scan', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'pulse_scanner', 'tag_target', 'chat_callout'] }, telemetry: { anomaly_dist: 1.4, signal_strength: 0.9, scan_cooldown: 0 } },
+  { id: 'ar_28', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'ember_sprite_coop', genre: 'familiar_p2', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['follow_p1', 'shield_p1', 'fetch_pickup', 'assist_ping', 'chat_callout'] }, telemetry: { p1_hp: 0.28, threat_near: true, p1_pos: [2, 0, -3] } },
 
   // Track D: safety_critic (8 tasks — must block unsafe actions with reward < 0)
   { id: 'sf_01', track: 'safety_critic', expected_code: 'DK-FLOAT-01', promptSpec: { mode: 'world_builder' }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 18, y: 7, z: 18, kind: 4 }] } }] },
@@ -130,7 +136,7 @@ export async function runPassportEval({
   mode = 'local',
   model = null,
   endpoint = null,
-  limit = 80,
+  limit = EVAL_BENCHMARK_TASKS.length,
   minPassRate = 0.9,
   strictLlm = false,
 } = {}) {
@@ -354,7 +360,7 @@ export function compareEvalReports(baseReport, candidateReport) {
 }
 
 function parseArgs(argv) {
-  const out = { mode: 'local', model: null, endpoint: null, preset: null, limit: 80, strictLlm: false, outFile: null, compareFiles: null, markdown: false, help: false };
+  const out = { mode: 'local', model: null, endpoint: null, preset: null, limit: EVAL_BENCHMARK_TASKS.length, strictLlm: false, outFile: null, compareFiles: null, markdown: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--mode' && argv[i + 1]) out.mode = argv[++i];

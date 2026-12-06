@@ -21,11 +21,25 @@ import { decideHookAction, validatePassportHook } from '../dual_loop/arcade_hook
 import { CoopCoordinator } from './coop_coordinator.mjs';
 
 export class PassportRuntime {
-  constructor({ baseDir, pantryCatalog = null, brainMode = 'auto', skillsDir = null, allowTrainingTraces = true } = {}) {
+  constructor({
+    baseDir,
+    pantryCatalog = null,
+    packManifestPath = null,
+    packsDir = null,
+    packsBaseUrl = null,
+    brainMode = 'auto',
+    skillsDir = null,
+    allowTrainingTraces = true,
+  } = {}) {
     this.baseDir = baseDir;
     this.world = new VoxelWorld();
     this.backups = new BackupManager(baseDir);
-    this.pantry = new PantryResolver({ catalogPath: pantryCatalog });
+    this.pantry = new PantryResolver({
+      catalogPath: pantryCatalog,
+      packManifestPath,
+      packsDir,
+      packsBaseUrl,
+    });
     this.traces = new TraceExporter(baseDir, { allowTrainingTraces });
     this.skills = new SkillRegistry({ resolver: this.pantry, saveDir: skillsDir });
     this.brain = new BrainAdapter({ mode: brainMode });

@@ -180,12 +180,15 @@ export declare function validateBuildPlan(
 export declare const BUILTIN_PANTRY_ASSETS: Array<Record<string, unknown>>;
 export declare function splitCatalogPaths(input?: string | string[] | null): string[];
 export declare class PantryResolver {
-  constructor(opts?: { catalogPath?: string | string[] | null; extraCatalogs?: string | string[] | null; forgeDropsDir?: string | null; customAssets?: Record<string, Record<string, unknown>> });
+  constructor(opts?: { catalogPath?: string | string[] | null; extraCatalogs?: string | string[] | null; forgeDropsDir?: string | null; packManifestPath?: string | null; packsDir?: string | null; packsBaseUrl?: string | null; customAssets?: Record<string, Record<string, unknown>> });
   assets: Map<string, Record<string, unknown>>;
   catalogRoots: Set<string>;
+  packReader: PantryPackReader | null;
   loadCatalogFile(catalogPath: string): number;
+  loadPackManifest(manifestPath: string, opts?: { packsDir?: string | null; baseUrl?: string | null }): number;
   hasGlbRoots(extraRoots?: string | string[]): boolean;
   resolveGlbFilePath(assetId: string, fallbackRoots?: string | string[]): { ok: boolean; absPath?: string; root?: string; asset?: Record<string, unknown>; error?: string };
+  readGlbBuffer(assetId: string, fallbackRoots?: string | string[], opts?: { allowRemote?: boolean }): Promise<{ ok: boolean; asset_id?: string; pack?: string; source?: string; buffer?: Buffer; error?: string; code?: string }>;
   getAsset(assetId: string): Record<string, unknown> | null;
   searchAssets(query?: string, opts?: { category?: string; license?: string; limit?: number }): Array<Record<string, unknown>>;
   resolvePlacement(assetId: string, pos: Vec3, opts?: { yaw?: number }): EntitySpec;
@@ -218,6 +221,10 @@ export interface GlbInspection {
   has_khr_physics?: boolean;
   has_omi_physics?: boolean;
   dual_physics_ready?: boolean;
+  omi_body_nodes?: number;
+  omi_collider_valid?: boolean;
+  omi_missing_collider_nodes?: Array<{ index: number; name: string }>;
+  godot4_physics_ready?: boolean;
   physics_box_m?: Vec3 | null;
   sfx_profile?: string | null;
   juice?: Record<string, unknown> | null;
@@ -440,7 +447,32 @@ export declare class RoomManager {
 
 export declare function parseRoomCodeFromHash(hash?: string): string | null;
 export declare class ArcadeRoomBridge {
-  constructor(passportClient: PassportClient, opts?: { roomId?: string | null; peerId?: string | null; gameId?: string; genre?: string });
+  constructor(passportClient: PassportClient, opts?: { roomId?: string | null; peerId?: string | null; gameId?: string; genre?: string; coopVerb?: string | null });
   start(): Promise<Record<string, unknown>>;
+  sendCoopTelemetry(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  sendRoomEvent(event: string, payload?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  onCoopDecision(cb: (msg: Record<string, unknown>) => void): () => void;
   stop(): void;
 }
+
+export declare class PantryPackReader {
+  constructor(opts?: { manifestPath?: string | null; manifest?: Record<string, unknown> | null; packsDir?: string | null; baseUrl?: string | null; maxCacheEntries?: number });
+  isLoaded(): boolean;
+  hasAsset(assetId: string): boolean;
+  getAssetMeta(assetId: string): Record<string, unknown> | null;
+  listAssets(): Array<Record<string, unknown>>;
+  hasLocalPacks(): boolean;
+  hasReadablePacks(): boolean;
+  summary(): Record<string, unknown>;
+  readAssetBytes(assetId: string, opts?: { verifySha256?: boolean; allowRemote?: boolean }): Promise<Record<string, unknown>>;
+}
+
+export declare function createPantryPackArchive(
+  entries: Array<{ id: string; buffer: Buffer | Uint8Array; category?: string; license?: string; triangles?: number; rigged?: boolean; animations?: string[] }>,
+  outDir: string,
+  opts?: { packName?: string; alignmentBytes?: number; version?: string }
+): { ok: boolean; manifestPath: string; packPath: string; manifest: Record<string, unknown> };
+
+export declare const COOP_TOYBOX_VERBS: string[];
+export declare const COOP_VERB_SET: Set<string>;
+export declare function stepCoopVerbReflex(verb: string, telemetry?: Record<string, unknown>, allowedActions?: string[]): Record<string, unknown>;

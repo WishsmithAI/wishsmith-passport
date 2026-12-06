@@ -22,6 +22,7 @@ signal patch_applied(info: Dictionary)
 signal patch_undone(info: Dictionary)
 signal patch_redone(info: Dictionary)
 signal room_state_received(info: Dictionary)
+signal room_event_received(info: Dictionary)
 
 @export var ws_url: String = "ws://127.0.0.1:47812/"
 @export var auto_connect: bool = false
@@ -112,6 +113,8 @@ func _handle_packet(raw: String) -> void:
 			patch_redone.emit(msg)
 		"room_state":
 			room_state_received.emit(msg)
+		"room_event":
+			room_event_received.emit(msg)
 
 func preview_skill(skill: String, params: Dictionary = {}) -> void:
 	_send_json({
@@ -215,6 +218,15 @@ func leave_room(room_id: String, peer_id: String = "godot_player") -> void:
 		"type": "leave_room",
 		"room_id": room_id,
 		"peer_id": peer_id,
+	})
+
+func send_room_event(room_id: String, event_name: String, payload: Dictionary = {}, from_peer: String = "godot_player") -> void:
+	_send_json({
+		"type": "room_event",
+		"room_id": room_id,
+		"event": event_name,
+		"payload": payload,
+		"from": from_peer,
 	})
 
 func import_snapshot(snapshot: Dictionary) -> void:

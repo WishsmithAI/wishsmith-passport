@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { inspectGlbFile } from './glb_inspector.mjs';
+import { PantryPackReader } from './pantry_pack_reader.mjs';
 
 export function splitCatalogPaths(input) {
   if (!input) return [];
@@ -769,9 +770,17 @@ function normalizeCatalogEntry(raw, catalogDir = null) {
 }
 
 export class PantryResolver {
-  constructor({ catalogPath = null, extraCatalogs = null, forgeDropsDir = null } = {}) {
+  constructor({
+    catalogPath = null,
+    extraCatalogs = null,
+    forgeDropsDir = null,
+    packManifestPath = null,
+    packsDir = null,
+    packsBaseUrl = null,
+  } = {}) {
     this.assets = new Map();
     this.catalogRoots = new Set();
+    this.packReader = null;
     for (const item of BUILTIN_PANTRY_ASSETS) {
       this.assets.set(item.id, { ...item });
     }
@@ -793,6 +802,49 @@ export class PantryResolver {
         }
       }
     }
+    const effPackManifest = packManifestPath !== null
+      ? packManifestPath
+      : (hasExplicitOverride ? null : process.env.PASSPORT_PANTRY_PACK_MANIFEST);
+    const effPacksDir = packsDir !== null ? packsDir : process.env.PASSPORT_PANTRY_PACKS_DIR || null;
+    const effPacksUrl = packsBaseUrl !== null ? packsBaseUrl : process.env.PASSPORT_PANTRY_PACKS_URL || null;
+    if (effPackManifest) {
+      this.loadPackManifest(effPackManifest, { packsDir: effPacksDir, baseUrl: effPacksUrl });
+    }
+  }
+
+  loadPackManifest(manifestPath, { packsDir = null, baseUrl = null } = {}) {
+    const abs = resolve(String(manifestPath));
+    if (!existsSync(abs)) return 0;
+    this.packReader = new PantryPackReader({ manifestPath: abs, packsDir, baseUrl });
+    if (!this.packReader.isLoaded()) return 0;
+    let count = 0;
+    for (const entry of this.packReader.listAssets()) {
+      const prev = this.assets.get(entry.id) || {};
+      const norm = {
+        id: entry.id,
+        category: String(prev.category || entry.category || 'props'),
+        tags: Array.isArray(prev.tags) ? prev.tags : [String(entry.category || ''), entry.id].filter(Boolean),
+        glb_path: prev.glb_path || null,
+        ...(prev.catalog_dir ? { catalog_dir: prev.catalog_dir } : {}),
+        bbox_m: prev.bbox_m || [0.8, 0.9, 0.8],
+        pivot_grounded_y: Number(prev.pivot_grounded_y ?? 0),
+        triangles: Number(entry.triangles ?? prev.triangles ?? 500),
+        animations: Array.isArray(entry.animations) ? entry.animations : (prev.animations || []),
+        license: String(entry.license || prev.license || 'MIT'),
+        pantry_check_ok: true,
+        ...(prev.sockets ? { sockets: prev.sockets } : {}),
+        ...(prev.dual_physics ? { dual_physics: prev.dual_physics } : {}),
+        ...(prev.smart_glb_schema ? { smart_glb_schema: prev.smart_glb_schema } : {}),
+        pack: entry.pack,
+        byte_offset: entry.byte_offset,
+        byte_length: entry.byte_length,
+        pack_sha256: entry.sha256,
+        rigged: Boolean(entry.rigged),
+      };
+      this.assets.set(norm.id, norm);
+      count++;
+    }
+    return count;
   }
 
   loadCatalogFile(catalogPath) {
@@ -815,7 +867,28 @@ export class PantryResolver {
 
   hasGlbRoots(extraRoots = []) {
     if (this.catalogRoots.size > 0) return true;
+    if (this.packReader?.hasReadablePacks()) return true;
     return splitCatalogPaths(extraRoots).some((r) => existsSync(resolve(r)));
+  }
+
+  async readGlbBuffer(assetId, fallbackRoots = [], { allowRemote = false, fetchImpl = globalThis.fetch } = {}) {
+    const resolved = this.resolveGlbFilePath(assetId, fallbackRoots);
+    if (resolved.ok) {
+      return {
+        ok: true,
+        asset_id: resolved.asset?.id || assetId,
+        source: 'file',
+        absPath: resolved.absPath,
+        buffer: readFileSync(resolved.absPath),
+      };
+    }
+    const targetId = this.packReader?.hasAsset(assetId)
+      ? String(assetId)
+      : this.getAsset(assetId)?.id;
+    if (targetId && this.packReader?.hasAsset(targetId)) {
+      return await this.packReader.readAssetBytes(targetId, { verifySha256: true, allowRemote, fetchImpl });
+    }
+    return { ok: false, error: resolved.error || 'GLB file not found' };
   }
 
   resolveGlbFilePath(assetId, fallbackRoots = []) {

@@ -4,6 +4,8 @@
  * and enforces strict allowed_actions filtering on every Layer 3 decision.
  */
 
+import { COOP_VERB_SET, stepCoopVerbReflex } from './coop_verb_reflex.mjs';
+
 const VALID_MODES = new Set(['dual_loop_realtime', 'world_builder', 'turn_based', 'turn_based_tactical']);
 
 export function validatePassportHook(hook) {
@@ -106,6 +108,21 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
 }
 
 function decideDeterministicGenreAction(hook, telemetry, allowed, genre) {
+  const coopVerb = COOP_VERB_SET.has(genre)
+    ? genre
+    : COOP_VERB_SET.has(hook.coop_verb)
+    ? hook.coop_verb
+    : COOP_VERB_SET.has(telemetry.coop_verb)
+    ? telemetry.coop_verb
+    : null;
+  if (coopVerb) {
+    const res = stepCoopVerbReflex(coopVerb, telemetry, hook.allowed_actions || []);
+    return {
+      ...res,
+      game_id: hook.game_id,
+      genre,
+    };
+  }
   if (genre === 'party_minigame') {
     const target = telemetry.nearest_target || [1, 0, 0];
     const len = Math.hypot(target[0] || 0, target[2] || 0) || 1;

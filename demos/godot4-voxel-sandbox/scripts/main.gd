@@ -335,7 +335,30 @@ func _resolve_glb_path(asset_id: String) -> String:
 			return p
 	return ""
 
-func _try_spawn_glb_critter(asset_id: String, pos: Vector3, clip_name: String = "idle") -> Node3D:
+func _ensure_physics_colliders(root: Node, fallback_dims: Vector3) -> int:
+	var added := 0
+	var stack: Array[Node] = [root]
+	while stack.size() > 0:
+		var node: Node = stack.pop_back()
+		if node is CollisionObject3D:
+			var has_shape := false
+			for ch in node.get_children():
+				if ch is CollisionShape3D:
+					has_shape = true
+					break
+			if not has_shape:
+				var cs := CollisionShape3D.new()
+				var sh := BoxShape3D.new()
+				sh.size = fallback_dims
+				cs.shape = sh
+				cs.position = Vector3(0.0, fallback_dims.y * 0.5, 0.0)
+				node.add_child(cs)
+				added += 1
+		for ch in node.get_children():
+			stack.append(ch)
+	return added
+
+func _try_spawn_glb_critter(asset_id: String, pos: Vector3, clip_name: String = "idle", fallback_dims: Vector3 = Vector3(0.6, 0.8, 0.6)) -> Node3D:
 	var glb_path := _resolve_glb_path(asset_id)
 	if glb_path == "":
 		return null
@@ -349,6 +372,7 @@ func _try_spawn_glb_critter(asset_id: String, pos: Vector3, clip_name: String = 
 	scene.name = asset_id
 	scene.position = pos
 	scene.set_meta("wishsmith_entity", true)
+	_ensure_physics_colliders(scene, fallback_dims)
 	var ap := _find_animation_player(scene)
 	if ap != null:
 		var clips: PackedStringArray = ap.get_animation_list()
@@ -361,7 +385,7 @@ func _try_spawn_glb_critter(asset_id: String, pos: Vector3, clip_name: String = 
 	return scene
 
 func _spawn_critter(asset_id: String, pos: Vector3, col: Color, dims: Vector3, clip_name: String = "idle") -> void:
-	var glb_node := _try_spawn_glb_critter(asset_id, pos, clip_name)
+	var glb_node := _try_spawn_glb_critter(asset_id, pos, clip_name, dims)
 	if glb_node != null:
 		entity_root.add_child(glb_node)
 		return
@@ -394,6 +418,9 @@ func _setup_passport() -> void:
 	passport_client.state_received.connect(_on_state_received)
 	passport_client.skill_saved.connect(_on_skill_saved)
 	passport_client.snapshot_imported.connect(_on_snapshot_imported)
+	passport_client.patch_undone.connect(_on_patch_undone)
+	passport_client.patch_redone.connect(_on_patch_redone)
+	passport_client.room_state_received.connect(_on_room_state_received)
 	add_child(passport_client)
 	var env_ws := OS.get_environment("PASSPORT_WS_URL")
 	if env_ws != "":
@@ -501,6 +528,26 @@ func _on_snapshot_imported(info: Dictionary) -> void:
 	if typeof(st) == TYPE_DICTIONARY and st.size() > 0:
 		_apply_full_snapshot(st)
 	status_banner = "Snapshot Loaded (%s)" % last_zobrist
+	_update_hud()
+
+func _on_patch_undone(info: Dictionary) -> void:
+	var st: Variant = info.get("state", {})
+	if typeof(st) == TYPE_DICTIONARY and st.size() > 0:
+		_apply_full_snapshot(st)
+	status_banner = "RFC 6902 Undo (%s)" % last_zobrist
+	_update_hud()
+
+func _on_patch_redone(info: Dictionary) -> void:
+	var st: Variant = info.get("state", {})
+	if typeof(st) == TYPE_DICTIONARY and st.size() > 0:
+		_apply_full_snapshot(st)
+	status_banner = "RFC 6902 Redo (%s)" % last_zobrist
+	_update_hud()
+
+func _on_room_state_received(info: Dictionary) -> void:
+	var rid := str(info.get("room_id", ""))
+	if rid != "":
+		status_banner = "Room #%s (%s members)" % [rid, str(info.get("member_count", 1))]
 	_update_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
