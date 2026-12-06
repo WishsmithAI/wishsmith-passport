@@ -166,7 +166,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v${PKG_VERSION} · ${builtinSkills.length + communitySkills.length} VOYAGER SKILLS · 6 VILLAGE THEMES · 523/523 PANTRY v1.3.0 + BATCH 2 · 75-TASK BENCHMARK (20/20 GENRES) · GODOT 4.4.1 &amp; WEBGL</div>
+    <div class="ver-pill">v${PKG_VERSION} · ${builtinSkills.length + communitySkills.length} VOYAGER SKILLS · 6 VILLAGE THEMES · 583/583 PANTRY v2.0.0 + 140 FORGE BATCHES 1–7 (RIGGED) · 80-TASK STRICT-LLM BENCHMARK · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -175,6 +175,7 @@ export function buildSite() {
       <a class="btn outline" href="./explorer.html">RLVR Trace &amp; Skill Explorer</a>
       <a class="btn outline" href="./docs/SDK_QUICKSTART.md">SDK Quickstart</a>
       <a class="btn outline" href="./docs/PASSPORT_PROTOCOL_V1.md">Protocol v1.0 Spec</a>
+      <a class="btn outline" href="./docs/FOUR_SESSION_SYNC_710AM.md">7:10 AM 4-Session Sync</a>
     </div>
   </header>
   <main>
@@ -216,13 +217,13 @@ export function buildSite() {
         <tr><td>Layer 2 Voyager Spatial Skill Library</td><td><strong>${builtinSkills.length + communitySkills.length} / ${builtinSkills.length + communitySkills.length} skills verified (100/100 PASS in 70.58 ms)</strong></td></tr>
         <tr><td>Layer 3 Local Intent + Critic Self-Repair</td><td><strong>0.0077 ms local · DK-R7-PLAYER-COLUMN auto-repaired in 1 turn</strong></td></tr>
         <tr><td>Universal Arcade Hook Driver Coverage</td><td><strong>20 / 20 genres (100 / 100 Arcade v1.0.1 games validated)</strong></td></tr>
-        <tr><td>Pantry CC0 &amp; MIT Forge 3D Catalog Compatibility</td><td><strong>523 / 523 Pantry v1.3.0 (503 CC0 + 20 MIT WebP PBR GLB, 0 Draco, y=0)</strong></td></tr>
+        <tr><td>Pantry CC0 &amp; MIT Forge 3D Catalog Compatibility</td><td><strong>583 / 583 Pantry v2.0.0 + 140 / 140 Forged Batches 1–7 (incl. 20/20 rigged animated Batch 7, 0 Draco, y=0) = 643 assets</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + tamper-proof <code>wishsmith.passport_snapshot/1</code> (<code>--from-snapshot</code>) + <code>passport-doctor</code> CLI</strong></td></tr>
         <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 6 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>, <code>enchanted_sanctuary</code>, <code>wildwood_frontier</code>, <code>storybook_hamlet</code>) with atomic rollback</strong></td></tr>
         <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + GRPO Reward Oracle + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
-        <tr><td>75-Task RLVR Model Evaluation Benchmark (4 Tracks · 20/20 Genres)</td><td><strong><code>wishsmith-passport eval</code> (75 / 75 PASS · 38 Voyager + compound <code>multi_step</code>, 7 Villages, 22 Arcade across ALL 20 genres, 8 Safety Critic)</strong></td></tr>
+        <tr><td>80-Task Strict-LLM RLVR Benchmark (4 Tracks · 20/20 Genres)</td><td><strong><code>wishsmith-passport eval --strict-llm</code> (80 / 80 PASS · 43 Voyager + Batches 5–7 + compound <code>multi_step</code>, 7 Villages, 22 Arcade across ALL 20 genres w/ LLM <code>planHookAction</code>, 8 Safety Critic)</strong></td></tr>
       </tbody>
     </table>
 
@@ -235,7 +236,8 @@ node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Expo
 node ./bin/passport-export.mjs --from-snapshot ./snap.json --out ./snap.glb # Verify SHA-256 & export snapshot GLB
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets      # Compile Unsloth SFT/DPO/GRPO JSONL
 node ./bin/passport.mjs score --self-test                            # Run deterministic GRPO reward oracle
-node ./bin/passport.mjs eval --mode local --out ./base.json       # Run 75-task 20-genre RLVR benchmark
+node ./bin/passport.mjs eval --mode local --out ./base.json       # Run 80-task 20-genre RLVR benchmark
+node ./bin/passport.mjs eval --mode ollama --model wishsmith-gamecoder:14b --strict-llm --out ./cand.json
 node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {

@@ -51,7 +51,22 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
           boost_now: Boolean(telemetry.boost_charge >= 0.45 && Math.abs(telemetry.next_curve || 0) < 0.25),
           banter: 'Taking the clean racing line!',
           model_id: 'local/tactical-racer-v0.2',
+          llm_direct_hit: false,
+          fallback_used: false,
         };
+
+    if (brainAdapter && strat === null) {
+      return {
+        ok: false,
+        game_id: hook.game_id,
+        genre,
+        action: 'llm_failed',
+        fallback_blocked: true,
+        llm_direct_hit: false,
+        fallback_used: false,
+        error: 'LLM failed to emit valid sanitized race strategy (--strict-llm)',
+      };
+    }
 
     const action = allowed.has('set_race_strategy')
       ? 'set_race_strategy'
@@ -65,10 +80,32 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
       genre,
       action,
       strategy: strat,
+      llm_direct_hit: Boolean(strat.llm_direct_hit),
+      fallback_used: Boolean(strat.fallback_used),
       ...(allowed.has('chat_callout') ? { callout: strat.banter } : {}),
     };
   }
 
+  const hasExternalBrain = Boolean(brainAdapter && brainAdapter.mode && brainAdapter.mode !== 'local');
+  if (hasExternalBrain && typeof brainAdapter.planHookAction === 'function') {
+    const llmDec = await brainAdapter.planHookAction(hook, telemetry);
+    if (llmDec?.fallback_blocked) {
+      return { ok: false, game_id: hook.game_id, genre, ...llmDec };
+    }
+    if (llmDec?.ok) {
+      return { ok: true, game_id: hook.game_id, genre, ...llmDec };
+    }
+  }
+
+  const det = decideDeterministicGenreAction(hook, telemetry, allowed, genre);
+  return {
+    ...det,
+    llm_direct_hit: false,
+    fallback_used: hasExternalBrain,
+  };
+}
+
+function decideDeterministicGenreAction(hook, telemetry, allowed, genre) {
   if (genre === 'party_minigame') {
     const target = telemetry.nearest_target || [1, 0, 0];
     const len = Math.hypot(target[0] || 0, target[2] || 0) || 1;

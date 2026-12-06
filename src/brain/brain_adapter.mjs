@@ -25,6 +25,7 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?zebras?\b/i, id: 'animal_zebra' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?axolotls?\b/i, id: 'animal_axolotl' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?red\s*pandas?\b/i, id: 'animal_red_panda' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?waddling\s+penguins?\b/i, id: 'anim_penguin_waddle' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?penguins?\b/i, id: 'animal_penguin' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?bees?\b/i, id: 'animal_bee' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?deer\b/i, id: 'animal_deer' },
@@ -48,6 +49,7 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?dolphins?\b/i, id: 'animal_dolphin' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:baby\s*)?whales?\b/i, id: 'animal_whale_baby' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:baby\s*)?unicorns?\b/i, id: 'animal_unicorn_baby' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:baby\s*)?t-?rex(?:es)?\b/i, id: 'anim_baby_trex' },
 ];
 
 const PROP_PATTERNS = [
@@ -60,6 +62,14 @@ const PROP_PATTERNS = [
   { rx: /\bcoastal\s*lighthouses?\b/i, id: 'prop_lighthouse_coastal' },
   { rx: /\bpirate\s*ships?\b/i, id: 'prop_pirate_ship' },
   { rx: /\bhot\s*air\s*balloons?\b/i, id: 'prop_hot_air_balloon' },
+  { rx: /\banimated\s+knights?\b/i, id: 'anim_hero_knight' },
+  { rx: /\b(?:cozy\s+)?knights?\b/i, id: 'human_knight_cozy' },
+  { rx: /\bwizard\s+sages?\b|\bwizards?(?!\s+towers?)\b/i, id: 'human_wizard_sage' },
+  { rx: /\bastronaut(?:\s+kids?)?\b/i, id: 'human_astronaut_kid' },
+  { rx: /\bpirate\s+captains?\b/i, id: 'human_pirate_captain' },
+  { rx: /\bbouncy\s+mushrooms?\b/i, id: 'plat_bouncy_mushroom' },
+  { rx: /\btroph(?:y|ies)(?:\s+cups?)?\b/i, id: 'party_trophy_cup' },
+  { rx: /\b(?:race\s+)?boost\s+pads?\b/i, id: 'race_boost_pad' },
 ];
 
 function parseFirstProp(text) {
@@ -144,6 +154,17 @@ export function sanitizeRaceStrategy(raw) {
   const boost_now = Boolean(raw.boost_now);
   const banter = typeof raw.banter === 'string' ? raw.banter.trim().slice(0, 140) : '';
   return { line, aggression, drift_style, boost_now, banter };
+}
+
+/**
+ * Validates and clamps external Layer 3 20-genre Arcade hook JSON decisions.
+ */
+export function sanitizeHookDecision(raw, allowedActions = []) {
+  if (!isPlainObject(raw)) return null;
+  const action = String(raw.action || '').trim();
+  if (!action || !Array.isArray(allowedActions) || !allowedActions.includes(action)) return null;
+  const callout = typeof raw.callout === 'string' ? raw.callout.trim().slice(0, 120) : '';
+  return { action, ...(callout ? { callout } : {}) };
 }
 
 const WORD_COUNTS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
@@ -482,6 +503,8 @@ export class BrainAdapter {
     claudeModel = model || process.env.PASSPORT_CLAUDE_MODEL || 'opus',
     openaiBaseUrl = endpoint || process.env.PASSPORT_LLM_BASE_URL || null,
     openaiModel = model || process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini',
+    strictLlm = false,
+    disableCircuitSkip = false,
   } = {}) {
     this.mode = mode;
     this.ollamaUrl = ollamaUrl;
@@ -490,6 +513,8 @@ export class BrainAdapter {
     this.claudeModel = claudeModel;
     this.openaiBaseUrl = openaiBaseUrl;
     this.openaiModel = openaiModel;
+    this.strictLlm = Boolean(strictLlm);
+    this.disableCircuitSkip = Boolean(disableCircuitSkip);
     this.model = model || (mode === 'ollama' ? ollamaModel : mode === 'openai' ? openaiModel : mode === 'claude' ? claudeModel : null);
     this.claudeDisabledReason = null;
     this._ollamaSkipUntil = 0;
@@ -498,27 +523,44 @@ export class BrainAdapter {
   async planBuildIntent(promptText, worldContext = {}, skills = []) {
     const requestedMode = this.mode;
     const validSkillNames = Array.isArray(skills) ? skills.map((s) => s.name).filter(Boolean) : [];
+    let res = null;
+    const externalMode = requestedMode === 'ollama' || requestedMode === 'claude' || requestedMode === 'openai';
 
     if (requestedMode === 'ollama') {
-      const res = await this._tryOllama(promptText, worldContext, skills, validSkillNames);
-      if (res) return res;
+      res = await this._tryOllama(promptText, worldContext, skills, validSkillNames);
     } else if (requestedMode === 'claude') {
-      const res = this._tryClaudeCli(promptText, worldContext, skills, validSkillNames);
-      if (res) return res;
+      res = this._tryClaudeCli(promptText, worldContext, skills, validSkillNames);
     } else if (requestedMode === 'openai') {
-      const res = await this._tryOpenAiCompat(promptText, worldContext, skills, validSkillNames);
-      if (res) return res;
+      res = await this._tryOpenAiCompat(promptText, worldContext, skills, validSkillNames);
     } else if (requestedMode === 'auto') {
       if (process.env.PASSPORT_LLM_API_KEY && process.env.PASSPORT_LLM_BASE_URL) {
-        const res = await this._tryOpenAiCompat(promptText, worldContext, skills, validSkillNames);
-        if (res) return res;
-      } else if (process.env.PASSPORT_OLLAMA_MODEL && Date.now() >= this._ollamaSkipUntil) {
-        const res = await this._tryOllama(promptText, worldContext, skills, validSkillNames);
-        if (res) return res;
+        res = await this._tryOpenAiCompat(promptText, worldContext, skills, validSkillNames);
+      } else if (process.env.PASSPORT_OLLAMA_MODEL && (this.disableCircuitSkip || Date.now() >= this._ollamaSkipUntil)) {
+        res = await this._tryOllama(promptText, worldContext, skills, validSkillNames);
       }
     }
 
-    return planSpatialIntentLocal(promptText, worldContext, skills);
+    if (res) {
+      return { ...res, llm_direct_hit: true, fallback_used: false };
+    }
+    if (this.strictLlm && externalMode) {
+      return {
+        ok: false,
+        action: 'llm_failed',
+        fallback_blocked: true,
+        llm_direct_hit: false,
+        fallback_used: false,
+        error: 'LLM failed to emit valid sanitized Passport JSON (--strict-llm)',
+        model_id: `${requestedMode}/${this.model || 'unknown'}`,
+      };
+    }
+
+    const localRes = planSpatialIntentLocal(promptText, worldContext, skills);
+    return {
+      ...localRes,
+      llm_direct_hit: false,
+      fallback_used: externalMode,
+    };
   }
 
   async _tryOllama(promptText, worldContext, skills, validSkillNames = []) {
@@ -528,7 +570,7 @@ export class BrainAdapter {
       const criticCue = Array.isArray(worldContext?.doubt_kit_findings) && worldContext.doubt_kit_findings.length > 0
         ? ' Your prior proposal failed Doubt Kit grounding/safety checks in worldContext.doubt_kit_findings; fix the coordinates/params cleanly.'
         : '';
-      const sys = `You are Wishsmith Agent Passport Layer 3 Brain. Return strictly JSON with {"action":"execute_skill"|"patch_blueprint"|"rollback"|"compose_village","skill":string,"theme":string,"blueprint_id":string,"params":object,"patch":object}. Available skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`;
+      const sys = `You are Wishsmith Agent Passport Layer 3 Brain. Return strictly JSON with {"action":"execute_skill"|"patch_blueprint"|"rollback"|"compose_village"|"multi_step","skill":string,"theme":"cozy_meadow"|"medieval_keep"|"harbor_town"|"enchanted_sanctuary"|"wildwood_frontier"|"storybook_hamlet","blueprint_id":string,"params":object,"patch":object,"steps":array}. Available skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`;
       const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -554,7 +596,9 @@ export class BrainAdapter {
       }
       return null;
     } catch {
-      this._ollamaSkipUntil = Date.now() + 30000;
+      if (!this.disableCircuitSkip) {
+        this._ollamaSkipUntil = Date.now() + 30000;
+      }
       return null;
     }
   }
@@ -623,7 +667,7 @@ export class BrainAdapter {
           messages: [
             {
               role: 'system',
-              content: `Return JSON skill call for Wishsmith Passport. Skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`,
+              content: `Return JSON skill call for Wishsmith Passport (actions: execute_skill, patch_blueprint, rollback, compose_village, multi_step; themes: cozy_meadow, medieval_keep, harbor_town, enchanted_sanctuary, wildwood_frontier, storybook_hamlet). Skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`,
             },
             { role: 'user', content: JSON.stringify({ prompt: promptText, worldContext }) },
           ],
@@ -641,22 +685,120 @@ export class BrainAdapter {
   }
 
   async planRaceStrategy(telemetry = {}) {
+    let res = null;
+    const externalMode = this.mode === 'ollama' || this.mode === 'openai';
     if (this.mode === 'ollama') {
-      const res = await this._tryOllamaRace(telemetry);
-      if (res) return res;
+      res = await this._tryOllamaRace(telemetry);
     } else if (this.mode === 'openai') {
-      const res = await this._tryOpenAiRace(telemetry);
-      if (res) return res;
+      res = await this._tryOpenAiRace(telemetry);
     } else if (this.mode === 'auto') {
       if (process.env.PASSPORT_LLM_API_KEY && process.env.PASSPORT_LLM_BASE_URL) {
-        const res = await this._tryOpenAiRace(telemetry);
-        if (res) return res;
-      } else if (process.env.PASSPORT_OLLAMA_MODEL && Date.now() >= this._ollamaSkipUntil) {
-        const res = await this._tryOllamaRace(telemetry);
-        if (res) return res;
+        res = await this._tryOpenAiRace(telemetry);
+      } else if (process.env.PASSPORT_OLLAMA_MODEL && (this.disableCircuitSkip || Date.now() >= this._ollamaSkipUntil)) {
+        res = await this._tryOllamaRace(telemetry);
       }
     }
-    return planRaceStrategyLocal(telemetry);
+    if (res) {
+      return { ...res, llm_direct_hit: true, fallback_used: false };
+    }
+    if (this.strictLlm && externalMode) {
+      return null;
+    }
+    return {
+      ...planRaceStrategyLocal(telemetry),
+      llm_direct_hit: false,
+      fallback_used: externalMode,
+    };
+  }
+
+  async planHookAction(hook, telemetry = {}) {
+    const allowed = Array.isArray(hook?.allowed_actions) ? hook.allowed_actions : [];
+    const sys = `Return strictly JSON {"action": "<one of allowed_actions>", "callout": string} for Wishsmith Passport ${hook?.genre || 'arcade'} hook.`;
+    const payload = {
+      game_id: hook?.game_id,
+      genre: hook?.genre,
+      mode: hook?.mode,
+      allowed_actions: allowed,
+      telemetry,
+    };
+    let clean = null;
+    let modelId = null;
+    const externalMode = this.mode === 'ollama' || this.mode === 'openai';
+
+    if (this.mode === 'ollama' || (this.mode === 'auto' && process.env.PASSPORT_OLLAMA_MODEL && (this.disableCircuitSkip || Date.now() >= this._ollamaSkipUntil))) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 1500);
+        const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: this.ollamaModel,
+            stream: false,
+            format: 'json',
+            messages: [
+              { role: 'system', content: sys },
+              { role: 'user', content: JSON.stringify(payload) },
+            ],
+          }),
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const data = await resp.json();
+          const parsed = JSON.parse(data?.message?.content || '{}');
+          clean = sanitizeHookDecision(parsed, allowed);
+          modelId = `ollama/${this.ollamaModel}`;
+        }
+      } catch {
+        if (!this.disableCircuitSkip) {
+          this._ollamaSkipUntil = Date.now() + 30000;
+        }
+      }
+    } else if ((this.mode === 'openai' || (this.mode === 'auto' && process.env.PASSPORT_LLM_API_KEY && process.env.PASSPORT_LLM_BASE_URL)) && process.env.PASSPORT_LLM_API_KEY && (this.openaiBaseUrl || process.env.PASSPORT_LLM_BASE_URL)) {
+      try {
+        const apiKey = process.env.PASSPORT_LLM_API_KEY;
+        const baseUrl = this.openaiBaseUrl || process.env.PASSPORT_LLM_BASE_URL;
+        const modelName = this.openaiModel || process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini';
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 1500);
+        const resp = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: modelName,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: sys },
+              { role: 'user', content: JSON.stringify(payload) },
+            ],
+          }),
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const data = await resp.json();
+          const parsed = JSON.parse(data?.choices?.[0]?.message?.content || '{}');
+          clean = sanitizeHookDecision(parsed, allowed);
+          modelId = `openai/${modelName || 'compat'}`;
+        }
+      } catch {}
+    }
+
+    if (clean) {
+      return { ok: true, ...clean, llm_direct_hit: true, fallback_used: false, model_id: modelId };
+    }
+    if (this.strictLlm && externalMode) {
+      return {
+        ok: false,
+        action: 'llm_failed',
+        fallback_blocked: true,
+        llm_direct_hit: false,
+        fallback_used: false,
+        error: 'LLM failed to emit valid allowed_action (--strict-llm)',
+      };
+    }
+    return null;
   }
 
   async _tryOllamaRace(telemetry) {

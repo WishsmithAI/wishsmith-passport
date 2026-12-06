@@ -97,6 +97,8 @@ export function inspectGlbBuffer(buf) {
   const bbox_m = validBounds
     ? [Number((maxX - minX).toFixed(3)), Number((maxY - minY).toFixed(3)), Number((maxZ - minZ).toFixed(3))]
     : [0, 0, 0];
+  const animations = Array.isArray(jsonChunk.animations) ? jsonChunk.animations : [];
+  const skins = Array.isArray(jsonChunk.skins) ? jsonChunk.skins : [];
 
   return {
     ok: !hasDraco && !hasQuantization,
@@ -108,6 +110,10 @@ export function inspectGlbBuffer(buf) {
     grounded_y0: validBounds ? minY >= -0.15 && minY <= 0.15 : true,
     bbox_m,
     extensions: [...exts],
+    animationsCount: animations.length,
+    animationNames: animations.map((a, idx) => String(a?.name || `anim_${idx}`)).slice(0, 16),
+    skinsCount: skins.length,
+    rigged_animated: skins.length > 0 && animations.length > 0,
   };
 }
 

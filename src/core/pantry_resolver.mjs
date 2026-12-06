@@ -4,8 +4,8 @@
  * pointed to by PASSPORT_PANTRY_CATALOG env var or constructor option.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 
 export function splitCatalogPaths(input) {
   if (!input) return [];
@@ -446,6 +446,117 @@ export const BUILTIN_PANTRY_ASSETS = [
     license: 'MIT',
     pantry_check_ok: true,
   },
+  // Pre-staged Forge Batches 5-7 Stylized Heroes, Genre Props & Rigged Animated Living Creatures
+  {
+    id: 'human_knight_cozy',
+    category: 'characters',
+    tags: ['character', 'human', 'knight', 'hero', 'medieval'],
+    bbox_m: [0.65, 1.35, 0.55],
+    pivot_grounded_y: 0.0,
+    triangles: 1850,
+    animations: [],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'human_wizard_sage',
+    category: 'characters',
+    tags: ['character', 'human', 'wizard', 'mage', 'hero', 'fantasy'],
+    bbox_m: [0.68, 1.45, 0.58],
+    pivot_grounded_y: 0.0,
+    triangles: 1850,
+    animations: [],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'human_astronaut_kid',
+    category: 'characters',
+    tags: ['character', 'human', 'astronaut', 'space', 'hero'],
+    bbox_m: [0.66, 1.32, 0.60],
+    pivot_grounded_y: 0.0,
+    triangles: 1850,
+    animations: [],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'human_pirate_captain',
+    category: 'characters',
+    tags: ['character', 'human', 'pirate', 'captain', 'harbor'],
+    bbox_m: [0.68, 1.40, 0.58],
+    pivot_grounded_y: 0.0,
+    triangles: 1850,
+    animations: [],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'plat_bouncy_mushroom',
+    category: 'props',
+    tags: ['prop', 'platformer', 'mushroom', 'bouncy', 'arcade'],
+    bbox_m: [0.95, 0.85, 0.95],
+    pivot_grounded_y: 0.0,
+    triangles: 1800,
+    animations: [],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'party_trophy_cup',
+    category: 'props',
+    tags: ['prop', 'party', 'trophy', 'cup', 'victory'],
+    bbox_m: [0.60, 0.92, 0.60],
+    pivot_grounded_y: 0.0,
+    triangles: 1800,
+    animations: [],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'race_boost_pad',
+    category: 'props',
+    tags: ['prop', 'racing', 'boost', 'pad', 'arcade'],
+    bbox_m: [1.40, 0.18, 1.40],
+    pivot_grounded_y: 0.0,
+    triangles: 1600,
+    animations: [],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'anim_hero_knight',
+    category: 'characters',
+    tags: ['animated', 'rigged', 'knight', 'hero', 'living'],
+    bbox_m: [0.68, 1.38, 0.58],
+    pivot_grounded_y: 0.0,
+    triangles: 2100,
+    animations: ['idle', 'walk', 'run', 'jump'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'anim_baby_trex',
+    category: 'dinosaurs',
+    tags: ['animated', 'rigged', 'trex', 'dinosaur', 'baby', 'living'],
+    bbox_m: [0.72, 1.05, 1.15],
+    pivot_grounded_y: 0.0,
+    triangles: 2100,
+    animations: ['idle', 'walk', 'run', 'jump'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
+  {
+    id: 'anim_penguin_waddle',
+    category: 'animals',
+    tags: ['animated', 'rigged', 'penguin', 'waddle', 'living'],
+    bbox_m: [0.44, 0.72, 0.44],
+    pivot_grounded_y: 0.0,
+    triangles: 1950,
+    animations: ['idle', 'walk', 'run', 'jump'],
+    license: 'MIT',
+    pantry_check_ok: true,
+  },
 ];
 
 function normalizeCatalogEntry(raw, catalogDir = null) {
@@ -467,7 +578,7 @@ function normalizeCatalogEntry(raw, catalogDir = null) {
 }
 
 export class PantryResolver {
-  constructor({ catalogPath = null, extraCatalogs = null } = {}) {
+  constructor({ catalogPath = null, extraCatalogs = null, forgeDropsDir = null } = {}) {
     this.assets = new Map();
     this.catalogRoots = new Set();
     for (const item of BUILTIN_PANTRY_ASSETS) {
@@ -477,6 +588,19 @@ export class PantryResolver {
     const secondaryCatalogs = splitCatalogPaths(extraCatalogs ?? process.env.PASSPORT_FORGE_CATALOG);
     for (const p of [...primaryCatalogs, ...secondaryCatalogs]) {
       this.loadCatalogFile(p);
+    }
+    const hasExplicitOverride = catalogPath !== null || extraCatalogs !== null;
+    const dropsDir = forgeDropsDir !== null ? forgeDropsDir : (hasExplicitOverride ? null : process.env.PASSPORT_FORGE_DROPS_DIR);
+    if (dropsDir) {
+      const absDrops = resolve(String(dropsDir));
+      if (existsSync(absDrops)) {
+        for (const sub of readdirSync(absDrops).sort()) {
+          const catFile = join(absDrops, sub, 'catalog.json');
+          if (existsSync(catFile)) {
+            this.loadCatalogFile(catFile);
+          }
+        }
+      }
     }
   }
 

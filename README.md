@@ -123,7 +123,7 @@ node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown
 
 Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, validates Godot 4.4.1 `.glb` compatibility (rejecting Draco/quantization), and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server. Demo 1 also exports any co-built voxel scene directly to centered/grounded binary `.glb` or face-culled Wavefront `.obj` / `.mtl` via **Export .GLB**, **Export .OBJ**, `GET /api/export-glb`, or `GET /api/export-obj`.
 
-When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_CATALOG` / `PASSPORT_FORGE_ROOT` point at unified `wishsmith-pantry v1.3.0` (**523/523** verified `.glb`s: `503` CC0 + `20` MIT WebP PBR) and/or **Session 2 Forge Batch 1** (**20/20** MIT PBR `EXT_texture_webp` animals & hero props), `PantryResolver` merges multi-catalog entries cleanly with path-containment verification and Demo 1 streams real decoded WebP-textured `.glb` models live in WebGL (`e2e_pantry_glb_cdp.mjs` & `e2e_forge_animals_cdp.mjs`):
+When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT`, `PASSPORT_FORGE_CATALOG` / `PASSPORT_FORGE_ROOT`, and/or `PASSPORT_FORGE_DROPS_DIR` point at unified `wishsmith-pantry v2.0.0` (**583/583** verified `.glb`s: `503` CC0 + `80` MIT WebP PBR) and **Session 2 Forge Batches 1–7** (**140/140** MIT PBR `EXT_texture_webp` animals, heroes, vehicles, landmarks & `20/20` rigged animated Batch 7 models -> **643** live streamable 3D assets), `PantryResolver` auto-discovers all batches cleanly and Demo 1 streams real WebP-textured `.glb` models live in WebGL (`e2e_pantry_glb_cdp.mjs` & `e2e_forge_animals_cdp.mjs`):
 
 | Live CC0 Pantry GLB Streaming (`animal_cow`, `animal_sheep`) | Live MIT Forge Batch 1 WebP PBR Animals (`cow`, `koala`, `axolotl`, `red_panda`, `dragon_baby`, `rain_frog`) |
 |---|---|
@@ -138,7 +138,7 @@ When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_C
 | Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0023 ms / tick`** |
 | Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.58 ms`** |
 | Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.24 ms`** |
-| Layer 2 Compile + Doubt Kit Guard (`50 / 50` Voyager skills) | **`100/100 PASS` (`1.44 ms` 75-task eval)** |
+| Layer 2 Compile + Doubt Kit Guard (`50 / 50` Voyager skills) | **`100/100 PASS` (`80`-task eval w/ `--strict-llm`)** |
 | Layer 3 Local Spatial & Race Tactical Planner | **`0.0052 ms / call`** |
 
 ---
@@ -169,7 +169,7 @@ When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_C
 
 ## Drop-In Engine Adapters & Protocol Specs
 
-- **Developer Quickstart & Unified CLI:** [`docs/SDK_QUICKSTART.md`](./docs/SDK_QUICKSTART.md) · `node ./bin/passport.mjs <serve|mcp|init|doctor|export|rlvr|score|replay|eval>`
+- **Developer Quickstart & Unified CLI:** [`docs/SDK_QUICKSTART.md`](./docs/SDK_QUICKSTART.md) · [`docs/FOUR_SESSION_SYNC_710AM.md`](./docs/FOUR_SESSION_SYNC_710AM.md) · `node ./bin/passport.mjs <serve|mcp|init|doctor|export|rlvr|score|replay|eval>`
 - **Formal Protocol Spec (`v1.0.0`):** [`docs/PASSPORT_PROTOCOL_V1.md`](./docs/PASSPORT_PROTOCOL_V1.md) · `GET /api/snapshot` + `GET/POST /api/snapshots` + `POST /api/snapshots/load` + `POST /api/import-snapshot` (`wishsmith.passport_snapshot/1`, atomic verify-before-rename, `--from-snapshot` GLB/OBJ export)
 - **Godot 4.4+:** [`adapters/godot4/PassportClient.gd`](./adapters/godot4/PassportClient.gd) + [`docs/GODOT4_PROTOCOL31_BRIDGE.md`](./docs/GODOT4_PROTOCOL31_BRIDGE.md) (10-stage live Godot 4.4.1 headless WS E2E via `node ./test/e2e_godot4_ws.mjs` incl. `save_skill` -> `skill_saved` -> `import_snapshot` + live Dual-Loop Kart Racer WS E2E via `node ./test/e2e_godot4_racer_ws.mjs`, plus full snapshot/rollback/coop/hotkey parity in both native Godot 4.4.1 demos)
 - **Unity:** [`adapters/unity/PassportClient.cs`](./adapters/unity/PassportClient.cs)

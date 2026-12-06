@@ -180,7 +180,7 @@ export declare function validateBuildPlan(
 export declare const BUILTIN_PANTRY_ASSETS: Array<Record<string, unknown>>;
 export declare function splitCatalogPaths(input?: string | string[] | null): string[];
 export declare class PantryResolver {
-  constructor(opts?: { catalogPath?: string | string[] | null; extraCatalogs?: string | string[] | null; customAssets?: Record<string, Record<string, unknown>> });
+  constructor(opts?: { catalogPath?: string | string[] | null; extraCatalogs?: string | string[] | null; forgeDropsDir?: string | null; customAssets?: Record<string, Record<string, unknown>> });
   assets: Map<string, Record<string, unknown>>;
   catalogRoots: Set<string>;
   loadCatalogFile(catalogPath: string): number;
@@ -207,6 +207,10 @@ export interface GlbInspection {
   grounded_y0?: boolean;
   bbox_m?: Vec3;
   extensions?: string[];
+  animationsCount?: number;
+  animationNames?: string[];
+  skinsCount?: number;
+  rigged_animated?: boolean;
   error?: string;
 }
 
@@ -284,11 +288,13 @@ export declare function planSpatialIntentLocal(promptText: string, worldContext?
 export declare function planRaceStrategyLocal(telemetry?: Record<string, unknown>): Record<string, unknown>;
 export declare function sanitizeBuildIntent(raw: unknown, validSkillNames?: string[]): Record<string, unknown> | null;
 export declare function sanitizeRaceStrategy(raw: unknown): Record<string, unknown> | null;
+export declare function sanitizeHookDecision(raw: unknown, allowedActions?: string[]): Record<string, unknown> | null;
 export declare function resolveSpatialDirection(promptOrLow: string, lookDir?: Vec3): Vec3;
 export declare class BrainAdapter {
-  constructor(opts?: { mode?: string; model?: string | null; endpoint?: string | null; ollamaUrl?: string; ollamaModel?: string; openaiBaseUrl?: string | null; openaiModel?: string });
+  constructor(opts?: { mode?: string; model?: string | null; endpoint?: string | null; ollamaUrl?: string; ollamaModel?: string; openaiBaseUrl?: string | null; openaiModel?: string; strictLlm?: boolean; disableCircuitSkip?: boolean });
   planBuildIntent(promptText: string, worldContext?: Record<string, unknown>, skillsList?: unknown[]): Promise<Record<string, unknown>>;
-  planRaceStrategy(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  planRaceStrategy(telemetry?: Record<string, unknown>): Promise<Record<string, unknown> | null>;
+  planHookAction(hook: Record<string, unknown>, telemetry?: Record<string, unknown>): Promise<Record<string, unknown> | null>;
 }
 
 export declare function validatePassportHook(hook: unknown): { ok: boolean; errors: string[] };

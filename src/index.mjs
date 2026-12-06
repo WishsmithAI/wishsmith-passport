@@ -30,6 +30,7 @@ export {
   planRaceStrategyLocal,
   sanitizeBuildIntent,
   sanitizeRaceStrategy,
+  sanitizeHookDecision,
   resolveSpatialDirection,
 } from './brain/brain_adapter.mjs';
 

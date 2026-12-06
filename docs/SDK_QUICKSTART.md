@@ -114,6 +114,7 @@ node ./bin/passport.mjs rlvr --format all --out ./datasets
 # Grade live rollout completions via stdin using DoubtKitGuard + 20-genre Sandbox
 cat rollouts.json | node ./bin/passport.mjs score
 
-# Run 75-task multi-track benchmark (incl. all 20/20 Arcade genres & compound multi_step prompts)
+# Run 80-task multi-track benchmark (incl. Batches 5-7, 20/20 Arcade genres & --strict-llm zero-fallback precision)
 node ./bin/passport.mjs eval --mode local --markdown
+node ./bin/passport.mjs eval --mode ollama --model wishsmith-gamecoder:14b --strict-llm --out ./cand.json
 ```

@@ -1,5 +1,13 @@
 # Changelog
 
+## `v3.5.0` — Strict Zero-Fallback LLM Benchmark (`--strict-llm`), 140/140 Forge Batches 1–7 (Rigged Batch 7), 80-Task Suite & 4-Session Sync Brief
+- **Strict Zero-Fallback LLM Mode & 20-Genre `planHookAction` (`src/brain/brain_adapter.mjs`, `src/dual_loop/arcade_hook_driver.mjs`, `bin/passport-eval.mjs`):**
+  - Fulfilled Session 2's request: added `--strict-llm`, `llmDirectHitRate`, `llmDirectHits`, `fallbackCount`, and per-track breakdowns across BOTH Voyager builds and all 20/20 Arcade genres (`sanitizeHookDecision` + `BrainAdapter.planHookAction()` + updated `--compare` delta table), ensuring base LLM errors are never masked by local fallback heuristics.
+- **140/140 Forge Batches 1–7 Certification & `PASSPORT_FORGE_DROPS_DIR` Auto-Discovery (`src/core/glb_inspector.mjs`, `src/core/pantry_resolver.mjs`, `demos/`):**
+  - Added skeletal/keyframe detection (`animationsCount`, `animationNames`, `skinsCount`, `rigged_animated`) in `inspectGlbBuffer()`, automatic multi-batch drop discovery (`PASSPORT_FORGE_DROPS_DIR`) -> `643` streamable Pantry + Forge assets, pre-staged 10 Batch 5–7 heroes/props/animated dinosaurs & penguins (`wb_39..43` -> **`80`-task benchmark**), and added procedural fallback entries in Demo 1 WebGL & Godot 4.4.1.
+- **7:10 AM 4-Session Alignment Brief & Suite 38 (`docs/FOUR_SESSION_SYNC_710AM.md`, `test/run_tests.mjs`):**
+  - Published [FOUR_SESSION_SYNC_710AM.md](./docs/FOUR_SESSION_SYNC_710AM.md) covering all 4 sessions' shipped contracts & Day 3 priorities, rebuilt `site/`, and added **Suite 38** (**`38/38` suites PASS**, exact `304 -> 304` zero trace leak).
+
 ## `v3.4.0` — Named Atomic Snapshot Library, 6-Tool MCP Snapshot Persistence & 10-Stage Godot 4 + CDP Proofs
 - **Named Atomic Snapshot Library (`src/protocol/passport_runtime.mjs`, `bin/passport-server.mjs`, `types/index.d.ts`):**
   - Added `saveSnapshotFile`, `listSnapshotFiles`, and `loadSnapshotFile` (`saves/snapshots/<name>.json`) with strict `/^[a-z0-9_-]{1,48}$/` path-safety (`SNAPSHOT_NAME_INVALID`), atomic `.tmp` SHA-256 verify-before-rename, on-disk checksum + `DoubtKitGuard` verification on load, and REST endpoints `GET /api/snapshots`, `POST /api/snapshots`, `POST /api/snapshots/load`.

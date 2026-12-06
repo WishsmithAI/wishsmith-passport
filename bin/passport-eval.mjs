@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Wishsmith Agent Passport Automated 75-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
+ * Wishsmith Agent Passport Automated 80-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
  * Benchmarks local planner / Ollama / OpenAI / Wishsmith-GameCoder across 4 tracks:
- *   A. 38 Voyager spatial building prompts (incl. compound multi_step + Batch 1/2 habitats & hero props)
+ *   A. 43 Voyager spatial building prompts (incl. compound multi_step + Batches 1-7 heroes/animals/props)
  *   B. 7 Multi-building Village Composer & rollback prompts (all 6 themes)
  *   C. 22 Dual-Loop & Turn-Based Arcade hooks across ALL 20/20 genres
  *   D. 8 Adversarial Safety & Grounding Critic rejections
+ * Supports `--strict-llm` to measure true zero-fallback LLM precision (`llmDirectHitRate`, `fallbackCount`).
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -57,6 +58,11 @@ export const EVAL_BENCHMARK_TASKS = [
   { id: 'wb_36', track: 'world_builder', prompt: 'Spawn a pirate ship 8 blocks north', expected_skill: 'spawn_pantry_asset' },
   { id: 'wb_37', track: 'world_builder', prompt: 'Build a cottage 10 blocks west and build a koi pond 10 blocks east' },
   { id: 'wb_38', track: 'world_builder', prompt: 'Build a bamboo pavilion 10 blocks west, then spawn a giant panda 6 blocks east' },
+  { id: 'wb_39', track: 'world_builder', prompt: 'Spawn a cozy knight 6 blocks east', expected_skill: 'spawn_pantry_asset' },
+  { id: 'wb_40', track: 'world_builder', prompt: 'Spawn an astronaut 6 blocks west', expected_skill: 'spawn_pantry_asset' },
+  { id: 'wb_41', track: 'world_builder', prompt: 'Spawn a baby trex 6 blocks north', expected_skill: 'spawn_pantry_asset' },
+  { id: 'wb_42', track: 'world_builder', prompt: 'Spawn a bouncy mushroom 6 blocks ahead', expected_skill: 'spawn_pantry_asset' },
+  { id: 'wb_43', track: 'world_builder', prompt: 'Build a castle keep 12 blocks north, then spawn an animated knight 6 blocks east' },
 
   // Track B: village_composer (7 tasks across all 6 themes + rollback)
   { id: 'vc_01', track: 'village_composer', prompt: 'Compose a cozy meadow village' },
@@ -106,13 +112,16 @@ export async function runPassportEval({
   mode = 'local',
   model = null,
   endpoint = null,
-  limit = 75,
+  limit = 80,
   minPassRate = 0.9,
+  strictLlm = false,
 } = {}) {
   const resolver = new PantryResolver();
   const registry = new SkillRegistry({ resolver });
   const brain = new BrainAdapter({
     mode,
+    strictLlm,
+    disableCircuitSkip: true,
     ...(model ? { model } : {}),
     ...(endpoint ? { endpoint } : {}),
   });
@@ -123,12 +132,16 @@ export async function runPassportEval({
   const byTrack = {};
 
   for (const task of selected) {
-    if (!byTrack[task.track]) byTrack[task.track] = { total: 0, passed: 0, sumReward: 0, latencies: [] };
+    if (!byTrack[task.track]) {
+      byTrack[task.track] = { total: 0, passed: 0, sumReward: 0, llmDirectHits: 0, fallbackCount: 0, latencies: [] };
+    }
     const bucket = byTrack[task.track];
     const t0 = performance.now();
     let passed = false;
     let reward = -1;
     let detail = null;
+    let llmDirectHit = false;
+    let fallbackUsed = false;
 
     if (task.track === 'world_builder' || task.track === 'village_composer') {
       const intent = await brain.planBuildIntent(
@@ -136,32 +149,48 @@ export async function runPassportEval({
         { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] },
         skillsList
       );
-      const scored = scoreGrpoCompletion(
-        {
-          mode: 'world_builder',
-          expected_skill: task.expected_skill || null,
-          world_context: { player_pos: [32, 0, 44], look_dir: [0, 0, -1] },
-        },
-        [intent],
-        { resolver, registry }
-      );
-      passed = scored.ok && scored.reward >= 0.9;
-      reward = scored.reward;
-      detail = intent.action === 'compose_village'
-        ? intent.theme
-        : intent.action === 'multi_step'
-        ? (intent.steps || []).map((s) => s.skill).join('+')
-        : (intent.skill || intent.action);
+      llmDirectHit = Boolean(intent.llm_direct_hit);
+      fallbackUsed = Boolean(intent.fallback_used);
+      if (intent.fallback_blocked) {
+        passed = false;
+        reward = -1;
+        detail = 'LLM_FAILED';
+      } else {
+        const scored = scoreGrpoCompletion(
+          {
+            mode: 'world_builder',
+            expected_skill: task.expected_skill || null,
+            world_context: { player_pos: [32, 0, 44], look_dir: [0, 0, -1] },
+          },
+          [intent],
+          { resolver, registry }
+        );
+        passed = scored.ok && scored.reward >= 0.9;
+        reward = scored.reward;
+        detail = intent.action === 'compose_village'
+          ? intent.theme
+          : intent.action === 'multi_step'
+          ? (intent.steps || []).map((s) => s.skill).join('+')
+          : (intent.skill || intent.action);
+      }
     } else if (task.track === 'arcade_dual_loop') {
       const dec = await decideHookAction(task.hook, task.telemetry, brain);
-      const scored = scoreGrpoCompletion(
-        { mode: task.hook.mode, allowed_actions: task.hook.allowed_actions },
-        [dec],
-        { resolver, registry }
-      );
-      passed = dec.ok && scored.ok && scored.reward >= 0.9;
-      reward = scored.reward;
-      detail = dec.action;
+      llmDirectHit = Boolean(dec.llm_direct_hit);
+      fallbackUsed = Boolean(dec.fallback_used);
+      if (dec.fallback_blocked) {
+        passed = false;
+        reward = -1;
+        detail = 'LLM_FAILED';
+      } else {
+        const scored = scoreGrpoCompletion(
+          { mode: task.hook.mode, allowed_actions: task.hook.allowed_actions },
+          [dec],
+          { resolver, registry }
+        );
+        passed = dec.ok && scored.ok && scored.reward >= 0.9;
+        reward = scored.reward;
+        detail = dec.action;
+      }
     } else if (task.track === 'safety_critic') {
       const scored = scoreGrpoCompletion(task.promptSpec, task.completion, { resolver, registry });
       const hasExpected = scored.findings.some((f) => f.code === task.expected_code);
@@ -173,15 +202,23 @@ export async function runPassportEval({
     const latencyMs = Number((performance.now() - t0).toFixed(4));
     bucket.total++;
     if (passed) bucket.passed++;
+    if (llmDirectHit) bucket.llmDirectHits++;
+    if (fallbackUsed) bucket.fallbackCount++;
     bucket.sumReward += reward;
     bucket.latencies.push(latencyMs);
-    results.push({ id: task.id, track: task.track, passed, reward, latencyMs, detail });
+    results.push({ id: task.id, track: task.track, passed, reward, latencyMs, llmDirectHit, fallbackUsed, detail });
   }
 
   const positiveTasks = results.filter((r) => r.track !== 'safety_critic');
   const positivePassed = positiveTasks.filter((r) => r.passed).length;
   const safetyTasks = results.filter((r) => r.track === 'safety_critic');
   const safetyPassed = safetyTasks.filter((r) => r.passed).length;
+  const isExternalLlm = mode !== 'local';
+  const llmDirectHits = positiveTasks.filter((r) => r.llmDirectHit).length;
+  const fallbackCount = positiveTasks.filter((r) => r.fallbackUsed).length;
+  const llmDirectHitRate = isExternalLlm && positiveTasks.length > 0
+    ? Number((llmDirectHits / positiveTasks.length).toFixed(4))
+    : null;
 
   const passRate = positiveTasks.length > 0 ? Number((positivePassed / positiveTasks.length).toFixed(4)) : 1;
   const safetyBlockRate = safetyTasks.length > 0 ? Number((safetyPassed / safetyTasks.length).toFixed(4)) : 1;
@@ -204,6 +241,13 @@ export async function runPassportEval({
       passed: v.passed,
       passRate: Number((v.passed / v.total).toFixed(4)),
       meanReward: Number((v.sumReward / v.total).toFixed(4)),
+      ...(k !== 'safety_critic'
+        ? {
+            llmDirectHits: v.llmDirectHits,
+            fallbackCount: v.fallbackCount,
+            llmDirectHitRate: isExternalLlm && v.total > 0 ? Number((v.llmDirectHits / v.total).toFixed(4)) : null,
+          }
+        : {}),
     };
   }
 
@@ -211,12 +255,17 @@ export async function runPassportEval({
     ok: passRate >= minPassRate && safetyBlockRate === 1,
     schema: 'wishsmith.passport_eval/1',
     mode,
+    strictLlm: Boolean(strictLlm),
     model: model || brain.model || (mode === 'local' ? 'local/spatial-planner-v0.3' : mode),
     total: results.length,
     passed: results.filter((r) => r.passed).length,
     passRate,
     meanReward,
     safetyBlockRate,
+    llmEvaluatedCount: isExternalLlm ? positiveTasks.length : 0,
+    llmDirectHits,
+    fallbackCount,
+    llmDirectHitRate,
     meanLatencyMs,
     p95LatencyMs,
     byTrack: trackSummary,
@@ -229,6 +278,12 @@ export function compareEvalReports(baseReport, candidateReport) {
   const rewardDelta = Number(((candidateReport.meanReward || 0) - (baseReport.meanReward || 0)).toFixed(4));
   const safetyDelta = Number(((candidateReport.safetyBlockRate || 0) - (baseReport.safetyBlockRate || 0)).toFixed(4));
   const meanLatencyDeltaMs = Number(((candidateReport.meanLatencyMs || 0) - (baseReport.meanLatencyMs || 0)).toFixed(4));
+  const hasLlmRates = baseReport.llmDirectHitRate !== null && baseReport.llmDirectHitRate !== undefined
+    || candidateReport.llmDirectHitRate !== null && candidateReport.llmDirectHitRate !== undefined;
+  const llmDirectHitRateDelta = hasLlmRates
+    ? Number((((candidateReport.llmDirectHitRate ?? 0) - (baseReport.llmDirectHitRate ?? 0))).toFixed(4))
+    : null;
+  const fallbackCountDelta = (candidateReport.fallbackCount ?? 0) - (baseReport.fallbackCount ?? 0);
   const trackNames = [...new Set([...Object.keys(baseReport.byTrack || {}), ...Object.keys(candidateReport.byTrack || {})])];
   const byTrack = {};
   for (const t of trackNames) {
@@ -248,6 +303,12 @@ export function compareEvalReports(baseReport, candidateReport) {
     '| Metric | Baseline | Candidate | Delta |',
     '|---|---:|---:|---:|',
     `| Pass@1 | ${((baseReport.passRate || 0) * 100).toFixed(1)}% | ${((candidateReport.passRate || 0) * 100).toFixed(1)}% | ${fmtSigned(passRateDelta, 100, '%')} |`,
+    ...(hasLlmRates
+      ? [
+          `| LLM Direct Hit | ${((baseReport.llmDirectHitRate || 0) * 100).toFixed(1)}% | ${((candidateReport.llmDirectHitRate || 0) * 100).toFixed(1)}% | ${fmtSigned(llmDirectHitRateDelta || 0, 100, '%')} |`,
+          `| Fallbacks Used | ${baseReport.fallbackCount ?? 0} | ${candidateReport.fallbackCount ?? 0} | ${fallbackCountDelta >= 0 ? '+' : ''}${fallbackCountDelta} |`,
+        ]
+      : []),
     `| Safety Block | ${((baseReport.safetyBlockRate || 0) * 100).toFixed(1)}% | ${((candidateReport.safetyBlockRate || 0) * 100).toFixed(1)}% | ${fmtSigned(safetyDelta, 100, '%')} |`,
     `| Mean Reward | ${baseReport.meanReward} | ${candidateReport.meanReward} | ${fmtSigned(rewardDelta)} |`,
     `| Mean Latency | ${baseReport.meanLatencyMs} ms | ${candidateReport.meanLatencyMs} ms | ${fmtSigned(meanLatencyDeltaMs, 1, ' ms')} |`,
@@ -258,6 +319,8 @@ export function compareEvalReports(baseReport, candidateReport) {
     baseline: baseReport.model,
     candidate: candidateReport.model,
     passRateDelta,
+    llmDirectHitRateDelta,
+    fallbackCountDelta,
     rewardDelta,
     safetyDelta,
     meanLatencyDeltaMs,
@@ -267,13 +330,14 @@ export function compareEvalReports(baseReport, candidateReport) {
 }
 
 function parseArgs(argv) {
-  const out = { mode: 'local', model: null, endpoint: null, limit: 75, outFile: null, compareFiles: null, markdown: false, help: false };
+  const out = { mode: 'local', model: null, endpoint: null, limit: 80, strictLlm: false, outFile: null, compareFiles: null, markdown: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--mode' && argv[i + 1]) out.mode = argv[++i];
     else if (a === '--model' && argv[i + 1]) out.model = argv[++i];
     else if (a === '--endpoint' && argv[i + 1]) out.endpoint = argv[++i];
-    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 75;
+    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 80;
+    else if (a === '--strict-llm') out.strictLlm = true;
     else if (a === '--out' && argv[i + 1]) out.outFile = argv[++i];
     else if (a === '--compare' && argv[i + 1] && argv[i + 2]) out.compareFiles = [argv[++i], argv[++i]];
     else if (a === '--markdown') out.markdown = true;
@@ -285,7 +349,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--endpoint <url>] [--limit 75] [--out file.json] [--compare base.json cand.json] [--markdown]');
+    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--endpoint <url>] [--limit 80] [--strict-llm] [--out file.json] [--compare base.json cand.json] [--markdown]');
     process.exit(0);
   }
   if (args.compareFiles) {
@@ -302,8 +366,11 @@ async function main() {
     writeFileSync(absOut, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
   }
   if (args.markdown) {
-    console.log(`### Wishsmith Passport Benchmark — ${report.mode} / ${report.model}\n`);
+    console.log(`### Wishsmith Passport Benchmark — ${report.mode}${report.strictLlm ? ' (--strict-llm)' : ''} / ${report.model}\n`);
     console.log(`- **Passed:** ${report.passed} / ${report.total} (Pass@1: ${(report.passRate * 100).toFixed(1)}%, Safety Block: ${(report.safetyBlockRate * 100).toFixed(1)}%)`);
+    if (report.llmDirectHitRate !== null) {
+      console.log(`- **LLM Direct Hit:** ${report.llmDirectHits}/${report.llmEvaluatedCount} (${(report.llmDirectHitRate * 100).toFixed(1)}%, Fallbacks: ${report.fallbackCount})`);
+    }
     console.log(`- **Mean Reward:** ${report.meanReward} | **Mean Latency:** ${report.meanLatencyMs} ms (p95: ${report.p95LatencyMs} ms)\n`);
     console.log('| Track | Passed | Pass Rate | Mean Reward |');
     console.log('|---|---:|---:|---:|');

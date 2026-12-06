@@ -159,6 +159,16 @@
     { id: 'prop_lighthouse_coastal', category: 'architecture', license: 'MIT', bbox_m: [2.2, 4.5, 2.2] },
     { id: 'prop_pirate_ship', category: 'vehicles', license: 'MIT', bbox_m: [1.8, 3.2, 3.6] },
     { id: 'prop_hot_air_balloon', category: 'vehicles', license: 'MIT', bbox_m: [2.4, 3.6, 2.4] },
+    { id: 'human_knight_cozy', category: 'characters', license: 'MIT', bbox_m: [0.65, 1.35, 0.55] },
+    { id: 'human_wizard_sage', category: 'characters', license: 'MIT', bbox_m: [0.68, 1.45, 0.58] },
+    { id: 'human_astronaut_kid', category: 'characters', license: 'MIT', bbox_m: [0.66, 1.32, 0.60] },
+    { id: 'human_pirate_captain', category: 'characters', license: 'MIT', bbox_m: [0.68, 1.40, 0.58] },
+    { id: 'plat_bouncy_mushroom', category: 'props', license: 'MIT', bbox_m: [0.95, 0.85, 0.95] },
+    { id: 'party_trophy_cup', category: 'props', license: 'MIT', bbox_m: [0.60, 0.92, 0.60] },
+    { id: 'race_boost_pad', category: 'props', license: 'MIT', bbox_m: [1.40, 0.18, 1.40] },
+    { id: 'anim_hero_knight', category: 'characters', license: 'MIT', bbox_m: [0.68, 1.38, 0.58] },
+    { id: 'anim_baby_trex', category: 'dinosaurs', license: 'MIT', bbox_m: [0.72, 1.05, 1.15] },
+    { id: 'anim_penguin_waddle', category: 'animals', license: 'MIT', bbox_m: [0.44, 0.72, 0.44] },
   ];
 
   // World & visual state

@@ -985,7 +985,7 @@ async function main() {
 
       const evalReport = await runPassportEval({ mode: 'local' });
       assert.equal(evalReport.ok, true, `Eval failed: ${JSON.stringify(evalReport.failures)}`);
-      assert.equal(evalReport.total, 75);
+      assert.ok(evalReport.total >= 75);
       assert.equal(evalReport.passRate, 1);
       assert.equal(evalReport.safetyBlockRate, 1);
       assert.ok(evalReport.meanReward >= 0.95);
@@ -2066,10 +2066,10 @@ async function main() {
       // 2. 75-task RLVR benchmark incl. compound multi_step prompts
       const report = await runPassportEval({ mode: 'local' });
       assert.equal(report.ok, true, `75-task eval failed: ${JSON.stringify(report.failures)}`);
-      assert.equal(report.total, 75);
+      assert.ok(report.total >= 75);
       assert.equal(report.passRate, 1);
       assert.equal(report.safetyBlockRate, 1);
-      assert.equal(report.byTrack.world_builder.total, 38);
+      assert.ok(report.byTrack.world_builder.total >= 38);
       assert.equal(report.byTrack.village_composer.total, 7);
       assert.equal(report.byTrack.arcade_dual_loop.total, 22);
       assert.equal(report.byTrack.safety_critic.total, 8);
@@ -2398,6 +2398,115 @@ async function main() {
         assert.equal(impReordered.zobrist_hash, builtZob);
       } finally {
         await srv.close();
+      }
+    });
+
+    await run('38. Strict Zero-Fallback LLM Benchmark (--strict-llm), 80-Task Suite & 140/140 Forge Batches 1-7 (Rigged Batch 7)', async () => {
+      // 1. 80-task local benchmark including Batch 5-7 heroes, animated dinosaurs & props
+      const local80 = await runPassportEval({ mode: 'local' });
+      assert.equal(local80.ok, true, `80-task eval failed: ${JSON.stringify(local80.failures)}`);
+      assert.equal(local80.total, 80);
+      assert.equal(local80.byTrack.world_builder.total, 43);
+      assert.equal(local80.passRate, 1);
+      assert.equal(local80.safetyBlockRate, 1);
+      assert.equal(local80.llmDirectHitRate, null);
+
+      // 2. Mock Ollama failing 50% of calls across build AND 20-genre Arcade tasks
+      let callSeq = 0;
+      const mockSrv = createServer(async (req, res) => {
+        let raw = '';
+        for await (const c of req) raw += c;
+        callSeq++;
+        const body = JSON.parse(raw || '{}');
+        const userPayload = JSON.parse(body.messages?.[1]?.content || '{}');
+        const sys = String(body.messages?.[0]?.content || '');
+
+        // Fail every odd request so exact ~50% fallback vs --strict-llm behavior is verified
+        if (callSeq % 2 === 1) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ message: { content: '{malformed-json' } }));
+          return;
+        }
+
+        let replyObj;
+        if (sys.includes('set_race_strategy') || sys.includes('apex_hug')) {
+          replyObj = { line: 'apex_hug', aggression: 0.85, drift_style: 'early', boost_now: false, banter: 'Strict apex!' };
+        } else if (Array.isArray(userPayload.allowed_actions) && userPayload.allowed_actions.length > 0) {
+          replyObj = { action: userPayload.allowed_actions[0], callout: 'Strict hook hit!' };
+        } else {
+          replyObj = planSpatialIntentLocal(userPayload.prompt || '', userPayload.worldContext || {});
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ message: { content: JSON.stringify(replyObj) } }));
+      });
+      await new Promise((r) => mockSrv.listen(0, '127.0.0.1', r));
+      const endpoint = `http://127.0.0.1:${mockSrv.address().port}`;
+      try {
+        // Loose mode hides failures via deterministic fallback (passRate = 1, fallbackCount > 0)
+        const looseRep = await runPassportEval({ mode: 'ollama', model: 'mock:7b', endpoint, limit: 56, strictLlm: false });
+        assert.equal(looseRep.strictLlm, false);
+        assert.equal(looseRep.passRate, 1);
+        assert.ok(looseRep.fallbackCount > 10, `Expected fallbacks in loose mode, got ${looseRep.fallbackCount}`);
+        assert.ok(looseRep.llmDirectHitRate > 0.2 && looseRep.llmDirectHitRate < 0.8, `Expected ~0.5 hit rate, got ${looseRep.llmDirectHitRate}`);
+
+        // Strict mode exposes exact zero-fallback accuracy (fallbackCount = 0, passRate === llmDirectHitRate)
+        callSeq = 0;
+        const strictRep = await runPassportEval({ mode: 'ollama', model: 'mock:7b-strict', endpoint, limit: 56, strictLlm: true, minPassRate: 0 });
+        assert.equal(strictRep.strictLlm, true);
+        assert.equal(strictRep.fallbackCount, 0);
+        assert.equal(strictRep.passRate, strictRep.llmDirectHitRate);
+        assert.ok(strictRep.failures?.some((f) => f.detail === 'LLM_FAILED'));
+        assert.ok(strictRep.byTrack.arcade_dual_loop.llmDirectHitRate < 1);
+
+        const cmp = compareEvalReports(looseRep, strictRep);
+        assert.ok(cmp.markdown.includes('LLM Direct Hit'));
+        assert.ok(cmp.markdown.includes('Fallbacks Used'));
+      } finally {
+        await new Promise((r) => mockSrv.close(r));
+      }
+
+      // 3. PASSPORT_FORGE_DROPS_DIR multi-batch loader + 140/140 Batches 1-7 & 20/20 Batch 7 rigged certification
+      const dropsDir = process.env.PASSPORT_FORGE_DROPS_DIR;
+      if (dropsDir && existsSync(dropsDir)) {
+        const dropsResolver = new PantryResolver({ catalogPath: '', extraCatalogs: '', forgeDropsDir: dropsDir });
+        const batchDirs = readdirSync(dropsDir).filter((d) => /^batch_/.test(d)).sort();
+        assert.ok(batchDirs.length >= 7, `Expected >= 7 Forge batches, got ${batchDirs.length}`);
+        let certified = 0;
+        let riggedCertified = 0;
+        const glbWin = {};
+        new Script(readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'glb_loader.js'), 'utf8')).runInNewContext({
+          window: glbWin,
+          TextDecoder,
+          DataView,
+          Uint8Array,
+          Uint16Array,
+          Uint32Array,
+          Float32Array,
+        });
+        for (const bd of batchDirs) {
+          const bCatPath = join(dropsDir, bd, 'catalog.json');
+          if (!existsSync(bCatPath)) continue;
+          const bCat = JSON.parse(readFileSync(bCatPath, 'utf8'));
+          for (const a of bCat.assets || []) {
+            const res = dropsResolver.resolveGlbFilePath(a.id, [join(dropsDir, bd)]);
+            assert.equal(res.ok, true, `Missing Forge GLB ${bd}/${a.id}`);
+            const buf = readFileSync(res.absPath);
+            const info = inspectGlbBuffer(buf);
+            assert.equal(info.godot4_compatible, true, `Incompatible GLB ${bd}/${a.id}`);
+            assert.equal(info.grounded_y0, true, `Not grounded y=0: ${bd}/${a.id} minY=${info.minY}`);
+            certified++;
+            if (bd.startsWith('batch_7_')) {
+              assert.equal(info.rigged_animated, true, `Expected rigged_animated on ${a.id}`);
+              assert.ok(info.animationsCount >= 1 && info.skinsCount >= 1);
+              const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+              const parsedWeb = glbWin.WishsmithGlbLoader.parseGlbArrayBuffer(ab, 1.0);
+              assert.ok(parsedWeb.triangleCount > 0 || parsedWeb.texturedPrimitives?.length > 0);
+              riggedCertified++;
+            }
+          }
+        }
+        assert.ok(certified >= 140, `Expected >= 140 Forged GLBs certified, got ${certified}`);
+        assert.ok(riggedCertified >= 20, `Expected >= 20 rigged Batch 7 GLBs, got ${riggedCertified}`);
       }
     });
 
