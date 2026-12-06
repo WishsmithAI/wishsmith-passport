@@ -44,6 +44,7 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `GET` | `/api/export-mtl` | Export the Wavefront `.mtl` material palette (`mat_1_stone`..`mat_12_slate_roof`) |
 | `GET` | `/api/export-glb` | Export the current world as a centered (`X/Z=0`), grounded (`minY=0.0`), uncompressed binary glTF 2.0 `.glb` ready for Godot 4.4+ / Three.js |
 | `GET` | `/api/snapshot` | Export a tamper-proof portable `wishsmith.passport_snapshot/1` JSON with `zobrist_hash` + `canonical_sha256` (`?download=1` triggers download) |
+| `GET` | `/api/snapshots` | List all named atomic snapshots saved in `saves/snapshots/` |
 | `GET` | `/api/diff` | Compute read-only deterministic block + entity delta (`?from=<backup_id\|latest\|empty>`) without mutating backup manifest |
 | `POST` | `/api/prompt` | Plan (Layer 3 + Critic retry) and execute/patch/rollback from natural language |
 | `POST` | `/api/preview-skill` | Dry-run compile & `DoubtKitGuard` check (`dry_run: true`, zero world/backup mutation) |
@@ -51,6 +52,8 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `POST` | `/api/patch-blueprint` | Minimal-diff in-place edit on an existing `blueprint_id` |
 | `POST` | `/api/rollback` | Restore byte-identically to `"latest"` or a named verified backup |
 | `POST` | `/api/import-snapshot` | Verify checksum + Zobrist + DoubtKitGuard on a portable snapshot, create pre-import SHA-256 backup, and broadcast `snapshot_imported` |
+| `POST` | `/api/snapshots` | Save an atomic verify-before-rename named snapshot to `saves/snapshots/<name>.json` (`SNAPSHOT_NAME_INVALID` on unsafe name) |
+| `POST` | `/api/snapshots/load` | Verify checksum + Zobrist + DoubtKitGuard and restore a saved snapshot from `saves/snapshots/<name>.json` |
 | `POST` | `/api/save-skill` | Validate and persist a new declarative `wishsmith.passport_skill/1` JSON and broadcast `skill_saved` over WS |
 | `POST` | `/api/register-hook` | Register a game's `wishsmith.passport_hook/1` sidecar (`allowed_actions` sandbox) |
 | `POST` | `/api/race-telemetry` | Asynchronous Layer 3 decision constrained to registered `allowed_actions` |

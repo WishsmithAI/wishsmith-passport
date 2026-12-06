@@ -125,9 +125,33 @@ async function main() {
     assert.equal(rb.ok, true);
     assert.equal(rb.zobrist_hash, '0000000000000000');
     assert.equal(rb.block_count, 0);
-    console.log('MCP_PASS [9/10]: passport_rollback restored Zobrist 0000000000000000');
+    console.log('MCP_PASS [9/11]: passport_rollback restored Zobrist 0000000000000000');
 
-    // 10. passport_save_skill PASS (isolated dir) + BLOCK (floating tower)
+    // 10. Named snapshot save/list/restore via existing MCP tools (<= 24 KB, path-safe)
+    const { data: badNamed } = await callTool('passport_world_state', { save_snapshot_name: '../escape' });
+    assert.equal(badNamed.saved_snapshot?.ok, false);
+    assert.equal(badNamed.saved_snapshot?.code, 'SNAPSHOT_NAME_INVALID');
+
+    const { data: rebuiltForSnap } = await callTool('passport_execute_skill', { skill: 'build_cottage', params: { origin: [20, 0, 20] } });
+    assert.equal(rebuiltForSnap.ok, true);
+    const { data: savedSnapRes } = await callTool('passport_world_state', {
+      save_snapshot_name: 'mcp_cottage',
+      list_snapshots: true,
+    });
+    assert.equal(savedSnapRes.saved_snapshot?.ok, true);
+    assert.ok(savedSnapRes.snapshots?.some((s) => s.name === 'mcp_cottage'));
+
+    const { data: cleared } = await callTool('passport_rollback', { backup_id: rebuiltForSnap.backup_id });
+    assert.equal(cleared.zobrist_hash, '0000000000000000');
+
+    const { data: loadedSnap } = await callTool('passport_rollback', { snapshot_name: 'mcp_cottage' });
+    assert.equal(loadedSnap.ok, true);
+    assert.equal(loadedSnap.zobrist_hash, rebuiltForSnap.zobrist_after);
+    const { data: cleanedUp } = await callTool('passport_rollback', { backup_id: loadedSnap.backup_id });
+    assert.equal(cleanedUp.zobrist_hash, '0000000000000000');
+    console.log('MCP_PASS [10/11]: named snapshot save/list/restore + path safety verified within 24 KB');
+
+    // 11. passport_save_skill PASS (isolated dir) + BLOCK (floating tower)
     const { data: saved } = await callTool('passport_save_skill', {
       name: 'build_mcp_shrine',
       description: 'Verified shrine saved via MCP tool into isolated PASSPORT_SKILLS_DIR.',
@@ -149,7 +173,7 @@ async function main() {
     });
     assert.equal(badSaved.ok, false);
     assert.equal(badSaved.verdict, 'BLOCK');
-    console.log('MCP_PASS [10/10]: passport_save_skill PASS (isolated) + BLOCK (floating) verified');
+    console.log('MCP_PASS [11/11]: passport_save_skill PASS (isolated) + BLOCK (floating) verified');
   } finally {
     child.kill();
     rmSync(workDir, { recursive: true, force: true });

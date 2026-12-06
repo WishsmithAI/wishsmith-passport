@@ -5,6 +5,9 @@
  * Enforces mandatory atomic SHA-256 backup BEFORE mutation and Doubt Kit grounding guard.
  */
 
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { BackupManager } from '../core/backup_manager.mjs';
 import { validateBuildPlan } from '../core/doubt_kit_guard.mjs';
 import { PantryResolver } from '../core/pantry_resolver.mjs';
@@ -448,6 +451,106 @@ export class PassportRuntime {
     };
     this.emit(payload);
     return payload;
+  }
+
+  _validateSnapshotName(name) {
+    return typeof name === 'string' && /^[a-z0-9_-]{1,48}$/.test(name);
+  }
+
+  snapshotsDir() {
+    return join(this.baseDir, 'saves', 'snapshots');
+  }
+
+  saveSnapshotFile(name) {
+    if (!this._validateSnapshotName(name)) {
+      return {
+        ok: false,
+        code: 'SNAPSHOT_NAME_INVALID',
+        error: 'Snapshot name must match /^[a-z0-9_-]{1,48}$/',
+      };
+    }
+    const dir = this.snapshotsDir();
+    mkdirSync(dir, { recursive: true });
+    const targetPath = resolve(dir, `${name}.json`);
+    if (!targetPath.startsWith(resolve(dir))) {
+      return { ok: false, code: 'SNAPSHOT_NAME_INVALID', error: 'Snapshot path escapes saves/snapshots/' };
+    }
+    const snap = this.exportSnapshot();
+    snap.name = name;
+    const jsonText = JSON.stringify(snap, null, 2);
+    const expectedDigest = createHash('sha256').update(jsonText, 'utf8').digest('hex');
+    const tmpPath = `${targetPath}.tmp`;
+    writeFileSync(tmpPath, jsonText, 'utf8');
+    const diskBytes = readFileSync(tmpPath);
+    const actualDigest = createHash('sha256').update(diskBytes).digest('hex');
+    const verified = JSON.parse(diskBytes.toString('utf8'));
+    if (actualDigest !== expectedDigest || verified.canonical_sha256 !== snap.canonical_sha256) {
+      throw new Error('Atomic snapshot verification failed before rename');
+    }
+    renameSync(tmpPath, targetPath);
+    return {
+      ok: true,
+      name,
+      file: `${name}.json`,
+      exported_at: snap.exported_at,
+      zobrist_hash: snap.zobrist_hash,
+      canonical_sha256: snap.canonical_sha256,
+      block_count: snap.block_count,
+      entity_count: snap.entity_count,
+      bytes: diskBytes.byteLength,
+    };
+  }
+
+  listSnapshotFiles() {
+    const dir = this.snapshotsDir();
+    if (!existsSync(dir)) return { ok: true, snapshots: [] };
+    const files = readdirSync(dir)
+      .filter((f) => f.endsWith('.json') && !f.endsWith('.tmp'))
+      .sort();
+    const snapshots = [];
+    for (const file of files) {
+      try {
+        const fullPath = join(dir, file);
+        const st = statSync(fullPath);
+        const data = JSON.parse(readFileSync(fullPath, 'utf8'));
+        const name = file.slice(0, -5);
+        snapshots.push({
+          name: data.name || name,
+          file,
+          exported_at: data.exported_at || null,
+          zobrist_hash: data.zobrist_hash || null,
+          canonical_sha256: data.canonical_sha256 || null,
+          block_count: data.block_count ?? data.world?.blocks?.length ?? 0,
+          entity_count: data.entity_count ?? data.world?.entities?.length ?? 0,
+          bytes: st.size,
+        });
+      } catch {
+        // skip unreadable snapshot file
+      }
+    }
+    return { ok: true, snapshots };
+  }
+
+  loadSnapshotFile(name) {
+    if (!this._validateSnapshotName(name)) {
+      return {
+        ok: false,
+        code: 'SNAPSHOT_NAME_INVALID',
+        error: 'Snapshot name must match /^[a-z0-9_-]{1,48}$/',
+      };
+    }
+    const dir = this.snapshotsDir();
+    const targetPath = resolve(dir, `${name}.json`);
+    if (!targetPath.startsWith(resolve(dir)) || !existsSync(targetPath)) {
+      return { ok: false, code: 'SNAPSHOT_NOT_FOUND', error: `Saved snapshot '${name}' not found` };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(targetPath, 'utf8'));
+    } catch (err) {
+      return { ok: false, code: 'SNAPSHOT_INVALID', error: err.message };
+    }
+    return this.importSnapshot(parsed);
   }
 
   async handlePrompt(promptText, { playerPos = null, lookDir = null } = {}) {

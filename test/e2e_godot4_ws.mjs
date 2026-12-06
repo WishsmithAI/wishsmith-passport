@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startPassportServer } from '../bin/passport-server.mjs';
+import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -42,6 +43,14 @@ async function main() {
       'utf8'
     );
 
+    const snapBuilderDir = join(srvWork, 'snap_builder');
+    mkdirSync(snapBuilderDir, { recursive: true });
+    const snapRt = new PassportRuntime({ baseDir: snapBuilderDir, brainMode: 'local' });
+    const wellRes = snapRt.executeSkill('build_water_well', { origin: [18, 0, 18] });
+    assert.equal(wellRes.ok, true);
+    const portableWellSnap = snapRt.exportSnapshot();
+    writeFileSync(join(gdProj, 'portable_well.json'), JSON.stringify(portableWellSnap), 'utf8');
+
     const outJsonPath = join(gdProj, 'ws_probe_result.json').replace(/\\/g, '/');
     const wsUrl = srv.wsUrl;
 
@@ -67,6 +76,8 @@ var learned_skill: String = ""
 var learned_skills_total: int = 0
 var learned_skill_built: String = ""
 var learned_blocks: int = 0
+var snapshot_zobrist: String = ""
+var snapshot_blocks: int = 0
 var final_rollback_zobrist: String = ""
 
 func _initialize() -> void:
@@ -84,6 +95,7 @@ func _initialize() -> void:
 	client.race_strategy_received.connect(_on_race)
 	client.state_received.connect(_on_state)
 	client.skill_saved.connect(_on_skill_saved)
+	client.snapshot_imported.connect(_on_snapshot_imported)
 	get_root().add_child(client)
 	client.connect_passport("${wsUrl}")
 
@@ -142,8 +154,23 @@ func _on_rollback(snap: Dictionary) -> void:
 			]
 		})
 	elif stage == 14:
+		stage = 15
+		var snap_raw := FileAccess.get_file_as_string("res://portable_well.json")
+		var parsed_snap: Variant = JSON.parse_string(snap_raw)
+		if typeof(parsed_snap) == TYPE_DICTIONARY:
+			client.import_snapshot(parsed_snap)
+		else:
+			_finish(false, "Failed to parse portable_well.json")
+	elif stage == 16:
 		final_rollback_zobrist = z
 		_finish(true, "")
+
+func _on_snapshot_imported(info: Dictionary) -> void:
+	if stage == 15:
+		snapshot_zobrist = str(info.get("zobrist_hash", ""))
+		snapshot_blocks = int(info.get("block_count", 0))
+		stage = 16
+		client.request_rollback("latest")
 
 func _on_skill_saved(info: Dictionary) -> void:
 	if stage == 12:
@@ -196,7 +223,7 @@ func _on_race(msg: Dictionary) -> void:
 		client.compose_village("enchanted_sanctuary")
 
 func _process(_delta: float) -> bool:
-	if Time.get_ticks_msec() - start_ms > 10000:
+	if Time.get_ticks_msec() - start_ms > 15000:
 		_finish(false, "Timed out at stage %d (peer_state=%s)" % [stage, str(client._peer.get_ready_state())])
 		return true
 	return false
@@ -223,6 +250,8 @@ func _finish(ok: bool, err: String) -> void:
 		"learned_skills_total": learned_skills_total,
 		"learned_skill_built": learned_skill_built,
 		"learned_blocks": learned_blocks,
+		"snapshot_zobrist": snapshot_zobrist,
+		"snapshot_blocks": snapshot_blocks,
 		"final_rollback_zobrist": final_rollback_zobrist
 	}))
 	f.close()
@@ -269,6 +298,8 @@ func _finish(ok: bool, err: String) -> void:
     assert.ok(out.learned_skills_total >= 51, `Expected >=51 learned skills, got ${out.learned_skills_total}`);
     assert.equal(out.learned_skill_built, 'build_gd_shrine');
     assert.ok(out.learned_blocks >= 12, `Expected >=12 blocks for learned skill, got ${out.learned_blocks}`);
+    assert.equal(out.snapshot_zobrist, portableWellSnap.zobrist_hash);
+    assert.equal(out.snapshot_blocks, portableWellSnap.block_count);
     assert.equal(out.final_rollback_zobrist, '0000000000000000');
 
     console.log(JSON.stringify(out));

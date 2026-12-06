@@ -38,7 +38,10 @@
   const btnSaveSnapshot = document.getElementById('btn-save-snapshot');
   const btnLoadSnapshot = document.getElementById('btn-load-snapshot');
   const snapshotFileInput = document.getElementById('snapshot-file-input');
+  const snapshotNameInput = document.getElementById('snapshot-name-input');
+  const btnSaveNamedSnapshot = document.getElementById('btn-save-named-snapshot');
   const blueprintsList = document.getElementById('blueprints-list');
+  const snapshotsList = document.getElementById('snapshots-list');
   const btnToggleTeach = document.getElementById('btn-toggle-teach');
   const teachPanel = document.getElementById('teach-panel');
   const teachName = document.getElementById('teach-name');
@@ -328,6 +331,9 @@
       } catch {
         // ignore fetch failure during teardown
       }
+    }
+    if (snapshotsList) {
+      await renderSnapshotsList();
     }
   }
 
@@ -1676,6 +1682,113 @@
       }
     });
   }
+
+  const offlineNamedSnapshots = new Map();
+
+  async function listSnapshots() {
+    if (isLiveMode) {
+      const resp = await fetch('/api/snapshots');
+      return await resp.json();
+    }
+    return {
+      ok: true,
+      snapshots: [...offlineNamedSnapshots.values()].map((s) => ({
+        name: s.name,
+        zobrist_hash: s.zobrist_hash,
+        block_count: s.block_count,
+        entity_count: s.entity_count,
+      })),
+    };
+  }
+
+  async function saveNamedSnapshot(rawName) {
+    const clean = String(rawName || snapshotNameInput?.value || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '_');
+    if (!clean) {
+      setToast('Snapshot name is required (a-z, 0-9, _, -)');
+      return { ok: false, code: 'SNAPSHOT_NAME_INVALID' };
+    }
+    let res;
+    if (isLiveMode) {
+      const resp = await fetch('/api/snapshots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: clean }),
+      });
+      res = await resp.json();
+    } else {
+      const snap = await exportSnapshot({ download: false });
+      snap.name = clean;
+      offlineNamedSnapshots.set(clean, snap);
+      res = { ok: true, name: clean, zobrist_hash: snap.zobrist_hash, block_count: snap.block_count };
+    }
+    if (!res.ok) {
+      setToast(`Snapshot BLOCKED: ${res.error || res.code || 'invalid name'}`);
+      return res;
+    }
+    setToast(`Saved snapshot '${res.name}' (${res.block_count} blocks)`);
+    await renderSnapshotsList();
+    return res;
+  }
+
+  async function loadNamedSnapshot(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return { ok: false, code: 'SNAPSHOT_NAME_INVALID' };
+    let res;
+    if (isLiveMode) {
+      const resp = await fetch('/api/snapshots/load', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: clean }),
+      });
+      res = await resp.json();
+      if (res.ok) applyWorldSnapshot(res.state || res);
+    } else {
+      const snap = offlineNamedSnapshots.get(clean);
+      if (!snap) return { ok: false, code: 'SNAPSHOT_NOT_FOUND' };
+      res = await importSnapshot(snap);
+    }
+    if (!res.ok) {
+      setToast(`Load snapshot BLOCKED: ${res.error || res.code || 'failed'}`);
+      return res;
+    }
+    setToast(`Loaded snapshot '${clean}' · Zobrist ${state.zobrist}`);
+    return res;
+  }
+
+  async function renderSnapshotsList() {
+    if (!snapshotsList) return;
+    try {
+      const data = await listSnapshots();
+      const snaps = data?.snapshots || [];
+      snapshotsList.innerHTML = '';
+      if (snaps.length === 0) return;
+      for (const s of snaps) {
+        const row = document.createElement('div');
+        row.className = 'skill-row';
+        const title = document.createElement('strong');
+        title.textContent = `Snapshot: ${s.name}`;
+        const meta = document.createElement('span');
+        meta.textContent = `${s.block_count} blocks · ${s.entity_count} entities · Zobrist ${(s.zobrist_hash || '').slice(0, 8)}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Load';
+        btn.addEventListener('click', () => loadNamedSnapshot(s.name));
+        row.appendChild(title);
+        row.appendChild(meta);
+        row.appendChild(btn);
+        snapshotsList.appendChild(row);
+      }
+    } catch {
+      // ignore during shutdown
+    }
+  }
+
+  if (btnSaveNamedSnapshot) {
+    btnSaveNamedSnapshot.addEventListener('click', () => saveNamedSnapshot());
+  }
   if (pantryFilter) {
     pantryFilter.addEventListener('input', () => searchPantry(pantryFilter.value));
   }
@@ -2257,6 +2370,9 @@
     exportBuildGlb,
     exportSnapshot,
     importSnapshot,
+    saveNamedSnapshot,
+    loadNamedSnapshot,
+    listSnapshots,
     getWorldDiff: async (fromId = null) => {
       if (isLiveMode) {
         try {

@@ -329,6 +329,10 @@ export declare class PassportRuntime {
   rollback(backupId?: string): Record<string, unknown>;
   exportSnapshot(): Record<string, unknown>;
   importSnapshot(snapshot: Record<string, unknown>): Record<string, unknown>;
+  snapshotsDir(): string;
+  saveSnapshotFile(name: string): Record<string, unknown>;
+  listSnapshotFiles(): { ok: boolean; snapshots: Array<Record<string, unknown>> };
+  loadSnapshotFile(name: string): Record<string, unknown>;
   handlePrompt(promptText: string, opts?: { playerPos?: Vec3 | null; lookDir?: Vec3 | null }): Promise<Record<string, unknown>>;
   registerHook(hookJson: Record<string, unknown>): Record<string, unknown>;
   handleRaceTelemetry(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;

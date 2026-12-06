@@ -197,7 +197,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo2_01_start_grid.png" alt="Kart Start Grid" /><strong>WebGL Kart Racer — Start Grid</strong><span>4-kart pack under start arch with live 2 Hz tactical HUD.</span></div>
       <div class="card"><img src="./images/demo2_02_mid_race_drift.png" alt="Kart Drift" /><strong>WebGL Kart Racer — Mid-Race</strong><span>0.0023 ms 4-kart reflex steering + dynamic AI tactical lines.</span></div>
       <div class="card"><img src="./images/demo2_03_tactical_overtake.png" alt="Kart Tactical Overtake" /><strong>WebGL Kart Racer — Tactical Overtake</strong><span>Async Layer 3 inside-apex overtake &amp; boost decision without stalling 60 FPS.</span></div>
-      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 9-Stage Live WS</strong><span>Preview + 1,111 blocks + Enchanted Sanctuary + save_skill/skill_saved + red panda -&gt; 0000000000000000.</span></div>
+      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 10-Stage Live WS</strong><span>Preview + 1,123 blocks + Enchanted Sanctuary + save_skill + import_snapshot -&gt; 0000000000000000.</span></div>
       <div class="card"><img src="./images/demo2_godot4_contact.png" alt="Godot 4 Demo 2" /><strong>Godot 4.4.1 Demo 2 + Live Headless WS</strong><span>72-segment spline track · 0.09 ms reflex + 4 live WS tactical updates (<code>e2e_godot4_racer_ws.mjs</code>).</span></div>
     </div>
 

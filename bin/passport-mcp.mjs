@@ -30,6 +30,8 @@ const TOOLS = [
       properties: {
         include_blocks: { type: 'boolean', default: false },
         diff_from: { type: 'string', description: 'Optional backup ID, "latest", or "empty" to include compact world diff stats.' },
+        save_snapshot_name: { type: 'string', description: 'Optional snake_case name to save a tamper-proof snapshot into saves/snapshots/.' },
+        list_snapshots: { type: 'boolean', default: false, description: 'If true, include saved snapshot summaries.' },
       },
     },
   },
@@ -83,6 +85,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         backup_id: { type: 'string', default: 'latest', description: 'Backup ID or "latest".' },
+        snapshot_name: { type: 'string', description: 'Optional named snapshot from saves/snapshots/ to restore with SHA-256 + DoubtKit verification.' },
       },
     },
   },
@@ -201,6 +204,12 @@ async function handleToolCall(runtime, name, args = {}) {
           }
         }
       }
+      if (args.save_snapshot_name) {
+        st.saved_snapshot = runtime.saveSnapshotFile(args.save_snapshot_name);
+      }
+      if (args.list_snapshots) {
+        st.snapshots = runtime.listSnapshotFiles().snapshots;
+      }
       return st;
     }
     case 'passport_list_skills': {
@@ -237,7 +246,9 @@ async function handleToolCall(runtime, name, args = {}) {
       return stripBlocks(res);
     }
     case 'passport_rollback': {
-      const res = runtime.rollback(args.backup_id || 'latest');
+      const res = args.snapshot_name
+        ? runtime.loadSnapshotFile(args.snapshot_name)
+        : runtime.rollback(args.backup_id || 'latest');
       return stripBlocks(res);
     }
     case 'passport_save_skill': {

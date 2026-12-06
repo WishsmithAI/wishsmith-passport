@@ -153,7 +153,7 @@ async function main() {
       });
 
     const evalJs = async (expression) => {
-      const r = await cdp('Runtime.evaluate', { expression, returnByValue: true });
+      const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
       return r.result?.value;
     };
 
@@ -340,6 +340,45 @@ async function main() {
     assert.equal(stAfterLearnedUndo.blockCount, 0);
     assert.equal(stAfterLearnedUndo.zobrist, initialZobrist);
     await evalJs(`document.getElementById('btn-skills').click()`);
+
+    // Stage 5c: Portable World Snapshot Round-Trip + Named Snapshot UI + Tamper Check
+    await evalJs(`window.__PASSPORT_SANDBOX__.sendPrompt('Build a water well 10 blocks ahead')`);
+    await sleep(250);
+    const stWell = await waitIdle(15);
+    assert.ok(stWell.blockCount > 15, `Expected >15 blocks for well, got ${stWell.blockCount}`);
+
+    const exportedSnap = await evalJs(`window.__PASSPORT_SANDBOX__.exportSnapshot({ download: false })`);
+    assert.equal(exportedSnap?.ok, true);
+    assert.equal(exportedSnap?.schema, 'wishsmith.passport_snapshot/1');
+    assert.equal(exportedSnap?.zobrist_hash, stWell.zobrist);
+
+    const savedNamed = await evalJs(`window.__PASSPORT_SANDBOX__.saveNamedSnapshot('cdp_well')`);
+    assert.equal(savedNamed?.ok, true);
+    assert.equal(savedNamed?.name, 'cdp_well');
+
+    await evalJs(`document.getElementById('btn-undo').click()`);
+    await sleep(300);
+    const stWellUndone = await waitIdle();
+    assert.equal(stWellUndone.blockCount, 0);
+    assert.equal(stWellUndone.zobrist, initialZobrist);
+
+    const tamperedSnap = structuredClone(exportedSnap);
+    tamperedSnap.world.blocks[0][3] = tamperedSnap.world.blocks[0][3] === 1 ? 2 : 1;
+    const tamperReject = srv.runtime.importSnapshot(tamperedSnap);
+    assert.equal(tamperReject.ok, false);
+    assert.equal(tamperReject.code, 'SNAPSHOT_CHECKSUM_MISMATCH');
+
+    const loadedNamed = await evalJs(`window.__PASSPORT_SANDBOX__.loadNamedSnapshot('cdp_well')`);
+    assert.equal(loadedNamed?.ok, true);
+    const stWellRestored = await waitIdle(stWell.blockCount);
+    assert.equal(stWellRestored.blockCount, stWell.blockCount);
+    assert.equal(stWellRestored.zobrist, stWell.zobrist);
+
+    await evalJs(`document.getElementById('btn-undo').click()`);
+    await sleep(300);
+    const stPostSnapUndo = await waitIdle();
+    assert.equal(stPostSnapUndo.blockCount, 0);
+    assert.equal(stPostSnapUndo.zobrist, initialZobrist);
 
     // Stage 6: Record one hard-negative BLOCK trace for Session 2 RLVR dataset
     const blocked = srv.runtime.executeRawOps(

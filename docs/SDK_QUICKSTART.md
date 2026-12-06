@@ -55,9 +55,11 @@ console.log(`Added ${diff.addedCount} blocks, entities:`, diff.entitiesAdded);
 const { glbBuffer, stats } = exportWorldToGlb(rt.world, { objectName: 'player_mansion' });
 console.log(`GLB ready: ${stats.triangles} tris, ${stats.bytes} bytes`);
 
-// 4. Tamper-proof portable snapshot (`wishsmith.passport_snapshot/1`) + verified import
+// 4. Tamper-proof portable snapshot (`wishsmith.passport_snapshot/1`) + verified import & named library
 const snapshot = rt.exportSnapshot(); // includes zobrist_hash + canonical_sha256
-const imp = rt.importSnapshot(snapshot); // DoubtKitGuard + SHA-256 verify + pre-import backup
+const savedSnap = rt.saveSnapshotFile('my_mansion'); // atomic write in saves/snapshots/my_mansion.json
+const listRes = rt.listSnapshotFiles();
+const restored = rt.loadSnapshotFile('my_mansion'); // SHA-256 + DoubtKitGuard + pre-import backup
 // Or compile any saved snapshot directly via CLI:
 // node ./bin/passport.mjs export --from-snapshot ./passport_snapshot.json --format glb --out ./world.glb
 

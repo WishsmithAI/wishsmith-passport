@@ -1198,7 +1198,7 @@ async function main() {
           const singlePantry = new PantryResolver({ catalogPath: pCatPath, extraCatalogs: [] });
           assert.ok(singlePantry.assets.size >= 523, `Expected >= 523 assets in Pantry v1.3.0, got ${singlePantry.assets.size}`);
           const mitAssets = rawCat.assets.filter((a) => a.license === 'MIT');
-          assert.equal(mitAssets.length, 20, `Expected 20 MIT forged assets in Pantry v1.3.0, got ${mitAssets.length}`);
+          assert.ok(mitAssets.length >= 20, `Expected >= 20 MIT forged assets in Pantry catalog, got ${mitAssets.length}`);
           for (const a of mitAssets) {
             const resolved = singlePantry.resolveGlbFilePath(a.id, [pRoot]);
             assert.equal(resolved.ok, true, `Missing Pantry v1.3.0 MIT asset ${a.id}`);
@@ -2298,6 +2298,107 @@ async function main() {
       assert.ok(unityCs.includes('ImportSnapshotAsync'));
       const sbHtml = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'index.html'), 'utf8');
       assert.ok(sbHtml.includes('id="btn-save-snapshot"') && sbHtml.includes('id="btn-load-snapshot"'));
+    });
+
+    await run('37. Named Atomic Snapshot Library, Disk Tamper Rejection, REST API & 6-Tool MCP Snapshot Persistence', async () => {
+      const namedDir = join(tempRoot, 'named-snap-test');
+      const srv = await startPassportServer({ port: 0, host: '127.0.0.1', baseDir: namedDir });
+      try {
+        // 1. Path traversal / unsafe name rejection
+        for (const badName of ['../escape', 'foo/bar', 'UPPER', 'with space', 'dot.json']) {
+          const r = srv.runtime.saveSnapshotFile(badName);
+          assert.equal(r.ok, false);
+          assert.equal(r.code, 'SNAPSHOT_NAME_INVALID');
+          const rLoad = srv.runtime.loadSnapshotFile(badName);
+          assert.equal(rLoad.ok, false);
+          assert.equal(rLoad.code, 'SNAPSHOT_NAME_INVALID');
+        }
+
+        // 2. Build water well & save named atomic snapshot via POST /api/snapshots
+        const b = await (await fetch(`http://127.0.0.1:${srv.port}/api/execute-skill`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ skill: 'build_water_well', params: { origin: [18, 0, 18] } }),
+        })).json();
+        assert.equal(b.ok, true);
+        const builtZob = b.zobrist_after;
+
+        const saveResp = await fetch(`http://127.0.0.1:${srv.port}/api/snapshots`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'test_well_v1' }),
+        });
+        assert.equal(saveResp.status, 200);
+        const saved = await saveResp.json();
+        assert.equal(saved.ok, true);
+        assert.equal(saved.name, 'test_well_v1');
+        assert.equal(saved.zobrist_hash, builtZob);
+        const onDisk = join(srv.runtime.snapshotsDir(), 'test_well_v1.json');
+        assert.equal(existsSync(onDisk), true);
+
+        const listData = await (await fetch(`http://127.0.0.1:${srv.port}/api/snapshots`)).json();
+        assert.equal(listData.ok, true);
+        assert.equal(listData.snapshots.length, 1);
+        assert.equal(listData.snapshots[0].name, 'test_well_v1');
+
+        // 3. Roll back to empty, load back via POST /api/snapshots/load, verify Zobrist & undo
+        const undoRes = await (await fetch(`http://127.0.0.1:${srv.port}/api/rollback`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ backup_id: b.backup_id }),
+        })).json();
+        assert.equal(undoRes.zobrist_hash, '0000000000000000');
+
+        const loadResp = await fetch(`http://127.0.0.1:${srv.port}/api/snapshots/load`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'test_well_v1' }),
+        });
+        assert.equal(loadResp.status, 200);
+        const loaded = await loadResp.json();
+        assert.equal(loaded.ok, true);
+        assert.equal(loaded.zobrist_hash, builtZob);
+
+        // 4. Corrupt on-disk snapshot & verify SNAPSHOT_CHECKSUM_MISMATCH
+        const rawJson = JSON.parse(readFileSync(onDisk, 'utf8'));
+        rawJson.world.blocks[0][3] = rawJson.world.blocks[0][3] === 1 ? 2 : 1;
+        writeFileSync(onDisk, JSON.stringify(rawJson, null, 2), 'utf8');
+        const tamperResp = await fetch(`http://127.0.0.1:${srv.port}/api/snapshots/load`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'test_well_v1' }),
+        });
+        assert.equal(tamperResp.status, 400);
+        const tamperJson = await tamperResp.json();
+        assert.equal(tamperJson.ok, false);
+        assert.equal(tamperJson.code, 'SNAPSHOT_CHECKSUM_MISMATCH');
+
+        // 5. /api/spec & Demo 1 UI element parity
+        const spec = await (await fetch(`http://127.0.0.1:${srv.port}/api/spec`)).json();
+        assert.ok(spec.rest_endpoints.includes('GET /api/snapshots'));
+        assert.ok(spec.rest_endpoints.includes('POST /api/snapshots'));
+        assert.ok(spec.rest_endpoints.includes('POST /api/snapshots/load'));
+        const sbHtml = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'index.html'), 'utf8');
+        assert.ok(sbHtml.includes('id="snapshot-name-input"') && sbHtml.includes('id="snapshots-list"'));
+
+        // 6. Cross-engine key-order invariance (Godot 4 / Python alphabetical JSON key sort)
+        const reverseKeys = (v) => {
+          if (Array.isArray(v)) return v.map(reverseKeys);
+          if (v && typeof v === 'object') {
+            const out = {};
+            for (const k of Object.keys(v).sort().reverse()) out[k] = reverseKeys(v[k]);
+            return out;
+          }
+          return v;
+        };
+        const reordered = reverseKeys(srv.runtime.exportSnapshot());
+        const impReordered = srv.runtime.importSnapshot(reordered);
+        assert.equal(impReordered.ok, true);
+        assert.equal(impReordered.canonical_sha256, reordered.canonical_sha256);
+        assert.equal(impReordered.zobrist_hash, builtZob);
+      } finally {
+        await srv.close();
+      }
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

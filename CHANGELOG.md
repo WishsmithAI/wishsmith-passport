@@ -1,5 +1,13 @@
 # Changelog
 
+## `v3.4.0` — Named Atomic Snapshot Library, 6-Tool MCP Snapshot Persistence & 10-Stage Godot 4 + CDP Proofs
+- **Named Atomic Snapshot Library (`src/protocol/passport_runtime.mjs`, `bin/passport-server.mjs`, `types/index.d.ts`):**
+  - Added `saveSnapshotFile`, `listSnapshotFiles`, and `loadSnapshotFile` (`saves/snapshots/<name>.json`) with strict `/^[a-z0-9_-]{1,48}$/` path-safety (`SNAPSHOT_NAME_INVALID`), atomic `.tmp` SHA-256 verify-before-rename, on-disk checksum + `DoubtKitGuard` verification on load, and REST endpoints `GET /api/snapshots`, `POST /api/snapshots`, `POST /api/snapshots/load`.
+- **Zero-New-Tool MCP Snapshot Persistence & 11-Check E2E (`bin/passport-mcp.mjs`, `test/e2e_mcp_full.mjs`):**
+  - Extended `passport_world_state` (`save_snapshot_name`, `list_snapshots`) and `passport_rollback` (`snapshot_name`) within the strict `6`-tool / `24 KB` cap and verified save/list/restore + path-traversal rejection (`11/11` checks).
+- **10-Stage Live Godot 4.4.1 WS E2E, Demo 1 Named Snapshot UI & CDP Stage 5c (`demos/voxel-sandbox/`, `test/e2e_demo1_cdp.mjs`, `test/e2e_godot4_ws.mjs`, `src/core/voxel_world.mjs`, `test/run_tests.mjs`):**
+  - Added recursive `canonicalJson()` key-sorted serialization in `VoxelWorld.canonicalStateSha256()` so Godot 4 `JSON.stringify` / Python dictionary key-sorting stays checksum-identical across engines, Named Snapshot save/list/load UI in Demo 1 (`#snapshot-name-input`, `#btn-save-named-snapshot`, `#snapshots-list`), live CDP Stage 5c round-trip + tamper proof (`0` JS/HTTP errors), 10-stage Godot 4.4.1 `import_snapshot` -> rollback E2E, and **Suite 37** (**`37/37` suites PASS**, exact `304 -> 304` zero trace leak).
+
 ## `v3.3.0` — Tamper-Proof Portable World Snapshots (`wishsmith.passport_snapshot/1`), Snapshot-to-GLB/OBJ CLI & 3-Engine Live Sync
 - **Portable Snapshot Runtime & Security Verification (`src/protocol/passport_runtime.mjs`, `types/index.d.ts`):**
   - Added `PassportRuntime.exportSnapshot()` and `PassportRuntime.importSnapshot()` implementing `wishsmith.passport_snapshot/1` with dual `canonical_sha256` (`SNAPSHOT_CHECKSUM_MISMATCH`) and `zobrist_hash` (`SNAPSHOT_ZOBRIST_MISMATCH`) tamper checks, `DoubtKitGuard` grounding verification (`DOUBT_KIT_BLOCKED` on floating geometry), mandatory pre-import SHA-256 atomic backup (`reason: 'pre_import'`), and live `snapshot_imported` event emission.

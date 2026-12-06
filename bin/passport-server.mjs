@@ -123,6 +123,7 @@ export async function startPassportServer(options = {}) {
             'GET /api/export-mtl',
             'GET /api/export-glb',
             'GET /api/snapshot',
+            'GET /api/snapshots',
             'GET /api/diff',
             'POST /api/prompt',
             'POST /api/preview-skill',
@@ -130,6 +131,8 @@ export async function startPassportServer(options = {}) {
             'POST /api/patch-blueprint',
             'POST /api/rollback',
             'POST /api/import-snapshot',
+            'POST /api/snapshots',
+            'POST /api/snapshots/load',
             'POST /api/save-skill',
             'POST /api/register-hook',
             'POST /api/race-telemetry',
@@ -308,6 +311,9 @@ export async function startPassportServer(options = {}) {
         }
         return sendJson(200, snap);
       }
+      if (req.method === 'GET' && cleanUrl === '/api/snapshots') {
+        return sendJson(200, runtime.listSnapshotFiles());
+      }
       if (req.method === 'POST' && cleanUrl === '/api/prompt') {
         const body = await readJsonBody(req);
         const result = await runtime.handlePrompt(body.prompt || '', {
@@ -383,6 +389,16 @@ export async function startPassportServer(options = {}) {
       if (req.method === 'POST' && cleanUrl === '/api/import-snapshot') {
         const body = await readJsonBody(req);
         const result = runtime.importSnapshot(body?.snapshot || body);
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/snapshots') {
+        const body = await readJsonBody(req);
+        const result = runtime.saveSnapshotFile(body?.name);
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/snapshots/load') {
+        const body = await readJsonBody(req);
+        const result = runtime.loadSnapshotFile(body?.name);
         return sendJson(result.ok ? 200 : 400, result);
       }
       if (req.method === 'POST' && cleanUrl === '/api/save-skill') {

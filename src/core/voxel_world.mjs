@@ -32,6 +32,22 @@ export const MATERIAL_BY_NAME = Object.fromEntries(
   Object.values(MATERIALS).map((m) => [m.name, m.id])
 );
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map((v) => canonicalJson(v === undefined ? null : v)).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    const parts = [];
+    for (const k of keys) {
+      if (value[k] === undefined) continue;
+      parts.push(`${JSON.stringify(k)}:${canonicalJson(value[k])}`);
+    }
+    return `{${parts.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 const MASK_64 = (1n << 64n) - 1n;
 
 function buildZobristTable() {
@@ -241,7 +257,7 @@ export class VoxelWorld {
   }
 
   canonicalStateSha256() {
-    return createHash('sha256').update(JSON.stringify(this.serialize())).digest('hex');
+    return createHash('sha256').update(canonicalJson(this.serialize())).digest('hex');
   }
 
   static deserialize(data) {
