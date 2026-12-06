@@ -50,3 +50,15 @@ Any mutating agent command (`execute_skill`, `patch_blueprint`, `build_mansion`)
 3. Passport writes verified `pre_agent` SHA-256 backup -> emits `build_started`, progressive `block_batch` packets, `entity_spawned` (Pantry CC0 `.glb` grounded at `y = 0`), and `build_completed`.
 4. Live follow-up edits call `patch_blueprint` on the same `blueprint_id` (computing exact minimal diff).
 5. Clicking **Undo Agent** emits `rollback` -> host/server restores the verified `pre_agent` snapshot and asserts `restored.zobrist_hash == pre_agent.zobrist_hash` (byte-identical restoration across all LAN peers).
+
+---
+
+## 5. Godot 4.4+ Adapter Parity & Live Headless E2E Verification
+
+- **Resilient Connection & Sync (`adapters/godot4/PassportClient.gd`):**
+  - Supports `@export var auto_reconnect: bool`, `reconnect_interval_sec`, and `PASSPORT_WS_URL` environment overrides inside both Godot 4.4.1 reference demos (`demos/godot4-voxel-sandbox`, `demos/godot4-kart-racer`).
+  - Exposes `preview_skill(skill, params)`, `execute_skill(skill, params)`, `patch_blueprint(blueprint_id, patch)`, `compose_village(theme)`, `request_state()` (`state_received` signal), `request_rollback(backup_id)`, and `save_skill(spec)` (`skill_saved` signal).
+  - Supports Dual-Loop real-time action games via `register_hook(hook)` + `send_telemetry(telemetry)` -> `race_strategy_received(strategy)` at zero main-thread frame blocking.
+- **Verified Live Headless Godot 4.4.1 WS Proofs:**
+  - `test/e2e_godot4_ws.mjs` (`npm run e2e:godot4-ws`): Launches real `Godot_v4.4.1` headless against a live `passport-server.mjs`, verifying 8 full stages (wireframe preview, 1,111-block mansion, live balcony + frog patch, `compose_village` across `enchanted_sanctuary`, `request_state()`, red panda spawn, and byte-identical rollback to Zobrist `0000000000000000`).
+  - `test/e2e_godot4_racer_ws.mjs` (`npm run e2e:godot4-racer-ws`): Launches real `Godot_v4.4.1` running `demos/godot4-kart-racer` against a live `passport-server.mjs`, verifying `register_hook` + `send_telemetry()` + live `race_strategy_received` updates (`apex_hug`) alongside sub-millisecond 60 Hz spline steering.

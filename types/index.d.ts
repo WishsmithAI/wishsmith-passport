@@ -348,6 +348,7 @@ export declare class PassportClient {
   executeSkill(skill: string, params?: Record<string, unknown>, opts?: { blueprint_id?: string; user_prompt?: string }): Promise<Record<string, unknown>>;
   patchBlueprint(blueprint_id: string, patch?: Record<string, unknown>, user_prompt?: string): Promise<Record<string, unknown>>;
   rollback(backup_id?: string): Promise<Record<string, unknown>>;
+  saveSkill(spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   getState(): Promise<Record<string, unknown>>;
   registerHook(hook: Record<string, unknown>): Promise<Record<string, unknown>>;
   coopRegister(agent_id: string, yard_bounds: { min: [number, number]; max: [number, number] }): Promise<Record<string, unknown>>;

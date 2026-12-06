@@ -45,7 +45,7 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
-   - **Community skills (`src/skills/community/*.json`):** `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock`, `build_tavern`, `build_clocktower`, `build_stable`, `build_pagoda`, `build_amphitheater`, `build_space_launchpad`, `build_observatory`, `build_library`, `build_market_stall`, `build_courtyard_fountain` (`30/30` built-in + community verified `100/100 PASS` through `DoubtKitGuard` in `36.99 ms`).
+   - **Community skills (`src/skills/community/*.json`):** `38` verified declarative community skills (`45/45` total built-in + community verified `100/100 PASS` through `DoubtKitGuard`), pairing all `17` Forge Batch 1 wildlife habitats (`build_reef_cove`, `build_woodland_lodge`, `build_owl_roost`, `build_spider_grotto`, `build_compost_garden`, `build_animal_sanctuary`, `build_dragon_roost`, `build_koi_pond`, `build_beehive_apiary`, `build_ice_igloo`, `build_castle_keep`, `build_windmill`, `build_lighthouse`, `build_observatory`, and more) with live WebSocket `save_skill` / `skill_saved` broadcast.
    - **Dry-Run Wire Preview & Critic Self-Repair:** `POST /api/preview-skill` (`ws: preview_skill`) validates any skill without mutating the world, and `PassportRuntime.handlePrompt` runs a Voyager 1-turn Critic self-repair loop whenever an external brain proposes a build rejected by `DoubtKitGuard`.
    - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`, gated cleanly by `ent.has_glb`).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
@@ -80,7 +80,7 @@ GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 # 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1 · /api/health · /api/spec)
 node ./bin/passport-server.mjs
 
-# 5. Run performance benchmark, regenerate the 176-trace RLVR corpus (155 PASS + 21 BLOCK), & build Pages site
+# 5. Run performance benchmark, regenerate the 278-trace RLVR corpus (257 PASS + 21 BLOCK), & build Pages site
 node ./scripts/bench_passport.mjs
 node ./scripts/generate_rlvr_traces.mjs
 node ./bin/passport-replay.mjs
@@ -138,7 +138,7 @@ When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_C
 | Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0023 ms / tick`** |
 | Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.58 ms`** |
 | Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.24 ms`** |
-| Layer 2 Compile + Doubt Kit Guard (`30 / 30` Voyager skills) | **`36.99 ms`** |
+| Layer 2 Compile + Doubt Kit Guard (`45 / 45` Voyager skills) | **`95.43 ms`** |
 | Layer 3 Local Spatial & Race Tactical Planner | **`0.0052 ms / call`** |
 
 ---

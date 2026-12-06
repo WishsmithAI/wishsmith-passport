@@ -208,6 +208,12 @@ namespace Wishsmith.Passport
             return SendJsonAsync($"{{\"type\":\"rollback\",\"backup_id\":\"{EscapeJson(backupId)}\"}}");
         }
 
+        public Task SaveSkillAsync(string specJson)
+        {
+            var body = string.IsNullOrWhiteSpace(specJson) ? "{}" : specJson;
+            return SendJsonAsync($"{{\"type\":\"save_skill\",\"spec\":{body}}}");
+        }
+
         private void OnDestroy()
         {
             _cts?.Cancel();

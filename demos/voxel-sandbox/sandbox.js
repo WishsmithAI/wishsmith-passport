@@ -1099,6 +1099,12 @@
         } else {
           setToast(msg.ok ? `Co-Op ${msg.agent_id || msg.action} OK` : `Co-Op blocked: ${msg.code || 'error'}`);
         }
+      } else if (msg.type === 'skill_saved') {
+        if (Array.isArray(msg.skills)) {
+          state.skills = msg.skills;
+          renderSkillsDrawer();
+        }
+        setToast(`New Voyager skill learned: ${msg.skill} (${state.skills.length} total)!`);
       } else if (msg.type === 'guard_blocked') {
         setToast(`Doubt Kit BLOCKED: ${msg.findings?.[0]?.code || 'unsafe build'}`);
       }

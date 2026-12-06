@@ -1,5 +1,14 @@
 # Changelog
 
+## `v2.9.0` — 60-Task RLVR Eval Benchmark, Live Voyager `save_skill` Broadcast & Synced Protocol Specs
+- **60-Task 4-Track RLVR Benchmark (`bin/passport-eval.mjs`, `bin/passport.mjs`, `.github/workflows/ci.yml`):**
+  - Expanded canonical evaluation harness from `50` to **`60` tasks** (`30 world_builder` incl. all 5 new Forge habitats & standalone `spawn_pantry_asset`, `6 village_composer` incl. `wildwood_frontier`, `16 arcade_dual_loop` covering `14` Arcade genres incl. `rhythm_beat`, `puzzle_sokoban`, `maze_adventure`, `fishing_pond`, and `8 safety_critic` rejections -> **`60/60` PASS, `100.0%` Pass@1, `0.9981` mean reward**).
+- **Live Voyager `save_skill` Broadcast & 3-Engine Adapter Parity (`bin/passport-server.mjs`, `src/protocol/passport_runtime.mjs`, `adapters/`, `demos/voxel-sandbox/sandbox.js`):**
+  - Added isolated `skillsDir` injection, WS `save_skill` handler, and real-time `skill_saved` broadcast across BOTH `POST /api/save-skill` and WebSocket connections so concurrent clients refresh their Skill Library live.
+  - Added `PassportClient.saveSkill(spec)` (`adapters/web/passport-client.mjs` + `types/index.d.ts`), `save_skill(spec)` / `skill_saved` (`adapters/godot4/PassportClient.gd` synced across both Godot 4.4.1 demos), `SaveSkillAsync(specJson)` (`adapters/unity/PassportClient.cs`), and live `skill_saved` toast/drawer sync in Demo 1.
+- **Synced Protocol Specifications, Showcase Site & Suite 32 (`docs/PASSPORT_PROTOCOL_V1.md`, `docs/GODOT4_PROTOCOL31_BRIDGE.md`, `scripts/build_site.mjs`, `test/run_tests.mjs`):**
+  - Updated protocol docs to reflect `45/45` skills, `5` themes, `/api/pantry` filtering, `save_skill`/`skill_saved` broadcasts, `60`-task eval, and Section 5 Godot 4.4.1 WS E2E parity; added **Suite 32** (**`32/32` suites PASS**, `278 -> 278` zero trace leak).
+
 ## `v2.8.0` — 45/45 Voyager Skills (All 17 Forge Animals Paired!), `wildwood_frontier` 5th Theme, Live Godot 4.4.1 Racer WS E2E & CLI `bench`/`site`
 - **45/45 Verified Voyager Spatial Skills (`src/skills/community/`, `demos/voxel-sandbox/`):**
   - Added 5 grounded Forge-animal habitat skills (`build_reef_cove` with octopus & penguin, `build_woodland_lodge` with deer & owl, `build_owl_roost` with owl & fox, `build_spider_grotto` with spider & earthworm, and `build_compost_garden` with earthworm, bee & chicken -> **`45/45` skills `100/100` DoubtKitGuard PASS** and uncompressed Godot 4 `.glb` verified).

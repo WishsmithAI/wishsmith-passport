@@ -16,6 +16,7 @@ signal guard_blocked(findings: Array)
 signal preview_received(result: Dictionary)
 signal coop_result_received(result: Dictionary)
 signal state_received(state: Dictionary)
+signal skill_saved(info: Dictionary)
 
 @export var ws_url: String = "ws://127.0.0.1:47812/"
 @export var auto_connect: bool = false
@@ -94,6 +95,8 @@ func _handle_packet(raw: String) -> void:
 			coop_result_received.emit(msg)
 		"state":
 			state_received.emit(msg.get("state", msg))
+		"skill_saved":
+			skill_saved.emit(msg)
 
 func preview_skill(skill: String, params: Dictionary = {}) -> void:
 	_send_json({
@@ -152,6 +155,12 @@ func compose_village(theme: String = "cozy_meadow") -> void:
 func request_state() -> void:
 	_send_json({
 		"type": "get_state",
+	})
+
+func save_skill(spec: Dictionary) -> void:
+	_send_json({
+		"type": "save_skill",
+		"spec": spec,
 	})
 
 func send_prompt(prompt_text: String, player_pos: Vector3, look_dir: Vector3) -> void:

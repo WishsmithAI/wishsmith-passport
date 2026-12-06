@@ -60,9 +60,14 @@ export async function startPassportServer(options = {}) {
     baseDir: options.baseDir ? resolve(options.baseDir) : ROOT,
     demoDir: options.demoDir ? resolve(options.demoDir) : join(ROOT, 'demos', 'voxel-sandbox'),
     brain: options.brain ?? 'auto',
+    skillsDir: options.skillsDir || null,
   };
 
-  const runtime = new PassportRuntime({ baseDir: cfg.baseDir, brainMode: cfg.brain });
+  const runtime = new PassportRuntime({
+    baseDir: cfg.baseDir,
+    brainMode: cfg.brain,
+    skillsDir: cfg.skillsDir,
+  });
   const pantryRoots = [process.env.PASSPORT_PANTRY_ROOT, process.env.PASSPORT_FORGE_ROOT]
     .filter(Boolean)
     .flatMap((v) => String(v).split(/[;,]/))
@@ -70,6 +75,7 @@ export async function startPassportServer(options = {}) {
     .filter((s) => Boolean(s) && existsSync(resolve(s)))
     .map((s) => resolve(s));
   const startedAt = Date.now();
+  let wsHub = null;
 
   const server = createServer(async (req, res) => {
     const cleanUrl = (req.url || '/').split('?')[0].split('#')[0];
@@ -145,6 +151,8 @@ export async function startPassportServer(options = {}) {
             'coop_undo',
             'coop_list',
             'compose_village',
+            'save_skill',
+            'skill_saved',
           ],
           guard_codes: [
             'DK-NAN-01',
@@ -354,6 +362,15 @@ export async function startPassportServer(options = {}) {
       if (req.method === 'POST' && cleanUrl === '/api/save-skill') {
         const body = await readJsonBody(req);
         const result = runtime.skills.saveCommunitySkill(body);
+        if (result.ok && wsHub) {
+          wsHub.broadcast({
+            type: 'skill_saved',
+            skill: result.name,
+            doubt_kit_score: result.doubt_kit_score,
+            block_count: result.block_count,
+            skills: runtime.skills.listSkills(),
+          });
+        }
         return sendJson(result.ok ? 200 : 400, result);
       }
       if (req.method === 'POST' && cleanUrl === '/api/register-hook') {
@@ -391,7 +408,7 @@ export async function startPassportServer(options = {}) {
     res.end(readFileSync(filePath));
   });
 
-  const wsHub = attachWebSocketServer(server, {
+  wsHub = attachWebSocketServer(server, {
     onConnection(socket) {
       wsHub.sendJson(socket, {
         type: 'hello',
@@ -468,6 +485,19 @@ export async function startPassportServer(options = {}) {
         } else if (msg.type === 'rollback') {
           const result = runtime.rollback(msg.backup_id || 'latest');
           wsHub.sendJson(socket, { type: 'rollback_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'save_skill') {
+          const spec = msg.spec || msg.skill_spec || msg;
+          const result = runtime.skills.saveCommunitySkill(spec);
+          wsHub.sendJson(socket, { type: 'save_skill_result', request_id: msg.request_id || null, ...result });
+          if (result.ok) {
+            wsHub.broadcast({
+              type: 'skill_saved',
+              skill: result.name,
+              doubt_kit_score: result.doubt_kit_score,
+              block_count: result.block_count,
+              skills: runtime.skills.listSkills(),
+            });
+          }
         } else if (msg.type === 'get_state') {
           wsHub.sendJson(socket, { type: 'state', request_id: msg.request_id || null, state: runtime.getState() });
         } else if (msg.type === 'player_update') {

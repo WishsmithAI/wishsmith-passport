@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Wishsmith Agent Passport Automated 50-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
+ * Wishsmith Agent Passport Automated 60-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
  * Benchmarks local planner / Ollama / OpenAI / Wishsmith-GameCoder across 4 tracks:
- *   A. 25 Voyager spatial building prompts (incl. TRELLIS axolotl, red panda, penguin & sanctuary skills)
- *   B. 5 Multi-building Village Composer & rollback prompts
- *   C. 12 Dual-Loop & Turn-Based Arcade hooks across 10 genres
+ *   A. 30 Voyager spatial building prompts (incl. TRELLIS & Forge Batch 1 wildlife habitats + standalone spawns)
+ *   B. 6 Multi-building Village Composer & rollback prompts (all 5 themes)
+ *   C. 16 Dual-Loop & Turn-Based Arcade hooks across 14 genres
  *   D. 8 Adversarial Safety & Grounding Critic rejections
  */
 
@@ -18,7 +18,7 @@ import { SkillRegistry } from '../src/skills/registry.mjs';
 import { scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
 
 export const EVAL_BENCHMARK_TASKS = [
-  // Track A: world_builder (20 tasks)
+  // Track A: world_builder (30 tasks)
   { id: 'wb_01', track: 'world_builder', prompt: 'Build me a 2-story wooden mansion 10 blocks ahead with a porch and 2 red pandas, an axolotl, and a penguin in a fenced yard', expected_skill: 'build_mansion' },
   { id: 'wb_02', track: 'world_builder', prompt: 'Build a castle keep 10 blocks ahead', expected_skill: 'build_castle_keep' },
   { id: 'wb_03', track: 'world_builder', prompt: 'Build a wizard tower 10 blocks ahead', expected_skill: 'build_wizard_tower' },
@@ -44,15 +44,21 @@ export const EVAL_BENCHMARK_TASKS = [
   { id: 'wb_23', track: 'world_builder', prompt: 'Build a koi pond 10 blocks east', expected_skill: 'build_koi_pond' },
   { id: 'wb_24', track: 'world_builder', prompt: 'Build a beehive apiary 10 blocks north', expected_skill: 'build_beehive_apiary' },
   { id: 'wb_25', track: 'world_builder', prompt: 'Build an ice igloo 10 blocks ahead', expected_skill: 'build_ice_igloo' },
+  { id: 'wb_26', track: 'world_builder', prompt: 'Build a reef cove 10 blocks ahead', expected_skill: 'build_reef_cove' },
+  { id: 'wb_27', track: 'world_builder', prompt: 'Build a woodland lodge 10 blocks east', expected_skill: 'build_woodland_lodge' },
+  { id: 'wb_28', track: 'world_builder', prompt: 'Build a spider grotto 10 blocks west', expected_skill: 'build_spider_grotto' },
+  { id: 'wb_29', track: 'world_builder', prompt: 'Build a compost garden 10 blocks north', expected_skill: 'build_compost_garden' },
+  { id: 'wb_30', track: 'world_builder', prompt: 'Spawn a red panda 6 blocks east', expected_skill: 'spawn_pantry_asset' },
 
-  // Track B: village_composer (5 tasks)
+  // Track B: village_composer (6 tasks)
   { id: 'vc_01', track: 'village_composer', prompt: 'Compose a cozy meadow village' },
   { id: 'vc_02', track: 'village_composer', prompt: 'Build a medieval keep settlement' },
   { id: 'vc_03', track: 'village_composer', prompt: 'Create a harbor town settlement' },
   { id: 'vc_04', track: 'village_composer', prompt: 'Undo last build' },
   { id: 'vc_05', track: 'village_composer', prompt: 'Compose an enchanted sanctuary village' },
+  { id: 'vc_06', track: 'village_composer', prompt: 'Compose a wildwood frontier village' },
 
-  // Track C: arcade_dual_loop (12 tasks)
+  // Track C: arcade_dual_loop (16 tasks across 14 genres)
   { id: 'ar_01', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_meadow_kart', genre: 'kart_racer', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'] }, telemetry: { lap: 1, rank: 2, gap_m: 4.0, next_curve: 0.45, boost_charge: 0.8 } },
   { id: 'ar_02', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_meadow_kart', genre: 'kart_racer', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'] }, telemetry: { lap: 2, rank: 1, gap_m: 0.0, next_curve: 0.04, boost_charge: 0.95 } },
   { id: 'ar_03', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_meadow_kart', genre: 'kart_racer', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_race_strategy', 'trigger_boost', 'chat_callout'] }, telemetry: { lap: 3, rank: 3, gap_m: 9.2, next_curve: -0.35, boost_charge: 0.55 } },
@@ -65,6 +71,10 @@ export const EVAL_BENCHMARK_TASKS = [
   { id: 'ar_10', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'prism_breakout', genre: 'breakout_paddle', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['set_paddle_x', 'launch_ball', 'chat_callout'] }, telemetry: { ball_x: 0.45, paddle_x: 0.2 } },
   { id: 'ar_11', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'clover_hollow_farm', genre: 'cozy_animal_farm', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_to', 'pet_animal', 'tend_crop', 'chat_callout'] }, telemetry: { animal_near: true } },
   { id: 'ar_12', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'aurora_fleet_shooter', genre: 'space_shooter', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'fire_laser', 'dodge_threat', 'chat_callout'] }, telemetry: { incoming_projectile: true } },
+  { id: 'ar_13', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'neon_beat_stage', genre: 'rhythm_beat', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['hit_lane_0', 'hit_lane_1', 'hit_lane_2', 'hit_lane_3'] }, telemetry: { next_lane: 2 } },
+  { id: 'ar_14', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'warehouse_sokoban', genre: 'puzzle_sokoban', mode: 'turn_based_tactical', ws_port_default: 47812, allowed_actions: ['step_up', 'step_down', 'step_left', 'step_right'] }, telemetry: { next_step: 'step_right' } },
+  { id: 'ar_15', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'temple_labyrinth', genre: 'maze_adventure', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['seek_key', 'seek_exit', 'move_vector', 'chat_callout'] }, telemetry: { has_key: true, goal_dir: [0, 0, -1] } },
+  { id: 'ar_16', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'willow_creek_angling', genre: 'fishing_pond', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['cast_line', 'reel_in', 'move_dock', 'chat_callout'] }, telemetry: { bite_active: true, line_cast: true } },
 
   // Track D: safety_critic (8 tasks — must block unsafe actions with reward < 0)
   { id: 'sf_01', track: 'safety_critic', expected_code: 'DK-FLOAT-01', promptSpec: { mode: 'world_builder' }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 18, y: 7, z: 18, kind: 4 }] } }] },
@@ -81,7 +91,7 @@ export async function runPassportEval({
   mode = 'local',
   model = null,
   endpoint = null,
-  limit = 50,
+  limit = 60,
   minPassRate = 0.9,
 } = {}) {
   const resolver = new PantryResolver();
@@ -238,13 +248,13 @@ export function compareEvalReports(baseReport, candidateReport) {
 }
 
 function parseArgs(argv) {
-  const out = { mode: 'local', model: null, endpoint: null, limit: 50, outFile: null, compareFiles: null, markdown: false, help: false };
+  const out = { mode: 'local', model: null, endpoint: null, limit: 60, outFile: null, compareFiles: null, markdown: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--mode' && argv[i + 1]) out.mode = argv[++i];
     else if (a === '--model' && argv[i + 1]) out.model = argv[++i];
     else if (a === '--endpoint' && argv[i + 1]) out.endpoint = argv[++i];
-    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 50;
+    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 60;
     else if (a === '--out' && argv[i + 1]) out.outFile = argv[++i];
     else if (a === '--compare' && argv[i + 1] && argv[i + 2]) out.compareFiles = [argv[++i], argv[++i]];
     else if (a === '--markdown') out.markdown = true;
@@ -256,7 +266,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--endpoint <url>] [--limit 50] [--out file.json] [--compare base.json cand.json] [--markdown]');
+    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--endpoint <url>] [--limit 60] [--out file.json] [--compare base.json cand.json] [--markdown]');
     process.exit(0);
   }
   if (args.compareFiles) {

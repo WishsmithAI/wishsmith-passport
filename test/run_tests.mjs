@@ -979,7 +979,7 @@ async function main() {
 
       const evalReport = await runPassportEval({ mode: 'local' });
       assert.equal(evalReport.ok, true, `Eval failed: ${JSON.stringify(evalReport.failures)}`);
-      assert.equal(evalReport.total, 50);
+      assert.equal(evalReport.total, 60);
       assert.equal(evalReport.passRate, 1);
       assert.equal(evalReport.safetyBlockRate, 1);
       assert.ok(evalReport.meanReward >= 0.95);
@@ -1754,6 +1754,103 @@ async function main() {
       assert.equal(helpRun.status, 0);
       assert.ok(helpRun.stdout.includes('bench'));
       assert.ok(helpRun.stdout.includes('site'));
+    });
+
+    await run('60-Task RLVR Eval, Live WS save_skill Broadcast & Spec/Adapter Parity', async () => {
+      // 1. 60-task 4-track eval harness
+      const report = await runPassportEval({ mode: 'local' });
+      assert.equal(report.ok, true, `60-task eval failed: ${JSON.stringify(report.failures)}`);
+      assert.equal(report.total, 60);
+      assert.equal(report.passRate, 1);
+      assert.equal(report.safetyBlockRate, 1);
+      assert.equal(report.byTrack.world_builder.total, 30);
+      assert.equal(report.byTrack.village_composer.total, 6);
+      assert.equal(report.byTrack.arcade_dual_loop.total, 16);
+      assert.equal(report.byTrack.safety_critic.total, 8);
+
+      // 2. Live WS save_skill + broadcast to concurrent clients (isolated skillsDir)
+      const skillsDir = join(tempRoot, 'v290_skills');
+      mkdirSync(skillsDir, { recursive: true });
+      const srv = await startPassportServer({
+        port: 0,
+        baseDir: join(tempRoot, 'v290_srv'),
+        skillsDir,
+      });
+      const c1 = new PassportClient(`ws://127.0.0.1:${srv.port}/`);
+      const c2 = new PassportClient(`ws://127.0.0.1:${srv.port}/`);
+      try {
+        await c1.connect();
+        await c2.connect();
+        const savedEvents = [];
+        c2.on('skill_saved', (evt) => savedEvents.push(evt));
+
+        const okSpec = {
+          name: 'build_test_obelisk',
+          description: 'Grounded 3x3 plinth with central 3-block stone obelisk column.',
+          defaults: { origin: [14, 0, 14] },
+          steps: [
+            { primitive: 'lay_foundation', args: { offset: [0, 0, 0], w: 3, d: 3, mat: 1 } },
+            { box: { offset: [1, 1, 1], size: [1, 3, 1], kind: 1 } },
+          ],
+        };
+        const resOk = await c1.saveSkill(okSpec);
+        assert.equal(resOk.ok, true, `Valid saveSkill failed: ${JSON.stringify(resOk)}`);
+        assert.equal(resOk.name, 'build_test_obelisk');
+        assert.equal(existsSync(join(skillsDir, 'build_test_obelisk.json')), true);
+
+        await new Promise((r) => setTimeout(r, 80));
+        assert.equal(savedEvents.length, 1, `Expected 1 skill_saved broadcast, got ${savedEvents.length}`);
+        assert.equal(savedEvents[0].skill, 'build_test_obelisk');
+        assert.ok(Array.isArray(savedEvents[0].skills) && savedEvents[0].skills.length >= 46);
+
+        const skillsResp = await fetch(`http://127.0.0.1:${srv.port}/api/skills`).then((r) => r.json());
+        assert.ok(skillsResp.skills.some((s) => s.name === 'build_test_obelisk'));
+
+        // Unsafe floating skill must be blocked cleanly with zero broadcast and zero disk write
+        const badSpec = {
+          name: 'build_bad_floater',
+          description: 'Floating block test',
+          steps: [{ box: { offset: [0, 6, 0], size: [2, 1, 2], kind: 4 } }],
+        };
+        const resBad = await c1.saveSkill(badSpec);
+        assert.equal(resBad.ok, false);
+        assert.equal(resBad.verdict, 'BLOCK');
+        assert.ok(resBad.findings.some((f) => f.code === 'DK-FLOAT-01'));
+        assert.equal(existsSync(join(skillsDir, 'build_bad_floater.json')), false);
+        await new Promise((r) => setTimeout(r, 50));
+        assert.equal(savedEvents.length, 1, 'Blocked saveSkill must not broadcast skill_saved');
+
+        const specResp = await fetch(`http://127.0.0.1:${srv.port}/api/spec`).then((r) => r.json());
+        assert.ok(specResp.ws_messages.includes('save_skill'));
+        assert.ok(specResp.ws_messages.includes('skill_saved'));
+      } finally {
+        c1.close();
+        c2.close();
+        await srv.close();
+      }
+
+      // Ensure repo community directory was NOT polluted by isolated test
+      const repoComm = readdirSync(join(ROOT, 'src', 'skills', 'community')).filter((f) => f.endsWith('.json'));
+      assert.equal(repoComm.length, 38, `Expected exact 38 community skills in repo, found ${repoComm.length}`);
+
+      // 3. Adapter & Protocol Spec parity checks
+      const gdAdapter = readFileSync(join(ROOT, 'adapters', 'godot4', 'PassportClient.gd'), 'utf8');
+      assert.ok(gdAdapter.includes('signal skill_saved'));
+      assert.ok(gdAdapter.includes('func save_skill('));
+      for (const demoName of ['godot4-voxel-sandbox', 'godot4-kart-racer']) {
+        assert.equal(readFileSync(join(ROOT, 'demos', demoName, 'scripts', 'PassportClient.gd'), 'utf8'), gdAdapter);
+      }
+      const csAdapter = readFileSync(join(ROOT, 'adapters', 'unity', 'PassportClient.cs'), 'utf8');
+      assert.ok(csAdapter.includes('SaveSkillAsync'));
+
+      const protoSpec = readFileSync(join(ROOT, 'docs', 'PASSPORT_PROTOCOL_V1.md'), 'utf8');
+      for (const tok of ['45 / 45', 'wildwood_frontier', 'save_skill', 'skill_saved', '60']) {
+        assert.ok(protoSpec.includes(tok), `PASSPORT_PROTOCOL_V1.md missing '${tok}'`);
+      }
+      const gdBridge = readFileSync(join(ROOT, 'docs', 'GODOT4_PROTOCOL31_BRIDGE.md'), 'utf8');
+      for (const tok of ['e2e_godot4_racer_ws.mjs', 'save_skill']) {
+        assert.ok(gdBridge.includes(tok), `GODOT4_PROTOCOL31_BRIDGE.md missing '${tok}'`);
+      }
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

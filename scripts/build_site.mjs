@@ -166,7 +166,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v${PKG_VERSION} · 40 VOYAGER SKILLS · 4 VILLAGE THEMES · 523/523 PANTRY v1.3.0 (CC0+MIT WEBP GLB) · 50-TASK EVAL &amp; --compare · GODOT 4.4.1 &amp; WEBGL</div>
+    <div class="ver-pill">v${PKG_VERSION} · ${builtinSkills.length + communitySkills.length} VOYAGER SKILLS · 5 VILLAGE THEMES · 523/523 PANTRY v1.3.0 (CC0+MIT WEBP GLB) · 60-TASK EVAL &amp; --compare · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -188,7 +188,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_forged_mit_animals.png" alt="Live Forged MIT WebP PBR Animals" /><strong>6. MIT Forge Batch 1 (WebP PBR .glb)</strong><span>Live 512x512 Cycles-baked UV WebP cows, koala, axolotl, red panda, baby dragon &amp; rain frog.</span></div>
       <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>7. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
       <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>8. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
-      <div class="card"><img src="./images/demo1_enchanted_sanctuary.png" alt="4-Plot Enchanted Sanctuary Village" /><strong>9. Enchanted Sanctuary (40 Skills)</strong><span>Animal Sanctuary, Dragon Roost, Koi Pond &amp; Bee Apiary with exact AABB wireframes &amp; World Diff.</span></div>
+      <div class="card"><img src="./images/demo1_enchanted_sanctuary.png" alt="4-Plot Enchanted Sanctuary Village" /><strong>9. Enchanted Sanctuary &amp; Wildwood (${builtinSkills.length + communitySkills.length} Skills)</strong><span>Animal Sanctuary, Dragon Roost, Koi Pond &amp; Bee Apiary plus Wildwood Frontier Forge habitats.</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>
@@ -197,7 +197,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo2_02_mid_race_drift.png" alt="Kart Drift" /><strong>WebGL Kart Racer — Mid-Race</strong><span>0.0023 ms 4-kart reflex steering + dynamic AI tactical lines.</span></div>
       <div class="card"><img src="./images/demo2_03_tactical_overtake.png" alt="Kart Tactical Overtake" /><strong>WebGL Kart Racer — Tactical Overtake</strong><span>Async Layer 3 inside-apex overtake &amp; boost decision without stalling 60 FPS.</span></div>
       <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 8-Stage Live WS</strong><span>Preview + 1,111 blocks + Enchanted Sanctuary + request_state() + red panda -&gt; 0000000000000000.</span></div>
-      <div class="card"><img src="./images/demo2_godot4_contact.png" alt="Godot 4 Demo 2" /><strong>Godot 4.4.1 Demo 2 (FLOAT_CHECK ok)</strong><span>72-segment spline track + 60 Hz reflex + 2 Hz send_telemetry() + register_hook() + autopilot.</span></div>
+      <div class="card"><img src="./images/demo2_godot4_contact.png" alt="Godot 4 Demo 2" /><strong>Godot 4.4.1 Demo 2 + Live Headless WS</strong><span>72-segment spline track · 0.09 ms reflex + 4 live WS tactical updates (<code>e2e_godot4_racer_ws.mjs</code>).</span></div>
     </div>
 
     <h2>${builtinSkills.length + communitySkills.length} Verified Voyager Executable Spatial Skills (100/100 DoubtKitGuard PASS)</h2>
@@ -221,7 +221,7 @@ export function buildSite() {
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>
         <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 5 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>, <code>enchanted_sanctuary</code>, <code>wildwood_frontier</code>) with atomic rollback</strong></td></tr>
         <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + GRPO Reward Oracle + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
-        <tr><td>50-Task RLVR Model Evaluation Benchmark (4 Tracks)</td><td><strong><code>wishsmith-passport eval</code> (50 / 50 PASS · side-by-side <code>--compare</code> across Voyager, Village Composer, Arcade &amp; Safety Critic)</strong></td></tr>
+        <tr><td>60-Task RLVR Model Evaluation Benchmark (4 Tracks)</td><td><strong><code>wishsmith-passport eval</code> (60 / 60 PASS · 30 Voyager, 6 Villages, 16 Arcade across 14 genres, 8 Safety Critic)</strong></td></tr>
       </tbody>
     </table>
 

@@ -44,7 +44,7 @@ Commands:
   doctor   [--dir <dir>] [--strict]     Validate hooks, adapters & Godot 4 GLBs
   export   (--skill S | --theme T)      Export Voyager skill/settlement to .GLB or .OBJ
   rlvr     (--format all | --verify-all) Compile Unsloth SFT/DPO/GRPO datasets
-  eval     [--mode local|ollama]        Run 50-task RLVR model eval & --compare
+  eval     [--mode local|ollama]        Run 60-task RLVR model eval & --compare
   replay   [--in traces.jsonl]          Audit & deterministically replay RLVR traces
   bench                                 Run Layer 1-3 latency benchmark suite
   site                                  Build zero-CDN GitHub Pages showcase in site/

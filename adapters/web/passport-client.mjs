@@ -109,6 +109,10 @@ export class PassportClient {
     return this._request({ type: 'rollback', backup_id });
   }
 
+  saveSkill(spec) {
+    return this._request({ type: 'save_skill', spec });
+  }
+
   getState() {
     return this._request({ type: 'get_state' });
   }
