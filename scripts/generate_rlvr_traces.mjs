@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * RLVR Trajectory Factory (wishsmith.passport_trace/1)
- * Generates a balanced, deterministic 60+ trace corpus for Session 2's Wishsmith-GameCoder
- * SFT/DPO/GRPO pipeline & Mistake Museum:
- *   - 25+ positive world_builder PASS traces across all 15 Voyager skills + rollbacks
- *   - 15+ hard-negative world_builder BLOCK traces covering all Doubt Kit guard rules
- *   - 20+ dual_loop_realtime / turn_based_tactical traces across all 7 Arcade genres
+ * Generates a balanced, deterministic trace corpus for Session 2's Wishsmith-GameCoder
+ * SFT/DPO/GRPO pipeline & Mistake Museum across:
+ *   - 40 Voyager spatial skills, 4 settlement themes, directional cues & standalone asset spawns + rollbacks
+ *   - Hard-negative world_builder BLOCK traces covering all Doubt Kit guard rules
+ *   - Dual-loop & turn-based tactical trajectories across all 20 Arcade genres
  */
 
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -64,6 +64,19 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       'Build a koi pond 10 blocks ahead',
       'Build a beehive apiary 10 blocks ahead',
       'Build an ice igloo 10 blocks ahead',
+      'Build a koi pond 10 blocks east',
+      'Build a dragon roost 10 blocks west',
+      'Build a beehive apiary 10 blocks north',
+      'Build a garden gazebo 8 blocks to the right',
+      'Build a market stall 8 blocks to the left',
+      'Build a water well 8 blocks behind me',
+      'Spawn a red panda 6 blocks east',
+      'Place a capybara 5 blocks north',
+      'Drop a baby dragon 5 blocks west',
+      'Spawn an axolotl 5 blocks ahead',
+      'Place a penguin 6 blocks to the left',
+      'Drop an oak tree 6 blocks west',
+      'Place a lantern 4 blocks ahead',
       'Build a 1-story wooden mansion 12 blocks ahead with 2 horses, 2 llamas, a pig, and a zebra in a fenced yard',
     ];
 
@@ -71,9 +84,9 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       const prompt = worldPrompts[i];
       if (!prompt.startsWith('Make the roof')) {
         rt.rollback('latest');
-        while (rt.world.blockCount() > 0) {
+        while (rt.world.blockCount() > 0 || rt.world.entities.size > 0) {
           const rb = rt.rollback('latest');
-          if (!rb.ok || rt.world.blockCount() === 0) break;
+          if (!rb.ok || (rt.world.blockCount() === 0 && rt.world.entities.size === 0)) break;
         }
       }
       await rt.handlePrompt(prompt, { playerPos: [32, 0, 44], lookDir: [0, 0, -1] });

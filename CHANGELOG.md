@@ -1,5 +1,16 @@
 # Changelog
 
+## `v2.6.0` — Zero-Leak Test Isolation, Enriched Directional/Spawner RLVR Drop, Demo 1 Blueprint & Diff Tab, & Godot 4.4.1 Racer Parity
+- **Zero-Leak Test Isolation & Enriched RLVR Corpus (`test/run_tests.mjs`, `scripts/generate_rlvr_traces.mjs`):**
+  - Fixed 4 `startPassportServer()` calls in `test/run_tests.mjs` (`srv_obj`, `srv_glb`, `srv_village`, `srv_diff`) to use isolated `baseDir` folders so `npm test` causes **0** trace leaks into `traces/passport_traces.jsonl` (`258 -> 258`).
+  - Expanded `scripts/generate_rlvr_traces.mjs` with cardinal/relative directional builds (`east`, `west`, `north`, `to the right`, `to the left`, `behind me`) and standalone `spawn_pantry_asset` prompts (`258` canonical traces -> `237` ChatML SFT, `21` DPO, `211` GRPO; `0` replay/schema errors) and dropped `_v260` JSONL files to Session 2.
+- **Demo 1 World & Blueprint Inspector Tab (`demos/voxel-sandbox/index.html`, `demos/voxel-sandbox/sandbox.js`):**
+  - Added 3rd drawer tab (`#tab-world` -> **Skills | Pantry | World**) displaying live Zobrist hash, block/entity counts, live `GET /api/diff` breakdown (`#world-diff-box`, **Refresh Diff**, **Undo Backup**), and active `blueprint_id` cards with 1-click quick-patch buttons (**`+ Roof`**, **`+ Balcony`**, **`+ Frog`**) wired to `patchBlueprint()`.
+- **Native Godot 4.4.1 Dual-Loop Racer Parity (`demos/godot4-kart-racer/scripts/main.gd`):**
+  - Connected `passport_connected`, `passport_disconnected`, and `race_strategy_received`, added `PASSPORT_WS_URL` auto-connect with `register_hook()`, `2 Hz` `send_telemetry()` across AI karts, `boost_now` acceleration bursts, lap counting, autopilot mode (`KEY_T`), manual grid reset (`KEY_R`), boost (`KEY_B`), connect (`KEY_C`), and live banter/telemetry HUD.
+- **Suite 29 & Chrome/Godot 4 Proofs (`test/run_tests.mjs`, `test/e2e_demo1_cdp.mjs`):**
+  - Verified **`29/29` suites PASS**, **`50/50` eval PASS (`100.0%`)**, all 6 Chrome CDP proofs (incl. `#tab-world` & `#tab-pantry`), 8-stage Godot 4.4.1 WS E2E, and Web/Godot 4.4.1 `FLOAT_CHECK ok` visual checks (`0` cleanliness hits).
+
 ## `v2.5.0` — Live Pantry & Forge Quick-Spawner UI, Standalone Asset Spawn Planning, Godot 4 Demo Full Parity & `.d.ts` Bidirectional Gate
 - **Demo 1 Live Pantry & Forge Quick-Spawner Drawer (`demos/voxel-sandbox/index.html`, `demos/voxel-sandbox/sandbox.js`):**
   - Added a **Skills | Pantry** tabbed drawer (`#tab-skills`, `#tab-pantry`) with license/category pills (`All`, `MIT Forge`, `Animals`), live search (`#pantry-filter` wired to `GET /api/pantry` in live mode and built-in `21` assets offline), MIT/CC0 badges, and **1-click grounded (`y=0`) spawning** in front of the player via `spawn_pantry_asset` with atomic SHA-256 backup + Undo support (`window.__PASSPORT_SANDBOX__.spawnPantryAsset` / `searchPantry`).

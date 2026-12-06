@@ -29,6 +29,13 @@
   const pantryFilterAll = document.getElementById('pantry-filter-all');
   const pantryFilterMit = document.getElementById('pantry-filter-mit');
   const pantryFilterAnimals = document.getElementById('pantry-filter-animals');
+  const tabWorld = document.getElementById('tab-world');
+  const paneWorld = document.getElementById('pane-world');
+  const worldSummary = document.getElementById('world-summary');
+  const worldDiffBox = document.getElementById('world-diff-box');
+  const btnRefreshDiff = document.getElementById('btn-refresh-diff');
+  const btnWorldUndo = document.getElementById('btn-world-undo');
+  const blueprintsList = document.getElementById('blueprints-list');
 
   const MATERIAL_COLORS = {
     1: [0.55, 0.60, 0.68], // stone
@@ -151,6 +158,7 @@
     const aCount = state.entities.length;
     const shortBackup = state.backupId === 'none' ? 'none' : state.backupId.slice(-10);
     hudStats.textContent = `Zobrist: ${state.zobrist} | Blocks: ${bCount} | Animals: ${aCount} | Backup: ${shortBackup} | ${state.fps} FPS`;
+    renderWorldDrawer({ fetchDiff: false });
   }
 
   function renderSkillsDrawer() {
@@ -212,6 +220,76 @@
       pantryList.appendChild(div);
     }
     if (tabPantry) tabPantry.textContent = `Pantry (${state.pantryTotal})`;
+  }
+
+  function patchBlueprint(blueprintId, patch = {}, userPrompt = '') {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        type: 'patch_blueprint',
+        blueprint_id: blueprintId,
+        patch,
+        user_prompt: userPrompt,
+      }));
+      setToast(`Patching ${blueprintId}...`);
+      return { ok: true, blueprint_id: blueprintId, patch };
+    }
+    localFallbackBuild(userPrompt || 'Make the roof taller, add a second-floor balcony facing me, and add a rain frog by the porch');
+    return { ok: true, blueprint_id: blueprintId, patch, offline: true };
+  }
+
+  async function renderWorldDrawer({ fetchDiff = false } = {}) {
+    if (tabWorld) tabWorld.textContent = `World (${state.blueprints.length})`;
+    if (worldSummary) {
+      const shortBackup = state.backupId === 'none' ? 'none' : state.backupId.slice(-12);
+      worldSummary.textContent = `Zobrist: ${state.zobrist} · Blocks: ${state.blocks.size} · Entities: ${state.entities.length} · Backup: ${shortBackup}`;
+    }
+    if (blueprintsList) {
+      blueprintsList.innerHTML = '';
+      if (state.blueprints.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'skill-row';
+        empty.textContent = 'No active blueprints yet — build a mansion or spatial skill!';
+        blueprintsList.appendChild(empty);
+      } else {
+        for (const bp of state.blueprints) {
+          const row = document.createElement('div');
+          row.className = 'skill-row';
+          const title = document.createElement('strong');
+          title.textContent = `${bp.id} (${bp.skill || 'blueprint'})`;
+          const meta = document.createElement('span');
+          const bMin = Array.isArray(bp.bounds?.min) ? bp.bounds.min.join(',') : '?';
+          const bMax = Array.isArray(bp.bounds?.max) ? bp.bounds.max.join(',') : '?';
+          meta.textContent = `Bounds: [${bMin}] -> [${bMax}]`;
+          const actions = document.createElement('div');
+          actions.className = 'bp-actions';
+
+          const mkBtn = (label, patch, promptTxt) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = label;
+            btn.addEventListener('click', () => patchBlueprint(bp.id, patch, promptTxt));
+            actions.appendChild(btn);
+          };
+          mkBtn('+ Roof', { taller_roof: true, roof_pitch_delta: 1 }, 'Make the roof taller');
+          mkBtn('+ Balcony', { balcony: true, balcony_side: 'south' }, 'Add a second-floor balcony facing me');
+          mkBtn('+ Frog', { add_porch_animals: ['animal_rain_frog'] }, 'Add a rain frog by the porch');
+
+          row.appendChild(title);
+          row.appendChild(meta);
+          row.appendChild(actions);
+          blueprintsList.appendChild(row);
+        }
+      }
+    }
+    if (fetchDiff && worldDiffBox && window.__PASSPORT_SANDBOX__?.getWorldDiff) {
+      try {
+        const d = await window.__PASSPORT_SANDBOX__.getWorldDiff();
+        const tag = d.identical ? 'identical' : 'modified';
+        worldDiffBox.textContent = `Diff vs backup: ${tag} (+${d.addedCount} / -${d.removedCount} / ~${d.changedCount} blocks)`;
+      } catch {
+        // ignore fetch failure during teardown
+      }
+    }
   }
 
   renderSkillsDrawer();
@@ -1318,15 +1396,24 @@
   }
   if (tabSkills && tabPantry && paneSkills && panePantry) {
     const switchDrawerTab = (which) => {
-      const isPantry = which === 'pantry';
-      paneSkills.style.display = isPantry ? 'none' : 'block';
-      panePantry.style.display = isPantry ? 'block' : 'none';
-      tabSkills.classList.toggle('active', !isPantry);
-      tabPantry.classList.toggle('active', isPantry);
-      if (isPantry) searchPantry(pantryFilter?.value || '');
+      paneSkills.style.display = which === 'skills' ? 'block' : 'none';
+      panePantry.style.display = which === 'pantry' ? 'block' : 'none';
+      if (paneWorld) paneWorld.style.display = which === 'world' ? 'block' : 'none';
+      tabSkills.classList.toggle('active', which === 'skills');
+      tabPantry.classList.toggle('active', which === 'pantry');
+      if (tabWorld) tabWorld.classList.toggle('active', which === 'world');
+      if (which === 'pantry') searchPantry(pantryFilter?.value || '');
+      if (which === 'world') renderWorldDrawer({ fetchDiff: true });
     };
     tabSkills.addEventListener('click', () => switchDrawerTab('skills'));
     tabPantry.addEventListener('click', () => switchDrawerTab('pantry'));
+    if (tabWorld) tabWorld.addEventListener('click', () => switchDrawerTab('world'));
+  }
+  if (btnRefreshDiff) {
+    btnRefreshDiff.addEventListener('click', () => renderWorldDrawer({ fetchDiff: true }));
+  }
+  if (btnWorldUndo) {
+    btnWorldUndo.addEventListener('click', triggerUndo);
   }
   if (pantryFilter) {
     pantryFilter.addEventListener('input', () => searchPantry(pantryFilter.value));
@@ -1834,6 +1921,7 @@
   window.__PASSPORT_SANDBOX__ = {
     sendPrompt,
     previewSkill,
+    patchBlueprint,
     spawnPantryAsset,
     searchPantry,
     runCoopVillage,

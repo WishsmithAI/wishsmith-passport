@@ -177,6 +177,27 @@
       line-height: 1.35;
     }
     .skill-row strong { color: #fde047; display: block; }
+    .bp-actions {
+      display: flex;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .bp-actions button {
+      flex: 1;
+      font-size: 11px;
+      padding: 4px 6px;
+    }
+    .world-summary {
+      padding: 7px 8px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-size: 11px;
+      line-height: 1.35;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
     .drawer-actions {
       display: flex;
       flex-wrap: wrap;
@@ -224,6 +245,7 @@
     <div class="drawer-tabs">
       <button id="tab-skills" class="active" type="button">Skills (40)</button>
       <button id="tab-pantry" type="button">Pantry &amp; Forge</button>
+      <button id="tab-world" type="button">World</button>
     </div>
     <div id="pane-skills">
       <div class="drawer-actions">
@@ -245,6 +267,15 @@
       </div>
       <input id="pantry-filter" type="text" placeholder="Search Pantry & MIT Forge assets (e.g. panda, cow, frog)..." />
       <div id="pantry-list"></div>
+    </div>
+    <div id="pane-world" style="display:none">
+      <div id="world-summary" class="world-summary">Zobrist: 0000000000000000 · Blocks: 0 · Entities: 0</div>
+      <div id="world-diff-box" class="world-summary">Diff vs backup: identical (+0 / -0 / ~0)</div>
+      <div class="drawer-actions">
+        <button id="btn-refresh-diff" type="button">Refresh Diff</button>
+        <button id="btn-world-undo" type="button">Undo Backup</button>
+      </div>
+      <div id="blueprints-list"></div>
     </div>
   </div>
 

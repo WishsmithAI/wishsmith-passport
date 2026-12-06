@@ -225,6 +225,28 @@ async function main() {
     assert.equal(stEdited.entityCount, 4);
     await capturePng(join(imgDir, 'demo1_03_live_edited.png'));
 
+    // Stage 3b: World & Blueprint Inspector tab check
+    await evalJs(`(() => {
+      document.getElementById('btn-skills').click();
+      document.getElementById('tab-world').click();
+      return document.getElementById('pane-world').style.display;
+    })()`);
+    let worldDiffText = '';
+    for (let i = 0; i < 30; i++) {
+      worldDiffText = await evalJs(`document.getElementById('world-diff-box')?.textContent || ''`);
+      if (worldDiffText.includes('modified') && !worldDiffText.includes('(+0 /')) break;
+      await sleep(100);
+    }
+    const bpPanelCheck = await evalJs(`(() => ({
+      diffText: document.getElementById('world-diff-box')?.textContent || '',
+      bpText: document.getElementById('blueprints-list')?.textContent || '',
+      patchBtns: document.querySelectorAll('#blueprints-list .bp-actions button').length,
+    }))()`);
+    assert.ok(bpPanelCheck.diffText.includes('modified'), `Expected non-zero diff in #world-diff-box, got '${bpPanelCheck.diffText}'`);
+    assert.ok(bpPanelCheck.bpText.includes(bpId1), `Expected blueprint ${bpId1} listed in #blueprints-list`);
+    assert.ok(bpPanelCheck.patchBtns >= 3, `Expected >=3 quick-patch buttons, got ${bpPanelCheck.patchBtns}`);
+    await evalJs(`document.getElementById('btn-skills').click()`);
+
     // Stage 4: Undo Agent -> revert edit, then revert build back to initial pre-agent SHA-256 snapshot
     await evalJs(`document.getElementById('btn-undo').click()`);
     await sleep(350);

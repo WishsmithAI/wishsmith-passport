@@ -96,7 +96,7 @@ Every MCP reply is guaranteed valid JSON `<= 24 KB` across all 6 tools (`passpor
 ## 5. Unsloth SFT / DPO / GRPO Training Loop (`Wishsmith-GameCoder`)
 
 ```bash
-# Export 212 canonical traces -> ChatML SFT (191), DPO (21), and GRPO (165) JSONL
+# Export 258 canonical traces -> ChatML SFT (237), DPO (21), and GRPO (211) JSONL
 node ./bin/passport.mjs rlvr --format all --out ./datasets
 
 # Grade live rollout completions via stdin using DoubtKitGuard + 20-genre Sandbox

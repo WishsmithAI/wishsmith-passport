@@ -594,8 +594,7 @@ async function main() {
 
       const srv = await startPassportServer({
         port: 0,
-        backupDir: join(tempRoot, 'backups_obj'),
-        tracePath: join(tempRoot, 'traces_obj.jsonl'),
+        baseDir: join(tempRoot, 'srv_obj'),
       });
       try {
         await srv.runtime.executeSkill('build_cottage', { origin: [20, 0, 20] });
@@ -714,8 +713,7 @@ async function main() {
       // Live HTTP /api/export-glb binary + JSON endpoints
       const srv = await startPassportServer({
         port: 0,
-        backupDir: join(tempRoot, 'backups_glb'),
-        tracePath: join(tempRoot, 'traces_glb.jsonl'),
+        baseDir: join(tempRoot, 'srv_glb'),
       });
       try {
         await srv.runtime.executeSkill('build_mansion', { origin: [27, 0, 26], stories: 2, porch: true, yard: true });
@@ -756,8 +754,7 @@ async function main() {
       // Live HTTP POST /api/compose-village + WebSocket PassportClient.composeVillage
       const srv = await startPassportServer({
         port: 0,
-        backupDir: join(tempRoot, 'backups_village'),
-        tracePath: join(tempRoot, 'traces_village.jsonl'),
+        baseDir: join(tempRoot, 'srv_village'),
       });
       const client = new PassportClient(srv.wsUrl);
       try {
@@ -823,8 +820,7 @@ async function main() {
       // 1. Read-only loadBackup + diffWorldStates + HTTP GET /api/diff
       const srv = await startPassportServer({
         port: 0,
-        backupDir: join(tempRoot, 'backups_diff'),
-        tracePath: join(tempRoot, 'traces_diff.jsonl'),
+        baseDir: join(tempRoot, 'srv_diff'),
       });
       try {
         const built = await srv.runtime.executeSkill('build_cottage', { origin: [16, 0, 16] });
@@ -1472,6 +1468,85 @@ async function main() {
         canonicalAdapter,
         'Kart demo PassportClient.gd must match adapters/godot4/PassportClient.gd'
       );
+    });
+
+    await run('Zero-Leak Test Isolation, Godot 4 Racer Dual-Loop Parity, & Demo 1 Blueprint Inspector', async () => {
+      // 1. Static audit ensuring every startPassportServer call in run_tests.mjs uses isolated baseDir
+      const selfSource = readFileSync(join(ROOT, 'test', 'run_tests.mjs'), 'utf8');
+      const serverCalls = selfSource.match(/startPassportServer\(\{[\s\S]*?\}\)/g) || [];
+      assert.ok(serverCalls.length >= 6, `Expected >=6 startPassportServer calls, found ${serverCalls.length}`);
+      const leaked = serverCalls.filter((block) => block.includes('backupDir:') || !block.includes('baseDir:'));
+      assert.deepEqual(leaked, [], `Found startPassportServer calls missing isolated baseDir: ${leaked.join(' | ')}`);
+
+      // 2. Godot 4.4.1 Demo 2 Dual-Loop Racer full protocol parity
+      const kartMain = readFileSync(join(ROOT, 'demos', 'godot4-kart-racer', 'scripts', 'main.gd'), 'utf8');
+      for (const sym of [
+        'passport_connected',
+        'passport_disconnected',
+        'race_strategy_received',
+        'register_hook',
+        'send_telemetry',
+        'PASSPORT_WS_URL',
+        'boost_now',
+        'KEY_C',
+        'KEY_T',
+        'KEY_R',
+      ]) {
+        assert.ok(kartMain.includes(sym), `Missing '${sym}' in demos/godot4-kart-racer/scripts/main.gd`);
+      }
+
+      // 3. Demo 1 World/Blueprint Inspector UI + live WS patch_blueprint verification
+      const demo1Html = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'index.html'), 'utf8');
+      for (const id of ['tab-world', 'pane-world', 'blueprints-list', 'world-diff-box']) {
+        assert.ok(demo1Html.includes(id), `Expected #${id} in demos/voxel-sandbox/index.html`);
+      }
+
+      const srv = await startPassportServer({ port: 0, baseDir: join(tempRoot, 'srv_bp_patch') });
+      const client = new PassportClient(srv.wsUrl);
+      try {
+        await client.connect();
+        const built = await client.sendPrompt(
+          'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard',
+          { player_pos: [32, 0, 44], look_dir: [0, 0, -1] }
+        );
+        assert.equal(built.ok, true);
+        const bp0 = built.state.blueprints[0];
+        assert.ok(bp0?.id);
+
+        const patched = await client.patchBlueprint(
+          bp0.id,
+          { taller_roof: true, roof_pitch_delta: 1, balcony: true, balcony_side: 'south' },
+          'Make the roof taller and add a balcony'
+        );
+        assert.equal(patched.ok, true);
+        assert.equal(patched.blueprint_id, bp0.id);
+        const bpAfter = patched.state.blueprints.find((b) => b.id === bp0.id);
+        assert.ok(bpAfter.bounds.max[1] > bp0.bounds.max[1], 'Expected roof height to increase after patchBlueprint');
+
+        const rb1 = await client.rollback('latest');
+        assert.equal(rb1.ok, true);
+        const rb2 = await client.rollback('latest');
+        assert.equal(rb2.ok, true);
+        assert.equal(rb2.zobrist_hash, '0000000000000000');
+      } finally {
+        client.close();
+        await srv.close();
+      }
+
+      // 4. Canonical RLVR Corpus Coverage
+      const traceRaw = readFileSync(join(ROOT, 'traces', 'passport_traces.jsonl'), 'utf8').trim().split(/\r?\n/).filter(Boolean);
+      const traces = traceRaw.map((line) => JSON.parse(line));
+      assert.ok(traces.length >= 250, `Expected >= 250 traces, got ${traces.length}`);
+      assert.ok(
+        traces.some((t) => t.user_prompt === 'Spawn a red panda 6 blocks east' && t.actions?.[0]?.skill === 'spawn_pantry_asset'),
+        'Expected canonical standalone spawn_pantry_asset trace'
+      );
+      for (const cue of ['east', 'west', 'to the left', 'behind me']) {
+        assert.ok(
+          traces.some((t) => String(t.user_prompt || '').toLowerCase().includes(cue)),
+          `Expected directional RLVR trace covering '${cue}'`
+        );
+      }
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

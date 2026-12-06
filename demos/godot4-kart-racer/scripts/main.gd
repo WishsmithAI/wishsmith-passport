@@ -18,6 +18,11 @@ var hud_top: Label
 var hud_bottom: Label
 var telemetry_accum := 0.0
 var reflex_ms := 0.05
+var ws_connected: bool = false
+var strategy_updates: int = 0
+var last_banter: String = "Offline Local Coach (press C to connect)"
+var autopilot: bool = false
+var player_u: float = 0.012
 
 func _ready() -> void:
 	_setup_env()
@@ -206,32 +211,102 @@ func _build_ai_karts() -> void:
 			"line": sp["line"],
 			"aggr": float(sp["aggr"]),
 			"speed": 18.0,
+			"boost_timer": 0.0,
+			"lap": 1,
 		})
 
 func _setup_passport() -> void:
 	passport_client = PassportClient.new()
 	passport_client.auto_connect = false
+	passport_client.passport_connected.connect(_on_connected)
+	passport_client.passport_disconnected.connect(_on_disconnected)
 	passport_client.race_strategy_received.connect(_on_strategy)
 	add_child(passport_client)
+	var env_ws := OS.get_environment("PASSPORT_WS_URL")
+	if env_ws != "":
+		passport_client.ws_url = env_ws
+		passport_client.auto_reconnect = true
+		last_banter = "Connecting to Passport..."
+		passport_client.connect_passport(env_ws)
+
+func _on_connected(_server_info: Dictionary) -> void:
+	ws_connected = true
+	last_banter = "Live Passport AI Coach connected!"
+	passport_client.register_hook({
+		"schema": "wishsmith.passport_hook/1",
+		"game_id": "turbo_meadow_kart",
+		"genre": "kart_racer",
+		"mode": "dual_loop_realtime",
+		"ws_port_default": 47812,
+		"allowed_actions": ["set_race_strategy", "trigger_boost", "chat_callout"],
+	})
+
+func _on_disconnected() -> void:
+	ws_connected = false
+	last_banter = "Disconnected (local coach active)"
 
 func _on_strategy(msg: Dictionary) -> void:
 	var kid := str(msg.get("kart_id", ""))
 	var strat: Dictionary = msg.get("strategy", {})
+	strategy_updates += 1
+	var b := str(strat.get("banter", ""))
+	if b != "":
+		last_banter = b
 	for k in ai_karts:
 		if k["id"] == kid:
 			k["line"] = str(strat.get("line", k["line"]))
 			k["aggr"] = float(strat.get("aggression", k["aggr"]))
+			if bool(strat.get("boost_now", false)):
+				k["boost_timer"] = 0.9
+
+func _reset_race() -> void:
+	var p0 := _track_point(0.012)
+	player_u = 0.012
+	player.position = p0["pos"] + p0["right"] * -2.0 + Vector3(0.0, 0.45, 0.0)
+	player_heading = atan2(p0["tang"].x, p0["tang"].z)
+	player.rotation.y = player_heading
+	player_speed = 0.0
+	player_boost = 0.0
+	var reset_u := [0.018, 0.024, 0.030]
+	var reset_lane := [2.0, -2.0, 2.0]
+	for idx in range(ai_karts.size()):
+		var k := ai_karts[idx]
+		k["u"] = reset_u[idx]
+		k["lane"] = reset_lane[idx]
+		k["lap"] = 1
+		k["boost_timer"] = 0.0
+		var pt := _track_point(float(k["u"]))
+		var kn: Node3D = k["node"]
+		kn.position = pt["pos"] + pt["right"] * float(k["lane"])
+		kn.rotation.y = atan2(pt["tang"].x, pt["tang"].z)
+	last_banter = "Grid reset — ready for launch!"
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var ke := event as InputEventKey
+	match ke.keycode:
+		KEY_C:
+			passport_client.connect_passport()
+		KEY_B:
+			player_boost = 1.0
+		KEY_T:
+			autopilot = not autopilot
+			last_banter = "Auto-Drive ON" if autopilot else "Manual Drive"
+		KEY_R:
+			_reset_race()
 
 func _build_hud() -> void:
 	var cl := CanvasLayer.new()
 	add_child(cl)
 	hud_top = Label.new()
 	hud_top.position = Vector2(18, 14)
+	hud_top.text = "Godot 4.4.1 Dual-Loop Racer | Speed: 0 km/h | Reflex: 0.05 ms | Updates: 0 | %s" % last_banter
 	cl.add_child(hud_top)
 
 	hud_bottom = Label.new()
 	hud_bottom.position = Vector2(18, 680)
-	hud_bottom.text = "WASD/Arrows: Drive | Space: Boost | 60 Hz Reflex + 2 Hz PassportClient.gd"
+	hud_bottom.text = "WASD: Drive | Space/B: Boost | T: Auto-Drive | R: Reset | C: Connect Passport"
 	cl.add_child(hud_bottom)
 
 func _physics_process(delta: float) -> void:
@@ -241,7 +316,17 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("jump"):
 		player_boost = 1.0
 	player_boost = maxf(0.0, player_boost - delta)
-	player_heading += steer * 2.2 * delta
+	if autopilot:
+		player_u = fmod(player_u + (maxf(14.0, player_speed) * delta) / 220.0, 1.0)
+		var ap := _track_point(fmod(player_u + 0.03, 1.0))
+		var target_pos: Vector3 = ap["pos"] + ap["right"] * -1.8
+		var to_t: Vector3 = target_pos - player.position
+		var desired_h := atan2(to_t.x, to_t.z)
+		var h_diff := wrapf(desired_h - player_heading, -PI, PI)
+		player_heading += clampf(h_diff * 3.0, -2.5, 2.5) * delta
+		throttle = 0.85
+	else:
+		player_heading += steer * 2.2 * delta
 	var target_spd := (0.45 + maxf(-0.3, throttle) * 0.55) * 22.0 + (8.0 if player_boost > 0.0 else 0.0)
 	player_speed = lerpf(player_speed, target_spd, minf(1.0, delta * 4.0))
 
@@ -253,8 +338,14 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 
 	for k in ai_karts:
-		var spd := 18.0 + float(k["aggr"]) * 3.5
-		k["u"] = fmod(float(k["u"]) + (spd * delta) / 220.0, 1.0)
+		var bt := maxf(0.0, float(k.get("boost_timer", 0.0)) - delta)
+		k["boost_timer"] = bt
+		var spd := 18.0 + float(k["aggr"]) * 3.5 + (5.5 if bt > 0.0 else 0.0)
+		var prev_u := float(k["u"])
+		var next_u := fmod(prev_u + (spd * delta) / 220.0, 1.0)
+		if prev_u > 0.8 and next_u < 0.2:
+			k["lap"] = int(k.get("lap", 1)) + 1
+		k["u"] = next_u
 		var target_lane := -2.2 if k["line"] == "apex_hug" else (2.2 if k["line"] == "outside" else 0.0)
 		k["lane"] = lerpf(float(k["lane"]), target_lane, minf(1.0, delta * 2.5))
 		var pt := _track_point(k["u"])
@@ -266,9 +357,23 @@ func _physics_process(delta: float) -> void:
 	telemetry_accum += delta
 	if telemetry_accum >= 0.5:
 		telemetry_accum = 0.0
+		if ws_connected:
+			for idx in range(min(2, ai_karts.size())):
+				var ak := ai_karts[idx]
+				var curve_val := sin(float(ak["u"]) * TAU * 2.0) * 0.45
+				passport_client.send_telemetry({
+					"game_id": "turbo_meadow_kart",
+					"genre": "kart_racer",
+					"kart_id": str(ak["id"]),
+					"lap": int(ak.get("lap", 1)),
+					"rank": idx + 1,
+					"gap_m": float(idx) * 3.5,
+					"next_curve": curve_val,
+					"boost_charge": 0.85,
+				})
 		if hud_top:
-			hud_top.text = "Godot 4.4.1 Dual-Loop Racer | Speed: %d km/h | Reflex: %.2f ms | AI-1: %s | AI-2: %s" % [
-				int(player_speed * 3.4), reflex_ms, ai_karts[0]["line"], ai_karts[1]["line"]
+			hud_top.text = "Godot 4.4.1 Dual-Loop Racer | %d km/h | Reflex %.2fms | AI-1:%s AI-2:%s | Updates:%d | %s" % [
+				int(player_speed * 3.4), reflex_ms, ai_karts[0]["line"], ai_karts[1]["line"], strategy_updates, last_banter
 			]
 
 	var cam_target := player.position - fwd * 9.5 + Vector3(0.0, 4.8, 0.0)
