@@ -37,6 +37,12 @@ export const VILLAGE_THEMES = {
     { agent_id: 'grotto_warden', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_spider_grotto', params: { origin: [48, 0, 8] } },
     { agent_id: 'garden_botanist', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_compost_garden', params: { origin: [6, 0, 28] } },
   ],
+  storybook_hamlet: [
+    { agent_id: 'bamboo_host', yard_bounds: { min: [2, 4], max: [20, 22] }, skill: 'build_bamboo_pavilion', params: { origin: [6, 0, 8] } },
+    { agent_id: 'otter_keeper', yard_bounds: { min: [24, 4], max: [42, 22] }, skill: 'build_otter_dock', params: { origin: [28, 0, 8] } },
+    { agent_id: 'warren_tender', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_bunny_warren', params: { origin: [48, 0, 8] } },
+    { agent_id: 'cat_barista', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_cat_cafe', params: { origin: [6, 0, 28] } },
+  ],
 };
 
 export class CoopCoordinator {

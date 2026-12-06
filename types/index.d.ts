@@ -245,7 +245,7 @@ export interface VillagePlotSpec {
   params: Record<string, unknown>;
 }
 export declare const VILLAGE_THEMES: Record<
-  'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary' | 'wildwood_frontier',
+  'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary' | 'wildwood_frontier' | 'storybook_hamlet',
   VillagePlotSpec[]
 >;
 

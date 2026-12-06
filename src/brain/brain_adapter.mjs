@@ -32,6 +32,15 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:earth)?worms?\b/i, id: 'animal_earthworm' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?octopus(?:es)?\b/i, id: 'animal_octopus' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?spiders?\b/i, id: 'animal_spider' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?otters?\b/i, id: 'animal_otter' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?hedgehogs?\b/i, id: 'animal_hedgehog' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:bunn(?:y|ies)|rabbits?)\b/i, id: 'animal_bunny' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?corgis?\b/i, id: 'animal_corgi' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:calico\s*)?cats?\b/i, id: 'animal_cat_calico' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:giant\s+pandas?|(?<!red\s+)pandas?)\b/i, id: 'animal_panda_giant' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?turtles?\b/i, id: 'animal_turtle' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?flamingos?\b/i, id: 'animal_flamingo' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:ducklings?|ducks?)\b/i, id: 'animal_duckling' },
 ];
 
 const PROP_PATTERNS = [
@@ -50,7 +59,7 @@ function parseFirstProp(text) {
 }
 
 const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);
-const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary', 'wildwood_frontier']);
+const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary', 'wildwood_frontier', 'storybook_hamlet']);
 const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
 const VALID_DRIFT_STYLES = new Set(['early', 'late', 'smooth', 'tight']);
 
@@ -220,17 +229,19 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
 
   // Multi-building settlement / themed village composition cues
   if (
-    /\b(?:compose|build|create|make)\b.*\b(?:village|settlement|town)\b/i.test(low) ||
-    /\b(?:cozy\s*meadow|medieval\s*keep\s*village|harbor\s*town|enchanted\s*sanctuary(?:\s*village)?|wildwood\s*frontier(?:\s*village)?)\b/i.test(low)
+    /\b(?:compose|build|create|make)\b.*\b(?:village|settlement|town|hamlet)\b/i.test(low) ||
+    /\b(?:cozy\s*meadow|medieval\s*keep\s*village|harbor\s*town|enchanted\s*sanctuary(?:\s*village)?|wildwood\s*frontier(?:\s*village)?|storybook\s*hamlet(?:\s*village)?)\b/i.test(low)
   ) {
     const theme = /\b(medieval|keep|fortress|castle|dungeon|wizard)\b/i.test(low)
       ? 'medieval_keep'
-      : /\b(harbor|port|coastal|dock|boat|lighthouse)\b/i.test(low)
+      : /\b(harbor|port|coastal|boat|lighthouse)\b/i.test(low)
       ? 'harbor_town'
       : /\b(sanctuary|enchanted|wildlife|creature|critter)\b/i.test(low)
       ? 'enchanted_sanctuary'
       : /\b(wildwood|frontier|woodland|grotto|reef)\b/i.test(low)
       ? 'wildwood_frontier'
+      : /\b(storybook|hamlet|fable|panda|bunny|otter)\b/i.test(low)
+      ? 'storybook_hamlet'
       : 'cozy_meadow';
     return {
       action: 'compose_village',
@@ -239,8 +250,13 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     };
   }
 
-  // Community skill requests (45 total Voyager skills)
+  // Community skill requests (50 total Voyager skills)
   for (const [rx, skill] of [
+    [/\bbamboo\s*pavilion\b/i, 'build_bamboo_pavilion'],
+    [/\botter\s*dock\b/i, 'build_otter_dock'],
+    [/\b(?:bunny|rabbit)\s*warren\b/i, 'build_bunny_warren'],
+    [/\bcat\s*cafe\b/i, 'build_cat_cafe'],
+    [/\bflamingo\s*lagoon\b/i, 'build_flamingo_lagoon'],
     [/\b(?:reef\s*cove|tidal\s*cove)\b/i, 'build_reef_cove'],
     [/\b(?:woodland\s*lodge|ranger\s*lodge)\b/i, 'build_woodland_lodge'],
     [/\bowl\s*(?:roost|tower)\b/i, 'build_owl_roost'],

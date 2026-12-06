@@ -213,6 +213,32 @@
       border-color: #fbbf24;
       background: rgba(146, 64, 14, 0.9);
     }
+    #btn-toggle-teach {
+      border-color: #34d399;
+      background: rgba(6, 78, 59, 0.9);
+    }
+    .teach-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+    }
+    .teach-panel input,
+    .teach-panel select {
+      width: 100%;
+      height: 28px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      font-size: 12px;
+      outline: none;
+    }
     #skill-filter,
     #pantry-filter {
       width: 100%;
@@ -243,7 +269,7 @@
 
   <div id="skills-drawer">
     <div class="drawer-tabs">
-      <button id="tab-skills" class="active" type="button">Skills (45)</button>
+      <button id="tab-skills" class="active" type="button">Skills (50)</button>
       <button id="tab-pantry" type="button">Pantry &amp; Forge</button>
       <button id="tab-world" type="button">World</button>
     </div>
@@ -255,8 +281,19 @@
         <button id="btn-export-glb" type="button">Export .GLB</button>
         <button id="btn-village-theme" type="button">Compose: Medieval</button>
         <button id="btn-world-diff" type="button">World Diff</button>
+        <button id="btn-toggle-teach" type="button">+ Teach Skill</button>
       </div>
-      <input id="skill-filter" type="text" placeholder="Filter 45 skills (e.g. reef, grotto, sanctuary)..." />
+      <div id="teach-panel" class="teach-panel" style="display:none">
+        <input id="teach-name" type="text" placeholder="Skill ID (e.g. build_my_shrine)" value="build_lantern_shrine" />
+        <input id="teach-desc" type="text" placeholder="Description" value="3x3 stone plinth with lantern shrine" />
+        <select id="teach-template">
+          <option value="obelisk">Template: Grounded Stone Obelisk</option>
+          <option value="arch">Template: Timber &amp; Cedar Arch</option>
+          <option value="shrine">Template: Garden Lantern Shrine</option>
+        </select>
+        <button id="btn-save-skill" type="button">Save &amp; Broadcast Skill</button>
+      </div>
+      <input id="skill-filter" type="text" placeholder="Filter 50 skills (e.g. bamboo, otter, cat, reef)..." />
       <div id="skills-list"></div>
     </div>
     <div id="pane-pantry" style="display:none">

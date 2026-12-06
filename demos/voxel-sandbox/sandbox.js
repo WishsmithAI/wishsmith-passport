@@ -36,6 +36,12 @@
   const btnRefreshDiff = document.getElementById('btn-refresh-diff');
   const btnWorldUndo = document.getElementById('btn-world-undo');
   const blueprintsList = document.getElementById('blueprints-list');
+  const btnToggleTeach = document.getElementById('btn-toggle-teach');
+  const teachPanel = document.getElementById('teach-panel');
+  const teachName = document.getElementById('teach-name');
+  const teachDesc = document.getElementById('teach-desc');
+  const teachTemplate = document.getElementById('teach-template');
+  const btnSaveSkill = document.getElementById('btn-save-skill');
 
   const MATERIAL_COLORS = {
     1: [0.55, 0.60, 0.68], // stone
@@ -98,6 +104,11 @@
     { name: 'build_owl_roost', kind: 'community', description: '5x5 elevated timber owl roost perch with owl & fox.' },
     { name: 'build_spider_grotto', kind: 'community', description: '7x7 basalt forest spider grotto archway with spider & earthworm.' },
     { name: 'build_compost_garden', kind: 'community', description: '7x6 fenced botany compost garden with earthworm, bee & chicken.' },
+    { name: 'build_bamboo_pavilion', kind: 'community', description: '7x7 open-air bamboo courtyard pavilion with lanterns, giant panda & red panda.' },
+    { name: 'build_otter_dock', kind: 'community', description: '7x7 lagoon timber pier dock with canopy, river otter & box turtle.' },
+    { name: 'build_bunny_warren', kind: 'community', description: '7x7 fenced meadow burrow hutch with gate lanterns, lop bunny & hedgehog.' },
+    { name: 'build_cat_cafe', kind: 'community', description: '7x7 timber cafe with lantern terrace, calico cat & corgi.' },
+    { name: 'build_flamingo_lagoon', kind: 'community', description: '7x7 turquoise lagoon with timber lookout pergola, flamingo & duckling.' },
   ];
 
   const DEFAULT_PANTRY_ASSETS = [
@@ -122,6 +133,15 @@
     { id: 'animal_spider', category: 'animals', license: 'MIT', bbox_m: [0.207, 0.28, 0.218] },
     { id: 'prop_golf_windmill', category: 'props', license: 'MIT', bbox_m: [2.803, 2.40, 2.125] },
     { id: 'vehicle_kart_racer', category: 'vehicles', license: 'MIT', bbox_m: [0.55, 1.05, 1.08] },
+    { id: 'animal_otter', category: 'animals', license: 'MIT', bbox_m: [0.45, 0.65, 0.72] },
+    { id: 'animal_hedgehog', category: 'animals', license: 'MIT', bbox_m: [0.34, 0.34, 0.42] },
+    { id: 'animal_bunny', category: 'animals', license: 'MIT', bbox_m: [0.36, 0.48, 0.46] },
+    { id: 'animal_corgi', category: 'animals', license: 'MIT', bbox_m: [0.44, 0.56, 0.78] },
+    { id: 'animal_cat_calico', category: 'animals', license: 'MIT', bbox_m: [0.38, 0.52, 0.64] },
+    { id: 'animal_panda_giant', category: 'animals', license: 'MIT', bbox_m: [0.82, 1.15, 0.96] },
+    { id: 'animal_turtle', category: 'animals', license: 'MIT', bbox_m: [0.44, 0.38, 0.52] },
+    { id: 'animal_flamingo', category: 'animals', license: 'MIT', bbox_m: [0.46, 1.25, 0.58] },
+    { id: 'animal_duckling', category: 'animals', license: 'MIT', bbox_m: [0.30, 0.36, 0.36] },
   ];
 
   // World & visual state
@@ -728,6 +748,68 @@
       pushBox(arr, cx + 0.26, ey, cz - 0.12, 0.24, 0.10, 0.08, dark);
       pushBox(arr, cx - 0.26, ey, cz + 0.12, 0.24, 0.10, 0.08, dark);
       pushBox(arr, cx + 0.26, ey, cz + 0.12, 0.24, 0.10, 0.08, dark);
+    } else if (id.includes('panda_giant')) {
+      const white = [0.96, 0.96, 0.95];
+      const dark = [0.14, 0.14, 0.17];
+      pushBox(arr, cx, ey, cz, 0.66, 0.62, 0.62, white);
+      pushBox(arr, cx, ey + 0.42, cz, 0.70, 0.22, 0.64, dark);
+      pushBox(arr, cx, ey + 0.68 + bob * 0.4, cz + 0.14, 0.50, 0.44, 0.46, white);
+      pushBox(arr, cx - 0.20, ey + 1.08 + bob * 0.4, cz + 0.08, 0.16, 0.16, 0.12, dark);
+      pushBox(arr, cx + 0.20, ey + 1.08 + bob * 0.4, cz + 0.08, 0.16, 0.16, 0.12, dark);
+    } else if (id.includes('otter')) {
+      const brown = [0.52, 0.32, 0.18];
+      const belly = [0.80, 0.66, 0.50];
+      pushBox(arr, cx, ey, cz, 0.38, 0.44, 0.44, brown);
+      pushBox(arr, cx, ey + 0.06, cz + 0.12, 0.24, 0.30, 0.24, belly);
+      pushBox(arr, cx, ey + 0.44 + bob * 0.4, cz + 0.08, 0.32, 0.26, 0.30, brown);
+      pushBox(arr, cx, ey + 0.08, cz - 0.30, 0.18, 0.14, 0.30, brown);
+    } else if (id.includes('bunny')) {
+      const fur = [0.82, 0.62, 0.44];
+      pushBox(arr, cx, ey, cz, 0.34, 0.32, 0.38, fur);
+      pushBox(arr, cx, ey + 0.30 + bob * 0.5, cz + 0.10, 0.26, 0.24, 0.26, fur);
+      pushBox(arr, cx - 0.08, ey + 0.52 + bob * 0.5, cz + 0.06, 0.08, 0.20, 0.07, fur);
+      pushBox(arr, cx + 0.08, ey + 0.52 + bob * 0.5, cz + 0.06, 0.08, 0.20, 0.07, fur);
+    } else if (id.includes('corgi')) {
+      const orange = [0.88, 0.50, 0.20];
+      const white = [0.96, 0.96, 0.94];
+      pushBox(arr, cx, ey, cz, 0.40, 0.34, 0.62, orange);
+      pushBox(arr, cx, ey + 0.08, cz + 0.24, 0.32, 0.22, 0.18, white);
+      pushBox(arr, cx, ey + 0.34 + bob * 0.4, cz + 0.28, 0.32, 0.28, 0.30, orange);
+      pushBox(arr, cx - 0.11, ey + 0.60 + bob * 0.4, cz + 0.24, 0.09, 0.14, 0.07, orange);
+      pushBox(arr, cx + 0.11, ey + 0.60 + bob * 0.4, cz + 0.24, 0.09, 0.14, 0.07, orange);
+    } else if (id.includes('cat_calico')) {
+      const white = [0.95, 0.94, 0.90];
+      const patchO = [0.88, 0.48, 0.18];
+      const patchD = [0.18, 0.17, 0.20];
+      pushBox(arr, cx, ey, cz, 0.32, 0.34, 0.44, white);
+      pushBox(arr, cx - 0.08, ey + 0.14, cz - 0.04, 0.18, 0.18, 0.22, patchO);
+      pushBox(arr, cx + 0.08, ey + 0.16, cz + 0.04, 0.16, 0.16, 0.18, patchD);
+      pushBox(arr, cx, ey + 0.34 + bob * 0.4, cz + 0.14, 0.26, 0.24, 0.26, white);
+    } else if (id.includes('flamingo')) {
+      const coral = [0.96, 0.44, 0.58];
+      pushBox(arr, cx - 0.07, ey, cz, 0.06, 0.58, 0.06, [0.92, 0.66, 0.52]);
+      pushBox(arr, cx + 0.07, ey, cz, 0.06, 0.58, 0.06, [0.92, 0.66, 0.52]);
+      pushBox(arr, cx, ey + 0.58, cz, 0.36, 0.30, 0.44, coral);
+      pushBox(arr, cx, ey + 0.88 + bob * 0.4, cz + 0.16, 0.12, 0.32, 0.12, coral);
+      pushBox(arr, cx, ey + 1.18 + bob * 0.4, cz + 0.24, 0.18, 0.14, 0.22, coral);
+    } else if (id.includes('duckling')) {
+      const yellow = [0.98, 0.86, 0.22];
+      const beak = [0.96, 0.52, 0.14];
+      pushBox(arr, cx, ey, cz, 0.26, 0.22, 0.30, yellow);
+      pushBox(arr, cx, ey + 0.22 + bob * 0.5, cz + 0.10, 0.20, 0.18, 0.20, yellow);
+      pushBox(arr, cx, ey + 0.26 + bob * 0.5, cz + 0.22, 0.12, 0.06, 0.10, beak);
+    } else if (id.includes('turtle')) {
+      const shell = [0.64, 0.44, 0.18];
+      const green = [0.24, 0.68, 0.34];
+      pushBox(arr, cx, ey + 0.06, cz, 0.42, 0.22, 0.48, shell);
+      pushBox(arr, cx, ey + 0.10 + bob * 0.3, cz + 0.28, 0.18, 0.14, 0.18, green);
+      pushBox(arr, cx - 0.16, ey, cz - 0.14, 0.10, 0.10, 0.12, green);
+      pushBox(arr, cx + 0.16, ey, cz - 0.14, 0.10, 0.10, 0.12, green);
+    } else if (id.includes('hedgehog')) {
+      const quill = [0.68, 0.44, 0.22];
+      const belly = [0.94, 0.86, 0.72];
+      pushBox(arr, cx, ey, cz, 0.32, 0.24, 0.36, quill);
+      pushBox(arr, cx, ey + 0.02, cz + 0.12, 0.22, 0.16, 0.18, belly);
     } else {
       // Generic grounded cute animal
       pushBox(arr, cx, ey, cz, 0.55, 0.55, 0.65, [0.85, 0.65, 0.40]);
@@ -820,6 +902,11 @@
   }
 
   const COMMUNITY_MATCHERS = [
+    [/\bbamboo\s*pavilion\b/i, 'build_bamboo_pavilion'],
+    [/\botter\s*dock\b/i, 'build_otter_dock'],
+    [/\b(?:bunny|rabbit)\s*warren\b/i, 'build_bunny_warren'],
+    [/\bcat\s*cafe\b/i, 'build_cat_cafe'],
+    [/\bflamingo\s*lagoon\b/i, 'build_flamingo_lagoon'],
     [/\b(?:reef\s*cove|tidal\s*cove)\b/i, 'build_reef_cove'],
     [/\b(?:woodland\s*lodge|ranger\s*lodge)\b/i, 'build_woodland_lodge'],
     [/\bowl\s*(?:roost|tower)\b/i, 'build_owl_roost'],
@@ -1099,6 +1186,10 @@
         } else {
           setToast(msg.ok ? `Co-Op ${msg.agent_id || msg.action} OK` : `Co-Op blocked: ${msg.code || 'error'}`);
         }
+      } else if (msg.type === 'save_skill_result') {
+        if (!msg.ok) {
+          setToast(`Save Skill BLOCKED: ${msg.error || msg.findings?.[0]?.code || 'invalid skill'}`);
+        }
       } else if (msg.type === 'skill_saved') {
         if (Array.isArray(msg.skills)) {
           state.skills = msg.skills;
@@ -1297,6 +1388,12 @@
         { skill: 'build_spider_grotto', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
         { skill: 'build_compost_garden', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
       ],
+      storybook_hamlet: [
+        { skill: 'build_bamboo_pavilion', origin: [6, 0, 8], yard: [2, 4, 20, 22] },
+        { skill: 'build_otter_dock', origin: [28, 0, 8], yard: [24, 4, 42, 22] },
+        { skill: 'build_bunny_warren', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
+        { skill: 'build_cat_cafe', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
+      ],
     };
     const plots = THEMES[theme] || THEMES.medieval_keep;
     state.previewBox = null;
@@ -1402,8 +1499,8 @@
     btnCoopVillage.addEventListener('click', runCoopVillage);
   }
   if (btnVillageTheme) {
-    const themeOrder = ['medieval_keep', 'harbor_town', 'cozy_meadow', 'enchanted_sanctuary', 'wildwood_frontier'];
-    const labels = { medieval_keep: 'Medieval', harbor_town: 'Harbor', cozy_meadow: 'Meadow', enchanted_sanctuary: 'Sanctuary', wildwood_frontier: 'Wildwood' };
+    const themeOrder = ['medieval_keep', 'harbor_town', 'cozy_meadow', 'enchanted_sanctuary', 'wildwood_frontier', 'storybook_hamlet'];
+    const labels = { medieval_keep: 'Medieval', harbor_town: 'Harbor', cozy_meadow: 'Meadow', enchanted_sanctuary: 'Sanctuary', wildwood_frontier: 'Wildwood', storybook_hamlet: 'Storybook' };
     let tIdx = 0;
     btnVillageTheme.addEventListener('click', () => {
       const theme = themeOrder[tIdx];
@@ -1450,6 +1547,71 @@
   if (pantryFilterAll) pantryFilterAll.addEventListener('click', () => setPantryPill('all'));
   if (pantryFilterMit) pantryFilterMit.addEventListener('click', () => setPantryPill('mit'));
   if (pantryFilterAnimals) pantryFilterAnimals.addEventListener('click', () => setPantryPill('animals'));
+  function buildTeachTemplateSteps(tpl) {
+    if (tpl === 'arch') {
+      return [
+        { primitive: 'lay_foundation', args: { offset: [0, 0, 0], w: 5, d: 3, mat: 'stone' } },
+        { box: { offset: [0, 1, 1], size: [1, 3, 1], kind: 3 } },
+        { box: { offset: [4, 1, 1], size: [1, 3, 1], kind: 3 } },
+        { box: { offset: [0, 4, 1], size: [5, 1, 1], kind: 4 } },
+        { box: { offset: [2, 5, 1], size: [1, 1, 1], kind: 11 } },
+      ];
+    }
+    if (tpl === 'shrine') {
+      return [
+        { primitive: 'lay_foundation', args: { offset: [0, 0, 0], w: 5, d: 5, mat: 'stone' } },
+        { box: { offset: [0, 1, 0], size: [1, 2, 1], kind: 3 } },
+        { box: { offset: [4, 1, 0], size: [1, 2, 1], kind: 3 } },
+        { box: { offset: [0, 1, 4], size: [1, 2, 1], kind: 3 } },
+        { box: { offset: [4, 1, 4], size: [1, 2, 1], kind: 3 } },
+        { box: { offset: [0, 3, 0], size: [5, 1, 5], kind: 4 } },
+        { box: { offset: [2, 1, 2], size: [1, 1, 1], kind: 11 } },
+      ];
+    }
+    return [
+      { primitive: 'lay_foundation', args: { offset: [0, 0, 0], w: 3, d: 3, mat: 'stone' } },
+      { box: { offset: [1, 1, 1], size: [1, 3, 1], kind: 1 } },
+      { box: { offset: [1, 4, 1], size: [1, 1, 1], kind: 11 } },
+    ];
+  }
+
+  function saveSkill(spec) {
+    if (!spec || typeof spec.name !== 'string' || !/^[a-z0-9_]{3,48}$/.test(spec.name)) {
+      setToast('Skill ID must match ^[a-z0-9_]{3,48}$');
+      return { ok: false, error: 'Invalid skill name' };
+    }
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'save_skill', spec }));
+      setToast(`Verifying & broadcasting ${spec.name}...`);
+      return { ok: true, pending: true, name: spec.name };
+    }
+    const existingIdx = state.skills.findIndex((s) => s.name === spec.name);
+    const entry = { name: spec.name, kind: 'community', description: spec.description || 'Learned Voyager skill' };
+    if (existingIdx >= 0) state.skills[existingIdx] = entry;
+    else state.skills.push(entry);
+    renderSkillsDrawer();
+    setToast(`Learned offline skill: ${spec.name} (${state.skills.length} total)!`);
+    return { ok: true, name: spec.name, offline: true };
+  }
+
+  if (btnToggleTeach && teachPanel) {
+    btnToggleTeach.addEventListener('click', () => {
+      teachPanel.style.display = teachPanel.style.display === 'none' ? 'flex' : 'none';
+    });
+  }
+  if (btnSaveSkill) {
+    btnSaveSkill.addEventListener('click', () => {
+      const name = String(teachName?.value || '').trim();
+      const description = String(teachDesc?.value || 'Grounded Voyager skill').trim();
+      const tpl = String(teachTemplate?.value || 'obelisk');
+      saveSkill({
+        name,
+        description,
+        defaults: { origin: [14, 0, 18] },
+        steps: buildTeachTemplateSteps(tpl),
+      });
+    });
+  }
   if (btnWorldDiff) {
     btnWorldDiff.addEventListener('click', async () => {
       const d = await window.__PASSPORT_SANDBOX__.getWorldDiff();
@@ -1946,6 +2108,7 @@
     patchBlueprint,
     spawnPantryAsset,
     searchPantry,
+    saveSkill,
     runCoopVillage,
     composeVillage,
     exportBuildObj,

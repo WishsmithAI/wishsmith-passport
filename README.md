@@ -45,7 +45,7 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
-   - **Community skills (`src/skills/community/*.json`):** `38` verified declarative community skills (`45/45` total built-in + community verified `100/100 PASS` through `DoubtKitGuard`), pairing all `17` Forge Batch 1 wildlife habitats (`build_reef_cove`, `build_woodland_lodge`, `build_owl_roost`, `build_spider_grotto`, `build_compost_garden`, `build_animal_sanctuary`, `build_dragon_roost`, `build_koi_pond`, `build_beehive_apiary`, `build_ice_igloo`, `build_castle_keep`, `build_windmill`, `build_lighthouse`, `build_observatory`, and more) with live WebSocket `save_skill` / `skill_saved` broadcast.
+   - **Community skills (`src/skills/community/*.json`):** `43` verified declarative community skills (`50/50` total built-in + community verified `100/100 PASS` through `DoubtKitGuard`), pairing Forge Batch 1 & pre-staged Batch 2 wildlife habitats (`build_bamboo_pavilion`, `build_otter_dock`, `build_bunny_warren`, `build_cat_cafe`, `build_flamingo_lagoon`, `build_reef_cove`, `build_woodland_lodge`, `build_owl_roost`, `build_spider_grotto`, `build_compost_garden`, `build_animal_sanctuary`, `build_dragon_roost`, `build_koi_pond`, and more) with live WebSocket `save_skill` / `skill_saved` broadcast and an interactive **+ Teach Skill** Voyager modal in Demo 1.
    - **Dry-Run Wire Preview & Critic Self-Repair:** `POST /api/preview-skill` (`ws: preview_skill`) validates any skill without mutating the world, and `PassportRuntime.handlePrompt` runs a Voyager 1-turn Critic self-repair loop whenever an external brain proposes a build rejected by `DoubtKitGuard`.
    - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`, gated cleanly by `ent.has_glb`).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
@@ -80,7 +80,7 @@ GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 # 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1 · /api/health · /api/spec)
 node ./bin/passport-server.mjs
 
-# 5. Run performance benchmark, regenerate the 278-trace RLVR corpus (257 PASS + 21 BLOCK), & build Pages site
+# 5. Run performance benchmark, regenerate the 292-trace RLVR corpus (271 PASS + 21 BLOCK), & build Pages site
 node ./scripts/bench_passport.mjs
 node ./scripts/generate_rlvr_traces.mjs
 node ./bin/passport-replay.mjs
@@ -91,8 +91,8 @@ node ./scripts/build_site.mjs
 
 ## Multi-Agent Co-Op & Universal 20-Genre Arcade Driver
 
-- **Multi-Agent Co-Op & Village Composer (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, transactional 4-plot settlement composition (`composeVillage` across `cozy_meadow`, `medieval_keep`, `harbor_town`, `enchanted_sanctuary`, and `wildwood_frontier` via `POST /api/compose-village` & WS `compose_village`), atomic SHA-256 rollback, and interactive **2-Agent Co-Op Village, Skills Search Filter & Dry-Run Preview** inside Demo 1.
-- **Offline 45-Skill & Pantry Hub (`scripts/generate_offline_skills.mjs`, `demos/voxel-sandbox/`):** Pre-compiles all 38 declarative community skills (45 total Voyager skills including `build_reef_cove`, `build_woodland_lodge`, `build_owl_roost`, `build_spider_grotto`, `build_compost_garden`, `build_animal_sanctuary`, `build_dragon_roost`, `build_koi_pond`, `build_beehive_apiary`, and `build_ice_igloo`) into `demos/voxel-sandbox/offline_skills.js` paired with a live **Skills | Pantry | World** tabbed drawer (`#tab-pantry` MIT/CC0 Quick-Spawner + `#tab-world` Blueprint & World Diff Inspector with 1-click `+ Roof` / `+ Balcony` / `+ Frog` patches) and grounded WebGL PBR GLB streaming for all 17 Forge/Pantry living animals.
+- **Multi-Agent Co-Op & Village Composer (`src/protocol/coop_coordinator.mjs`):** Supports 1–4 concurrent Agent Passports with strict yard-bound isolation (`COOP-R2-YARD-VIOLATION`), per-agent `R9` token buckets, transactional 4-plot settlement composition (`composeVillage` across all 6 themes: `cozy_meadow`, `medieval_keep`, `harbor_town`, `enchanted_sanctuary`, `wildwood_frontier`, `storybook_hamlet` via `POST /api/compose-village` & WS `compose_village`), atomic SHA-256 rollback, and interactive **2-Agent Co-Op Village, Skills Search Filter, + Teach Skill Modal & Dry-Run Preview** inside Demo 1.
+- **Offline 50-Skill & Pantry Hub (`scripts/generate_offline_skills.mjs`, `demos/voxel-sandbox/`):** Pre-compiles all 43 declarative community skills (`50` total Voyager skills) into `demos/voxel-sandbox/offline_skills.js` paired with a live **Skills | Pantry | World** tabbed drawer (`#tab-pantry` MIT/CC0 Quick-Spawner + `#tab-world` Blueprint & World Diff Inspector with 1-click `+ Roof` / `+ Balcony` / `+ Frog` patches) and grounded WebGL PBR GLB streaming + Forge Batch 2 wildlife fallbacks.
 - **20-Genre / 100-Game Arcade Coverage (`src/dual_loop/arcade_hook_driver.mjs`):** Validates **100/100** `wishsmith-arcade v1.0.0` `passport.json` hooks and constrains every Layer 3 decision to each game's declared `allowed_actions` across all 20 genres (`kart_racer`, `cozy_animal_farm`, `tower_defense`, `physics_bowling`, `mini_golf`, `platformer_3d`, `party_minigame`, `maze_adventure`, `fishing_pond`, `rhythm_beat`, `puzzle_sokoban`, `space_shooter`, `glider_rings`, `soccer_brawl`, `voxel_builder_mini`, `homeschool_portal`, `snake_garden`, `breakout_paddle`, `dodge_meteor`, `memory_match`).
 - **10-Scenario Adversarial Chaos Stress Suite (`node ./test/chaos_stress_test.mjs`):** Proves zero-corruption byte-flip/truncation backup refusal, disk-failure abort, 100-iteration fuzz blocking, 3×3 player burial rejection, 20-genre action sandboxing, path-traversal/Draco blocking, and 4-agent co-op isolation.
 - **Interactive Showcase Hub (`site/index.html`):** Zero-CDN GitHub Pages hub bundling both offline playable WebGL demos (`site/demos/voxel-sandbox/`, `site/demos/kart-racer/`) + live Node 22 CI workflows (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`).
@@ -138,7 +138,7 @@ When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_C
 | Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0023 ms / tick`** |
 | Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.58 ms`** |
 | Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.24 ms`** |
-| Layer 2 Compile + Doubt Kit Guard (`45 / 45` Voyager skills) | **`95.43 ms`** |
+| Layer 2 Compile + Doubt Kit Guard (`50 / 50` Voyager skills) | **`100/100 PASS` (`1.47 ms` 70-task eval)** |
 | Layer 3 Local Spatial & Race Tactical Planner | **`0.0052 ms / call`** |
 
 ---

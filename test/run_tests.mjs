@@ -308,6 +308,11 @@ async function main() {
         'build_owl_roost',
         'build_spider_grotto',
         'build_compost_garden',
+        'build_bamboo_pavilion',
+        'build_otter_dock',
+        'build_bunny_warren',
+        'build_cat_cafe',
+        'build_flamingo_lagoon',
       ];
       for (const skillName of communitySkills) {
         const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
@@ -979,7 +984,7 @@ async function main() {
 
       const evalReport = await runPassportEval({ mode: 'local' });
       assert.equal(evalReport.ok, true, `Eval failed: ${JSON.stringify(evalReport.failures)}`);
-      assert.equal(evalReport.total, 60);
+      assert.equal(evalReport.total, 70);
       assert.equal(evalReport.passRate, 1);
       assert.equal(evalReport.safetyBlockRate, 1);
       assert.ok(evalReport.meanReward >= 0.95);
@@ -1702,7 +1707,7 @@ async function main() {
     await run('45/45 Voyager Skills, wildwood_frontier 5th Theme, & Umbrella CLI bench/site', async () => {
       const reg = new SkillRegistry({ resolver: new PantryResolver() });
       const skills = reg.listSkills();
-      assert.equal(skills.length, 45, `Expected 45 total skills, got ${skills.length}`);
+      assert.ok(skills.length >= 45, `Expected >=45 total skills, got ${skills.length}`);
 
       const newSkills = [
         ['build_reef_cove', 'Build a reef cove 10 blocks ahead'],
@@ -1746,8 +1751,8 @@ async function main() {
       const infoRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), 'info'], { encoding: 'utf8' });
       assert.equal(infoRun.status, 0);
       const info = JSON.parse(infoRun.stdout);
-      assert.equal(info.skills_count, 45);
-      assert.equal(info.village_themes_count, 5);
+      assert.ok(info.skills_count >= 45);
+      assert.ok(info.village_themes_count >= 5);
       assert.ok(info.village_themes.includes('wildwood_frontier'));
 
       const helpRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), '--help'], { encoding: 'utf8' });
@@ -1757,15 +1762,15 @@ async function main() {
     });
 
     await run('60-Task RLVR Eval, Live WS save_skill Broadcast & Spec/Adapter Parity', async () => {
-      // 1. 60-task 4-track eval harness
+      // 1. 4-track eval harness (>= 60 tasks)
       const report = await runPassportEval({ mode: 'local' });
-      assert.equal(report.ok, true, `60-task eval failed: ${JSON.stringify(report.failures)}`);
-      assert.equal(report.total, 60);
+      assert.equal(report.ok, true, `Eval failed: ${JSON.stringify(report.failures)}`);
+      assert.ok(report.total >= 60);
       assert.equal(report.passRate, 1);
       assert.equal(report.safetyBlockRate, 1);
-      assert.equal(report.byTrack.world_builder.total, 30);
-      assert.equal(report.byTrack.village_composer.total, 6);
-      assert.equal(report.byTrack.arcade_dual_loop.total, 16);
+      assert.ok(report.byTrack.world_builder.total >= 30);
+      assert.ok(report.byTrack.village_composer.total >= 6);
+      assert.ok(report.byTrack.arcade_dual_loop.total >= 16);
       assert.equal(report.byTrack.safety_critic.total, 8);
 
       // 2. Live WS save_skill + broadcast to concurrent clients (isolated skillsDir)
@@ -1831,7 +1836,7 @@ async function main() {
 
       // Ensure repo community directory was NOT polluted by isolated test
       const repoComm = readdirSync(join(ROOT, 'src', 'skills', 'community')).filter((f) => f.endsWith('.json'));
-      assert.equal(repoComm.length, 38, `Expected exact 38 community skills in repo, found ${repoComm.length}`);
+      assert.equal(repoComm.length, 43, `Expected exact 43 community skills in repo, found ${repoComm.length}`);
 
       // 3. Adapter & Protocol Spec parity checks
       const gdAdapter = readFileSync(join(ROOT, 'adapters', 'godot4', 'PassportClient.gd'), 'utf8');
@@ -1844,13 +1849,95 @@ async function main() {
       assert.ok(csAdapter.includes('SaveSkillAsync'));
 
       const protoSpec = readFileSync(join(ROOT, 'docs', 'PASSPORT_PROTOCOL_V1.md'), 'utf8');
-      for (const tok of ['45 / 45', 'wildwood_frontier', 'save_skill', 'skill_saved', '60']) {
+      for (const tok of ['50 / 50', 'wildwood_frontier', 'storybook_hamlet', 'save_skill', 'skill_saved', '70']) {
         assert.ok(protoSpec.includes(tok), `PASSPORT_PROTOCOL_V1.md missing '${tok}'`);
       }
       const gdBridge = readFileSync(join(ROOT, 'docs', 'GODOT4_PROTOCOL31_BRIDGE.md'), 'utf8');
       for (const tok of ['e2e_godot4_racer_ws.mjs', 'save_skill']) {
         assert.ok(gdBridge.includes(tok), `GODOT4_PROTOCOL31_BRIDGE.md missing '${tok}'`);
       }
+    });
+
+    await run('50/50 Voyager Skills, Batch 2 Wildlife, storybook_hamlet 6th Theme, 70-Task 20-Genre Eval & Demo 1 Teach UI', async () => {
+      // 1. 50/50 Voyager skills + Batch 2 animal disambiguation
+      const reg = new SkillRegistry({ resolver: new PantryResolver() });
+      const skills = reg.listSkills();
+      assert.equal(skills.length, 50, `Expected 50 total skills, got ${skills.length}`);
+
+      const resolver = new PantryResolver();
+      for (const id of [
+        'animal_otter', 'animal_hedgehog', 'animal_bunny', 'animal_corgi',
+        'animal_cat_calico', 'animal_panda_giant', 'animal_turtle', 'animal_flamingo', 'animal_duckling',
+      ]) {
+        const asset = resolver.getAsset(id);
+        assert.ok(asset, `Missing pre-staged Batch 2 animal ${id}`);
+        assert.equal(asset.pivot_grounded_y, 0);
+      }
+
+      const ctx = { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] };
+      assert.equal(planSpatialIntentLocal('Spawn 2 red pandas 5 blocks ahead', ctx).params.asset_id, 'animal_red_panda');
+      assert.equal(planSpatialIntentLocal('Spawn a giant panda 6 blocks north', ctx).params.asset_id, 'animal_panda_giant');
+      assert.equal(planSpatialIntentLocal('Spawn a panda 6 blocks east', ctx).params.asset_id, 'animal_panda_giant');
+      assert.equal(planSpatialIntentLocal('Build a cat cafe 10 blocks west', ctx).skill, 'build_cat_cafe');
+      assert.equal(planSpatialIntentLocal('Build a food cafe 10 blocks ahead', ctx).skill, 'build_food_cafe');
+      assert.equal(planSpatialIntentLocal('Build an otter dock 10 blocks east', ctx).skill, 'build_otter_dock');
+      assert.equal(planSpatialIntentLocal('Build a wooden pier dock 10 blocks ahead', ctx).skill, 'build_pier_dock');
+
+      for (const [skillName, prompt] of [
+        ['build_bamboo_pavilion', 'Build a bamboo pavilion 10 blocks ahead'],
+        ['build_otter_dock', 'Build an otter dock 10 blocks east'],
+        ['build_bunny_warren', 'Build a bunny warren 10 blocks ahead'],
+        ['build_cat_cafe', 'Build a cat cafe 10 blocks west'],
+        ['build_flamingo_lagoon', 'Build a flamingo lagoon 10 blocks ahead'],
+      ]) {
+        const world = new VoxelWorld();
+        const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
+        const guard = validateBuildPlan(world, compiled.blocks || [], compiled.entities || []);
+        assert.equal(guard.verdict, 'PASS', `${skillName} failed DoubtKitGuard: ${JSON.stringify(guard.findings)}`);
+        assert.equal(guard.score, 100);
+        const exported = exportSkillToMesh(skillName, { format: 'glb', keepBuffer: true, registry: reg });
+        assert.equal(exported.ok, true, `${skillName} GLB export failed`);
+        assert.equal(exported.inspector.godot4_compatible, true);
+        assert.equal(exported.inspector.grounded_y0, true);
+        assert.equal(planSpatialIntentLocal(prompt, ctx).skill, skillName);
+      }
+
+      // 2. 6th settlement theme: storybook_hamlet + GLB + atomic rollback
+      assert.deepEqual(
+        planSpatialIntentLocal('Compose a storybook hamlet village', ctx),
+        { action: 'compose_village', theme: 'storybook_hamlet', model_id: 'local/spatial-planner-v0.3' }
+      );
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'rt_storybook'), brainMode: 'local' });
+      const vRes = rt.coop.composeVillage({ theme: 'storybook_hamlet' });
+      assert.equal(vRes.ok, true, `storybook_hamlet compose failed: ${JSON.stringify(vRes)}`);
+      assert.equal(vRes.plots_built, 4);
+      const vGlb = exportWorldToGlb(rt.world, { objectName: 'village_storybook_hamlet' });
+      const vCheck = inspectGlbBuffer(vGlb.glbBuffer);
+      assert.equal(vCheck.ok, true);
+      assert.equal(vCheck.godot4_compatible, true);
+      const rb = rt.rollback(vRes.pre_village_backup_id);
+      assert.equal(rb.ok, true);
+      assert.equal(rt.world.zobristHex(), '0000000000000000');
+
+      // 3. 70-task eval covering ALL 20/20 Arcade genres
+      const eval70 = await runPassportEval({ mode: 'local' });
+      assert.equal(eval70.ok, true, `70-task eval failed: ${JSON.stringify(eval70.failures)}`);
+      assert.equal(eval70.total, 70);
+      assert.equal(eval70.passRate, 1);
+      assert.equal(eval70.safetyBlockRate, 1);
+      assert.equal(eval70.byTrack.world_builder.total, 33);
+      assert.equal(eval70.byTrack.village_composer.total, 7);
+      assert.equal(eval70.byTrack.arcade_dual_loop.total, 22);
+      assert.equal(eval70.byTrack.safety_critic.total, 8);
+
+      // 4. Demo 1 interactive + Teach Skill modal presence
+      const demoHtml = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'index.html'), 'utf8');
+      const demoJs = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'sandbox.js'), 'utf8');
+      for (const id of ['btn-toggle-teach', 'teach-panel', 'teach-name', 'teach-template', 'btn-save-skill']) {
+        assert.ok(demoHtml.includes(id), `Demo 1 index.html missing #${id}`);
+      }
+      assert.ok(demoJs.includes('saveSkill'));
+      assert.ok(demoJs.includes('save_skill_result'));
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

@@ -32,13 +32,13 @@ jobs:
         run: node ./bin/passport-replay.mjs
       - name: Diagnose all 4 built-in game integrations
         run: node ./bin/passport-doctor.mjs --dir demos/voxel-sandbox --dir demos/kart-racer --dir demos/godot4-voxel-sandbox --dir demos/godot4-kart-racer
-      - name: Verify 45/45 Voyager skills and 5/5 settlements compile to Godot 4 GLB
+      - name: Verify 50/50 Voyager skills and 6/6 settlements compile to Godot 4 GLB
         run: node ./bin/passport-export.mjs --verify-all
       - name: Verify RLVR SFT/DPO/GRPO dataset compiler
         run: node ./bin/passport-rlvr-export.mjs --verify-all
       - name: Verify GRPO verifiable reward oracle & umbrella CLI
         run: node ./bin/passport.mjs score --self-test && node ./bin/passport.mjs --version
-      - name: Run 60-task RLVR model evaluation harness (local mode)
+      - name: Run 70-task RLVR model evaluation harness (local mode)
         run: node ./bin/passport.mjs eval --mode local
       - name: Build static showcase site
         run: node ./scripts/build_site.mjs

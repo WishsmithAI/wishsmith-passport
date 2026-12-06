@@ -1,5 +1,15 @@
 # Changelog
 
+## `v3.0.0` — 50/50 Voyager Skills, Batch 2 Wildlife Pre-Staging, `storybook_hamlet` 6th Theme, Demo 1 `+ Teach Skill` Modal & 70-Task 20-Genre Eval
+- **50/50 Grounded Voyager Spatial Skills (`src/skills/community/`, `demos/voxel-sandbox/offline_skills.js`):**
+  - Added 5 grounded wildlife habitat skills (`build_bamboo_pavilion`, `build_otter_dock`, `build_bunny_warren`, `build_cat_cafe`, `build_flamingo_lagoon` -> **`50/50` skills `100/100` DoubtKitGuard PASS** and uncompressed Godot 4 `.glb` certified, `43` community skills = `80,472` bytes offline).
+- **Forge Batch 2 Wildlife Pre-Staging (`src/core/pantry_resolver.mjs`, `src/brain/brain_adapter.mjs`, `demos/voxel-sandbox/sandbox.js`):**
+  - Pre-staged 9 grounded (`y=0`, `MIT`) Batch 2 wildlife descriptors (`animal_otter`, `animal_hedgehog`, `animal_bunny`, `animal_corgi`, `animal_cat_calico`, `animal_panda_giant`, `animal_turtle`, `animal_flamingo`, `animal_duckling`) with disambiguated NL routing (`red panda` vs `panda_giant`, `cat cafe` vs `food cafe`, `otter dock` vs `pier dock`) and procedural WebGL fallbacks.
+- **6th Settlement Theme `storybook_hamlet` & Demo 1 `+ Teach Skill` Modal (`src/protocol/coop_coordinator.mjs`, `demos/voxel-sandbox/`, `types/index.d.ts`):**
+  - Added 6th transactional settlement `storybook_hamlet` (`build_bamboo_pavilion`, `build_otter_dock`, `build_bunny_warren`, `build_cat_cafe` -> `6/6` themes `.glb` certified) and an interactive **`+ Teach Skill`** modal (`#btn-toggle-teach`, `#teach-panel`, `saveSkill()`) wired live to WS `save_skill` / `skill_saved`.
+- **70-Task Full 20/20 Arcade Genre Eval & `v300` RLVR Dataset Drop (`bin/passport-eval.mjs`, `scripts/generate_rlvr_traces.mjs`, `test/run_tests.mjs` Suite 33):**
+  - Expanded canonical eval harness to **`70` tasks** (`33 world_builder`, `7 village_composer`, `22 arcade_dual_loop` covering **ALL `20/20` Arcade genres**, `8 safety_critic` -> **`70/70` PASS, `100.0%`, `0.9984` reward**) and generated `292` canonical traces (`271` ChatML SFT / `21` DPO / `244` GRPO); added **Suite 33** (`33/33` suites PASS, zero trace leak).
+
 ## `v2.9.0` — 60-Task RLVR Eval Benchmark, Live Voyager `save_skill` Broadcast & Synced Protocol Specs
 - **60-Task 4-Track RLVR Benchmark (`bin/passport-eval.mjs`, `bin/passport.mjs`, `.github/workflows/ci.yml`):**
   - Expanded canonical evaluation harness from `50` to **`60` tasks** (`30 world_builder` incl. all 5 new Forge habitats & standalone `spawn_pantry_asset`, `6 village_composer` incl. `wildwood_frontier`, `16 arcade_dual_loop` covering `14` Arcade genres incl. `rhythm_beat`, `puzzle_sokoban`, `maze_adventure`, `fishing_pond`, and `8 safety_critic` rejections -> **`60/60` PASS, `100.0%` Pass@1, `0.9981` mean reward**).

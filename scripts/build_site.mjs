@@ -166,7 +166,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v${PKG_VERSION} · ${builtinSkills.length + communitySkills.length} VOYAGER SKILLS · 5 VILLAGE THEMES · 523/523 PANTRY v1.3.0 (CC0+MIT WEBP GLB) · 60-TASK EVAL &amp; --compare · GODOT 4.4.1 &amp; WEBGL</div>
+    <div class="ver-pill">v${PKG_VERSION} · ${builtinSkills.length + communitySkills.length} VOYAGER SKILLS · 6 VILLAGE THEMES · 523/523 PANTRY v1.3.0 (CC0+MIT WEBP GLB) · 70-TASK BENCHMARK (20/20 GENRES) · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -219,9 +219,9 @@ export function buildSite() {
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>
-        <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 5 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>, <code>enchanted_sanctuary</code>, <code>wildwood_frontier</code>) with atomic rollback</strong></td></tr>
+        <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 6 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>, <code>enchanted_sanctuary</code>, <code>wildwood_frontier</code>, <code>storybook_hamlet</code>) with atomic rollback</strong></td></tr>
         <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + GRPO Reward Oracle + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
-        <tr><td>60-Task RLVR Model Evaluation Benchmark (4 Tracks)</td><td><strong><code>wishsmith-passport eval</code> (60 / 60 PASS · 30 Voyager, 6 Villages, 16 Arcade across 14 genres, 8 Safety Critic)</strong></td></tr>
+        <tr><td>70-Task RLVR Model Evaluation Benchmark (4 Tracks · 20/20 Genres)</td><td><strong><code>wishsmith-passport eval</code> (70 / 70 PASS · 33 Voyager, 7 Villages, 22 Arcade across ALL 20 genres, 8 Safety Critic)</strong></td></tr>
       </tbody>
     </table>
 
@@ -229,11 +229,11 @@ export function buildSite() {
     <pre>node ./bin/passport.mjs info                                 # Print skills, themes &amp; adapters JSON
 node ./bin/passport-init.mjs /path/to/your-game-repo --ci    # Godot 4.4+ / HTML5 / Unity + CI yml
 node ./bin/passport-doctor.mjs /path/to/your-game-repo       # Verify hook, dispatch, adapter &amp; GLBs
-node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 45/45 Voyager skills to Godot 4 .GLB
+node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 50/50 Voyager skills to Godot 4 .GLB
 node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Export 4-building village GLB
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets      # Compile Unsloth SFT/DPO/GRPO JSONL
 node ./bin/passport.mjs score --self-test                            # Run deterministic GRPO reward oracle
-node ./bin/passport.mjs eval --mode local --out ./base.json       # Run 50-task 4-track RLVR benchmark
+node ./bin/passport.mjs eval --mode local --out ./base.json       # Run 70-task 20-genre RLVR benchmark
 node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {
