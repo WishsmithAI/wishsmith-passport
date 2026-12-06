@@ -64,6 +64,10 @@ export class ArcadeRoomBridge {
     return this.client.sendRoomEvent(this.roomId, event, payload, this.peerId);
   }
 
+  executeWave8Edit(verb, params = {}) {
+    return this.client.executeWave8Edit(verb, params, this.roomId, this.peerId);
+  }
+
   onCoopDecision(cb) {
     return this.client.on('*', (msg) => {
       if (msg.type === 'race_strategy' || msg.type === 'room_event') cb(msg);

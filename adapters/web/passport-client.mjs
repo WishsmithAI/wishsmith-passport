@@ -129,6 +129,10 @@ export class PassportClient {
     return this._request({ type: 'room_event', room_id, event, payload, from });
   }
 
+  executeWave8Edit(verb, params = {}, room_id = null, peer_id = null) {
+    return this._request({ type: 'wave8_edit', verb, params, room_id, peer_id });
+  }
+
   importSnapshot(snapshot) {
     return this._request({ type: 'import_snapshot', snapshot });
   }

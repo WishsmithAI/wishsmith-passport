@@ -1288,6 +1288,21 @@
     return { ok: true, room_id: rid, event: msg.event };
   }
 
+  async function executeWave8Edit(verb, params = {}) {
+    const rid = state.roomId || parseHashRoom() || null;
+    if (isLiveMode) {
+      const resp = await fetch('/api/coop/wave8-edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verb, params, ...(rid ? { room_id: rid } : {}) }),
+      });
+      const res = await resp.json();
+      if (res.ok && res.state && document.hidden) applyWorldSnapshot(res.state);
+      return res;
+    }
+    return { ok: false, code: 'OFFLINE_MODE' };
+  }
+
   function connectLive() {
     const wsUrl = urlParams.get('ws') || `ws://${window.location.host}/`;
     ws = new WebSocket(wsUrl);
@@ -2343,15 +2358,15 @@
     if (hasBuild && state.blueprints.length >= 2) {
       let sx = 0, sz = 0, cnt = 0;
       for (const bp of state.blueprints) {
-        if (bp.bounds?.min && bp.bounds?.max) {
+        if (bp.bounds?.min && bp.bounds?.max && (bp.bounds.max[0] > 0 || bp.bounds.max[2] > 0)) {
           sx += (bp.bounds.min[0] + bp.bounds.max[0]) * 0.5;
           sz += (bp.bounds.min[2] + bp.bounds.max[2]) * 0.5;
           cnt++;
         }
       }
       if (cnt >= 2) {
-        target = [sx / cnt, 5.0, sz / cnt + 4];
-        dist = 42;
+        target = [sx / cnt, 3.0, sz / cnt + 2];
+        dist = Math.min(state.camera.dist || 36, 32);
       }
     }
     const eye = [
@@ -2567,6 +2582,7 @@
     redoPatch,
     joinRoom,
     sendRoomEvent,
+    executeWave8Edit,
     playVoice: (clipId) => (voiceBank ? voiceBank.playClip(clipId) : { ok: false }),
     setAnimationClip: (assetIdOrAll, clipName) => {
       let updated = 0;

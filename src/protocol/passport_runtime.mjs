@@ -15,6 +15,7 @@ import { PantryResolver } from '../core/pantry_resolver.mjs';
 import { TraceExporter } from '../core/trace_exporter.mjs';
 import { VoxelWorld } from '../core/voxel_world.mjs';
 import { patch_blueprint } from '../skills/primitives.mjs';
+import { compileWave8Edit } from '../skills/wave8_coop_edits.mjs';
 import { SkillRegistry } from '../skills/registry.mjs';
 import { BrainAdapter } from '../brain/brain_adapter.mjs';
 import { decideHookAction, validatePassportHook } from '../dual_loop/arcade_hook_driver.mjs';
@@ -333,6 +334,31 @@ export class PassportRuntime {
       ops: compiled.blocks || [],
       entities: compiled.entities || [],
       userPrompt,
+      modelId,
+      sourceChannel,
+    });
+  }
+
+  executeWave8Edit(verb, params = {}, { blueprintId = null, userPrompt = '', modelId = 'local/wave8-coop-v0.1', sourceChannel = null } = {}) {
+    const compiled = compileWave8Edit(verb, params, this.pantry);
+    if (!compiled.ok) return compiled;
+    const opId = `op_${++this.opCounter}`;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const b of compiled.blocks || []) {
+      minX = Math.min(minX, b.x); minY = Math.min(minY, b.y); minZ = Math.min(minZ, b.z);
+      maxX = Math.max(maxX, b.x); maxY = Math.max(maxY, b.y); maxZ = Math.max(maxZ, b.z);
+    }
+    const bounds = Number.isFinite(minX) ? { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] } : { min: [0, 0, 0], max: [0, 0, 0] };
+    return this._commitBuild({
+      opId,
+      blueprintId: blueprintId || `bp_wave8_${compiled.verb}_${opId}`,
+      skillName: compiled.verb,
+      params,
+      bounds,
+      ops: compiled.blocks,
+      entities: compiled.entities,
+      userPrompt: userPrompt || `wave8:${compiled.verb}`,
       modelId,
       sourceChannel,
     });

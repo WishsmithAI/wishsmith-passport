@@ -362,6 +362,7 @@ export declare class PassportRuntime {
   loadSnapshotFile(name: string): Record<string, unknown>;
   handlePrompt(promptText: string, opts?: { playerPos?: Vec3 | null; lookDir?: Vec3 | null }): Promise<Record<string, unknown>>;
   registerHook(hookJson: Record<string, unknown>): Record<string, unknown>;
+  executeWave8Edit(verb: string, params?: Record<string, unknown>, opts?: { blueprintId?: string | null; userPrompt?: string; modelId?: string; sourceChannel?: string | null }): Record<string, unknown>;
   handleRaceTelemetry(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
 }
 
@@ -386,6 +387,7 @@ export declare class PassportClient {
   joinRoom(room_id: string, opts?: { peer_id?: string; role?: string; game_id?: string | null; genre?: string | null }): Promise<Record<string, unknown>>;
   leaveRoom(room_id: string, peer_id?: string | null): Promise<Record<string, unknown>>;
   sendRoomEvent(room_id: string, event: string, payload?: Record<string, unknown>, from?: string | null): Promise<Record<string, unknown>>;
+  executeWave8Edit(verb: string, params?: Record<string, unknown>, room_id?: string | null, peer_id?: string | null): Promise<Record<string, unknown>>;
   importSnapshot(snapshot: Record<string, unknown>): Promise<Record<string, unknown>>;
   saveSkill(spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   getState(): Promise<Record<string, unknown>>;
@@ -451,6 +453,7 @@ export declare class ArcadeRoomBridge {
   start(): Promise<Record<string, unknown>>;
   sendCoopTelemetry(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
   sendRoomEvent(event: string, payload?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  executeWave8Edit(verb: string, params?: Record<string, unknown>): Promise<Record<string, unknown>>;
   onCoopDecision(cb: (msg: Record<string, unknown>) => void): () => void;
   stop(): void;
 }
@@ -474,5 +477,10 @@ export declare function createPantryPackArchive(
 ): { ok: boolean; manifestPath: string; packPath: string; manifest: Record<string, unknown> };
 
 export declare const COOP_TOYBOX_VERBS: string[];
+export declare const WAVE8_COOP_VERBS: string[];
+export declare const ALL_COOP_VERBS: string[];
 export declare const COOP_VERB_SET: Set<string>;
 export declare function stepCoopVerbReflex(verb: string, telemetry?: Record<string, unknown>, allowedActions?: string[]): Record<string, unknown>;
+export declare const WAVE8_LIVE_EDIT_VERBS: string[];
+export declare function compileWave8Edit(verb: string, params?: Record<string, unknown>, resolver?: PantryResolver | null): Record<string, unknown>;
+export declare function parseLlmJson(rawText: unknown): { ok: boolean; value: Record<string, unknown> | null };

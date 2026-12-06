@@ -492,6 +492,44 @@ export function planSpatialIntentLocal(promptText, worldContext = {}, skills = [
   };
 }
 
+export function parseLlmJson(rawText) {
+  let txt = String(rawText || '').trim();
+  if (!txt) return { ok: false, value: null };
+  // Strip Qwen3/reasoning <think>...</think> blocks if present
+  txt = txt.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(txt);
+  if (fence && fence[1]) txt = fence[1].trim();
+  try {
+    const direct = JSON.parse(txt);
+    if (direct && typeof direct === 'object') return { ok: true, value: direct };
+  } catch {}
+  const first = txt.indexOf('{');
+  if (first !== -1) {
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    for (let i = first; i < txt.length; i++) {
+      const ch = txt[i];
+      if (esc) { esc = false; continue; }
+      if (ch === '\\') { esc = true; continue; }
+      if (ch === '"') { inStr = !inStr; continue; }
+      if (inStr) continue;
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          try {
+            const sub = JSON.parse(txt.slice(first, i + 1));
+            if (sub && typeof sub === 'object') return { ok: true, value: sub };
+          } catch {}
+          break;
+        }
+      }
+    }
+  }
+  return { ok: false, value: null };
+}
+
 export class BrainAdapter {
   constructor({
     mode = process.env.PASSPORT_BRAIN || 'auto',
@@ -505,6 +543,7 @@ export class BrainAdapter {
     openaiModel = model || process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini',
     strictLlm = false,
     disableCircuitSkip = false,
+    timeoutMs = null,
   } = {}) {
     this.mode = mode;
     this.ollamaUrl = ollamaUrl;
@@ -515,6 +554,8 @@ export class BrainAdapter {
     this.openaiModel = openaiModel;
     this.strictLlm = Boolean(strictLlm);
     this.disableCircuitSkip = Boolean(disableCircuitSkip);
+    this.buildTimeoutMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : (this.strictLlm ? 18000 : 3500);
+    this.hookTimeoutMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : (this.strictLlm ? 8000 : 1500);
     this.model = model || (mode === 'ollama' ? ollamaModel : mode === 'openai' ? openaiModel : mode === 'claude' ? claudeModel : null);
     this.claudeDisabledReason = null;
     this._ollamaSkipUntil = 0;
@@ -523,6 +564,7 @@ export class BrainAdapter {
   async planBuildIntent(promptText, worldContext = {}, skills = []) {
     const requestedMode = this.mode;
     const validSkillNames = Array.isArray(skills) ? skills.map((s) => s.name).filter(Boolean) : [];
+    this._lastBuildJsonValid = false;
     let res = null;
     const externalMode = requestedMode === 'ollama' || requestedMode === 'claude' || requestedMode === 'openai';
 
@@ -541,7 +583,7 @@ export class BrainAdapter {
     }
 
     if (res) {
-      return { ...res, llm_direct_hit: true, fallback_used: false };
+      return { ...res, llm_direct_hit: true, fallback_used: false, raw_json_valid: true };
     }
     if (this.strictLlm && externalMode) {
       return {
@@ -550,6 +592,7 @@ export class BrainAdapter {
         fallback_blocked: true,
         llm_direct_hit: false,
         fallback_used: false,
+        raw_json_valid: Boolean(this._lastBuildJsonValid),
         error: 'LLM failed to emit valid sanitized Passport JSON (--strict-llm)',
         model_id: `${requestedMode}/${this.model || 'unknown'}`,
       };
@@ -560,17 +603,26 @@ export class BrainAdapter {
       ...localRes,
       llm_direct_hit: false,
       fallback_used: externalMode,
+      raw_json_valid: Boolean(this._lastBuildJsonValid),
     };
   }
 
   async _tryOllama(promptText, worldContext, skills, validSkillNames = []) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
+      const timer = setTimeout(() => controller.abort(), this.buildTimeoutMs);
       const criticCue = Array.isArray(worldContext?.doubt_kit_findings) && worldContext.doubt_kit_findings.length > 0
         ? ' Your prior proposal failed Doubt Kit grounding/safety checks in worldContext.doubt_kit_findings; fix the coordinates/params cleanly.'
         : '';
-      const sys = `You are Wishsmith Agent Passport Layer 3 Brain. Return strictly JSON with {"action":"execute_skill"|"patch_blueprint"|"rollback"|"compose_village"|"multi_step","skill":string,"theme":"cozy_meadow"|"medieval_keep"|"harbor_town"|"enchanted_sanctuary"|"wildwood_frontier"|"storybook_hamlet","blueprint_id":string,"params":object,"patch":object,"steps":array}. Available skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`;
+      const sys = [
+        'You are Wishsmith Agent Passport Layer 3 Brain. Output ONLY one JSON object (no prose/markdown).',
+        'Valid forms:',
+        '1) {"action":"execute_skill","skill":"<name>","params":{"origin":[x,0,z]}} (for spawn_pantry_asset use params:{"asset_id":"<id>","pos":[x,0,z],"yaw":0})',
+        '2) {"action":"compose_village","theme":"cozy_meadow"|"medieval_keep"|"harbor_town"|"enchanted_sanctuary"|"wildwood_frontier"|"storybook_hamlet"}',
+        '3) {"action":"rollback"}',
+        '4) {"action":"multi_step","steps":[{"action":"execute_skill","skill":"<name>","params":{...}}, ...]}',
+        `Available skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`,
+      ].join('\n');
       const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -579,6 +631,7 @@ export class BrainAdapter {
           model: this.ollamaModel,
           stream: false,
           format: 'json',
+          options: { temperature: 0.1, num_predict: 384 },
           messages: [
             { role: 'system', content: sys },
             { role: 'user', content: JSON.stringify({ prompt: promptText, worldContext }) },
@@ -590,7 +643,10 @@ export class BrainAdapter {
       const data = await resp.json();
       const content = data?.message?.content;
       if (!content) return null;
-      const clean = sanitizeBuildIntent(JSON.parse(content), validSkillNames);
+      const parsed = parseLlmJson(content);
+      this._lastBuildJsonValid = parsed.ok;
+      if (!parsed.ok) return null;
+      const clean = sanitizeBuildIntent(parsed.value, validSkillNames);
       if (clean) {
         return { ...clean, model_id: `ollama/${this.ollamaModel}` };
       }
@@ -722,13 +778,14 @@ export class BrainAdapter {
       telemetry,
     };
     let clean = null;
+    let rawJsonValid = false;
     let modelId = null;
     const externalMode = this.mode === 'ollama' || this.mode === 'openai';
 
     if (this.mode === 'ollama' || (this.mode === 'auto' && process.env.PASSPORT_OLLAMA_MODEL && (this.disableCircuitSkip || Date.now() >= this._ollamaSkipUntil))) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1500);
+        const timer = setTimeout(() => controller.abort(), this.hookTimeoutMs);
         const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -737,6 +794,7 @@ export class BrainAdapter {
             model: this.ollamaModel,
             stream: false,
             format: 'json',
+            options: { temperature: 0.1, num_predict: 128 },
             messages: [
               { role: 'system', content: sys },
               { role: 'user', content: JSON.stringify(payload) },
@@ -746,8 +804,11 @@ export class BrainAdapter {
         clearTimeout(timer);
         if (resp.ok) {
           const data = await resp.json();
-          const parsed = JSON.parse(data?.message?.content || '{}');
-          clean = sanitizeHookDecision(parsed, allowed);
+          const parsed = parseLlmJson(data?.message?.content || '');
+          rawJsonValid = parsed.ok;
+          if (parsed.ok) {
+            clean = sanitizeHookDecision(parsed.value, allowed);
+          }
           modelId = `ollama/${this.ollamaModel}`;
         }
       } catch {
@@ -786,7 +847,7 @@ export class BrainAdapter {
     }
 
     if (clean) {
-      return { ok: true, ...clean, llm_direct_hit: true, fallback_used: false, model_id: modelId };
+      return { ok: true, ...clean, llm_direct_hit: true, fallback_used: false, raw_json_valid: true, model_id: modelId };
     }
     if (this.strictLlm && externalMode) {
       return {
@@ -795,6 +856,7 @@ export class BrainAdapter {
         fallback_blocked: true,
         llm_direct_hit: false,
         fallback_used: false,
+        raw_json_valid: rawJsonValid,
         error: 'LLM failed to emit valid allowed_action (--strict-llm)',
       };
     }
@@ -804,7 +866,7 @@ export class BrainAdapter {
   async _tryOllamaRace(telemetry) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1200);
+      const timer = setTimeout(() => controller.abort(), this.hookTimeoutMs);
       const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -813,6 +875,7 @@ export class BrainAdapter {
           model: this.ollamaModel,
           stream: false,
           format: 'json',
+          options: { temperature: 0.1, num_predict: 160 },
           messages: [
             {
               role: 'system',
@@ -826,9 +889,11 @@ export class BrainAdapter {
       clearTimeout(timer);
       if (!resp.ok) return null;
       const data = await resp.json();
-      const clean = sanitizeRaceStrategy(JSON.parse(data?.message?.content || '{}'));
+      const parsed = parseLlmJson(data?.message?.content || '');
+      if (!parsed.ok) return null;
+      const clean = sanitizeRaceStrategy(parsed.value);
       if (clean) {
-        return { ...clean, model_id: `ollama/${this.ollamaModel}` };
+        return { ...clean, model_id: `ollama/${this.ollamaModel}`, raw_json_valid: true };
       }
       return null;
     } catch {

@@ -66,6 +66,7 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
         fallback_blocked: true,
         llm_direct_hit: false,
         fallback_used: false,
+        raw_json_valid: false,
         error: 'LLM failed to emit valid sanitized race strategy (--strict-llm)',
       };
     }
@@ -84,6 +85,7 @@ export async function decideHookAction(hook, telemetry = {}, brainAdapter = null
       strategy: strat,
       llm_direct_hit: Boolean(strat.llm_direct_hit),
       fallback_used: Boolean(strat.fallback_used),
+      raw_json_valid: Boolean(strat.raw_json_valid),
       ...(allowed.has('chat_callout') ? { callout: strat.banter } : {}),
     };
   }

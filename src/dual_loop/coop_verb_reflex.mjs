@@ -13,7 +13,18 @@ export const COOP_TOYBOX_VERBS = [
   'familiar_p2',
 ];
 
-export const COOP_VERB_SET = new Set(COOP_TOYBOX_VERBS);
+export const WAVE8_COOP_VERBS = [
+  'gravity_flip_relay',
+  'stack_and_balance',
+  'rhythm_cooking_chaos',
+  'magnet_heist_duo',
+  'critter_band_parade',
+  'domino_rube_sandbox',
+];
+
+export const ALL_COOP_VERBS = [...COOP_TOYBOX_VERBS, ...WAVE8_COOP_VERBS];
+
+export const COOP_VERB_SET = new Set(ALL_COOP_VERBS);
 
 function normDir(vec, fallback = [0, 0, -1]) {
   const v = Array.isArray(vec) && vec.length >= 3 ? vec : fallback;
@@ -147,6 +158,105 @@ export function stepCoopVerbReflex(verb, telemetry = {}, allowedActions = []) {
       move_vector: normDir(telemetry.unexplored_dir, [1, 0, -0.5]),
       scan_radius_m: action === 'pulse_scanner' ? 8.0 : 3.5,
       ...(wantCallout ? { callout: action === 'tag_target' ? 'Hidden artifact tagged!' : 'Sweeping the sector with co-op scanner!' } : {}),
+    };
+  }
+
+  if (verb === 'gravity_flip_relay') {
+    const inverted = Boolean(telemetry.gravity_inverted);
+    const shouldFlip = Boolean(telemetry.ceiling_pad_active && !inverted) || Boolean(telemetry.hazard_below) || Boolean(telemetry.partner_on_pad);
+    const action = shouldFlip
+      ? pickAllowed(allowed, list, ['p2_flip_gravity', 'p1_flip_gravity', 'primary_action', 'move_vector'])
+      : pickAllowed(allowed, list, ['move_vector', 'p2_action', 'primary_action']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir, [1, 0, 0]),
+      gravity_dir: shouldFlip ? (inverted ? [0, -1, 0] : [0, 1, 0]) : (inverted ? [0, 1, 0] : [0, -1, 0]),
+      ...(wantCallout ? { callout: shouldFlip ? 'Flipping gravity onto the relay pad!' : 'Heading toward the paired pad!' } : {}),
+    };
+  }
+
+  if (verb === 'stack_and_balance') {
+    const tilt = Number(telemetry.totem_tilt ?? 0);
+    const readyToss = Boolean(telemetry.ready_to_toss);
+    const action = readyToss && Math.abs(tilt) < 0.35
+      ? pickAllowed(allowed, list, ['p2_toss_or_prop', 'p1_toss_or_prop', 'p2_action', 'primary_action'])
+      : pickAllowed(allowed, list, ['move_vector', 'p2_toss_or_prop', 'p2_action']);
+    const counterX = Math.abs(tilt) >= 0.05 ? -Math.sign(tilt) * Math.min(1, Math.abs(tilt)) : 0;
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir([counterX, 0, 0], [0, 0, 0]),
+      balance_offset: Number(counterX.toFixed(3)),
+      ...(wantCallout ? { callout: action.includes('toss') ? 'Tossing critter onto the totem!' : 'Counter-balancing the seesaw gust!' } : {}),
+    };
+  }
+
+  if (verb === 'rhythm_cooking_chaos') {
+    const action = telemetry.dish_in_flight
+      ? pickAllowed(allowed, list, ['p2_catch', 'p2_action', 'primary_action'])
+      : telemetry.beat_window_open
+      ? pickAllowed(allowed, list, ['p1_chop', 'primary_action', 'p2_catch'])
+      : pickAllowed(allowed, list, ['move_vector', 'p2_catch', 'p1_chop']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.station_dir, [0, 0, -1]),
+      beat_sync: Boolean(telemetry.beat_window_open),
+      ...(wantCallout ? { callout: action === 'p2_catch' ? 'Catching the hot plate on beat!' : 'Chopping veggies in rhythm!' } : {}),
+    };
+  }
+
+  if (verb === 'magnet_heist_duo') {
+    const action = telemetry.partner_at_chasm || telemetry.key_in_range
+      ? pickAllowed(allowed, list, ['p2_magnet_toggle', 'p1_magnet_toggle', 'p2_action', 'primary_action'])
+      : telemetry.gap_ahead
+      ? pickAllowed(allowed, list, ['jump', 'move_vector'])
+      : pickAllowed(allowed, list, ['move_vector', 'p2_magnet_toggle', 'jump']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir, [0, 0, -1]),
+      polarity: telemetry.polarity || 'north_south',
+      ...(wantCallout ? { callout: action.includes('magnet') ? 'Engaging Polaris buddy-magnet sling!' : 'Closing in on the vault key!' } : {}),
+    };
+  }
+
+  if (verb === 'critter_band_parade') {
+    const action = telemetry.beat_gate_near
+      ? pickAllowed(allowed, list, ['hop_on_beat', 'p2_jump', 'p1_jump', 'primary_action'])
+      : telemetry.obstacle_ahead
+      ? pickAllowed(allowed, list, ['p2_jump', 'p1_jump', 'move_vector'])
+      : pickAllowed(allowed, list, ['move_vector', 'hop_on_beat', 'p2_action']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.parade_dir, [1, 0, 0]),
+      beat_phase: Number(telemetry.beat_phase ?? 0),
+      ...(wantCallout ? { callout: action === 'hop_on_beat' ? 'Conga hop through the beat gate!' : 'Recruiting sleepy critters into our band!' } : {}),
+    };
+  }
+
+  if (verb === 'domino_rube_sandbox') {
+    const action = telemetry.chain_ready
+      ? pickAllowed(allowed, list, ['start_chain_run', 'primary_action'])
+      : telemetry.need_cycle_piece
+      ? pickAllowed(allowed, list, ['cycle_piece', 'p2_place_piece'])
+      : telemetry.piece_gap_ahead
+      ? pickAllowed(allowed, list, ['p2_place_piece', 'p1_place_piece', 'p2_action'])
+      : pickAllowed(allowed, list, ['move_vector', 'p2_place_piece', 'start_chain_run']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.slot_dir, [1, 0, 0]),
+      piece_slot: telemetry.target_slot || [0, 0, 0],
+      ...(wantCallout ? { callout: action === 'start_chain_run' ? 'Launching the domino-windmill chain reaction!' : 'Snapping next Rube Goldberg piece!' } : {}),
     };
   }
 

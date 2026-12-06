@@ -430,7 +430,7 @@ export function spawn_pantry_asset({
     yaw: Number(yaw || 0),
     bbox_m: [...bbox],
     pivot_grounded_y: 0.0,
-    has_glb: Boolean(asset?.glb_path),
+    has_glb: Boolean(asset?.glb_path || (asset?.pack && pantry.packReader?.hasReadablePacks())),
     license: asset?.license || 'CC0-1.0',
     sockets: socketInfo.sockets,
     dual_physics_ready: socketInfo.dual_physics_ready,

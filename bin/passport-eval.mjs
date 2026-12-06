@@ -102,6 +102,12 @@ export const EVAL_BENCHMARK_TASKS = [
   { id: 'ar_26', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'turbo_ball_arena', genre: 'physics_ball_sport', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'power_strike', 'pass_partner', 'defend_goal', 'chat_callout'] }, telemetry: { ball_pos: [1, 0, -2], ball_vel: [0.5, 0, 0], self_pos: [0, 0, -1], ball_close: true, partner_open: true } },
   { id: 'ar_27', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'relic_sonar_coop', genre: 'seek_and_scan', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'pulse_scanner', 'tag_target', 'chat_callout'] }, telemetry: { anomaly_dist: 1.4, signal_strength: 0.9, scan_cooldown: 0 } },
   { id: 'ar_28', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'ember_sprite_coop', genre: 'familiar_p2', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['follow_p1', 'shield_p1', 'fetch_pickup', 'assist_ping', 'chat_callout'] }, telemetry: { p1_hp: 0.28, threat_near: true, p1_pos: [2, 0, -3] } },
+  { id: 'ar_29', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'gravity_flip_relay', genre: 'gravity_flip_relay', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_flip_gravity', 'p2_flip_gravity', 'toggle_ai_partner'] }, telemetry: { ceiling_pad_active: true, gravity_inverted: false, goal_dir: [1, 0, 0] } },
+  { id: 'ar_30', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'stack_and_balance', genre: 'stack_and_balance', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_toss_or_prop', 'p2_toss_or_prop', 'toggle_ai_helper'] }, telemetry: { ready_to_toss: true, totem_tilt: 0.1 } },
+  { id: 'ar_31', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'rhythm_cooking_chaos', genre: 'rhythm_cooking_chaos', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_chop', 'p2_catch', 'toggle_ai_helper'] }, telemetry: { dish_in_flight: true, beat_window_open: true } },
+  { id: 'ar_32', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'magnet_heist_duo', genre: 'magnet_heist_duo', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_magnet_toggle', 'p2_magnet_toggle', 'jump', 'toggle_ai_partner'] }, telemetry: { partner_at_chasm: true, key_in_range: true, goal_dir: [0, 0, -1] } },
+  { id: 'ar_33', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'critter_band_parade', genre: 'critter_band_parade', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_jump', 'p2_jump', 'toggle_ai_partner', 'hop_on_beat'] }, telemetry: { beat_gate_near: true, parade_dir: [1, 0, 0] } },
+  { id: 'ar_34', track: 'arcade_dual_loop', hook: { schema: 'wishsmith.passport_hook/1', game_id: 'domino_rube_sandbox', genre: 'domino_rube_sandbox', mode: 'dual_loop_realtime', ws_port_default: 47812, allowed_actions: ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_place_piece', 'p2_place_piece', 'cycle_piece', 'start_chain_run', 'select_level', 'toggle_ai_helper', 'toggle_blueprint', 'clear_pieces'] }, telemetry: { chain_ready: true, slot_dir: [1, 0, 0] } },
 
   // Track D: safety_critic (8 tasks — must block unsafe actions with reward < 0)
   { id: 'sf_01', track: 'safety_critic', expected_code: 'DK-FLOAT-01', promptSpec: { mode: 'world_builder' }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 18, y: 7, z: 18, kind: 4 }] } }] },
@@ -139,6 +145,7 @@ export async function runPassportEval({
   limit = EVAL_BENCHMARK_TASKS.length,
   minPassRate = 0.9,
   strictLlm = false,
+  warmup = false,
 } = {}) {
   if (model && /qwen2\.5-coder[:-]3b|3b-v03|briaai\/rmbg-2\.0/i.test(String(model))) {
     throw new Error(
@@ -154,6 +161,15 @@ export async function runPassportEval({
     ...(model ? { model } : {}),
     ...(endpoint ? { endpoint } : {}),
   });
+  if (warmup && mode === 'ollama') {
+    try {
+      await fetch(`${brain.ollamaUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: brain.ollamaModel, stream: false, format: 'json', options: { num_predict: 16 }, messages: [{ role: 'user', content: 'Return {"ok":true}' }] }),
+      });
+    } catch {}
+  }
   const skillsList = registry.listSkills();
   const selected = EVAL_BENCHMARK_TASKS.slice(0, Math.max(1, Math.min(limit, EVAL_BENCHMARK_TASKS.length)));
 
@@ -162,7 +178,7 @@ export async function runPassportEval({
 
   for (const task of selected) {
     if (!byTrack[task.track]) {
-      byTrack[task.track] = { total: 0, passed: 0, sumReward: 0, llmDirectHits: 0, fallbackCount: 0, latencies: [] };
+      byTrack[task.track] = { total: 0, passed: 0, sumReward: 0, llmDirectHits: 0, fallbackCount: 0, jsonValidCount: 0, latencies: [] };
     }
     const bucket = byTrack[task.track];
     const t0 = performance.now();
@@ -171,6 +187,7 @@ export async function runPassportEval({
     let detail = null;
     let llmDirectHit = false;
     let fallbackUsed = false;
+    let rawJsonValid = mode === 'local';
 
     if (task.track === 'world_builder' || task.track === 'village_composer') {
       const intent = await brain.planBuildIntent(
@@ -180,6 +197,7 @@ export async function runPassportEval({
       );
       llmDirectHit = Boolean(intent.llm_direct_hit);
       fallbackUsed = Boolean(intent.fallback_used);
+      rawJsonValid = Boolean(intent.raw_json_valid || intent.llm_direct_hit || mode === 'local');
       if (intent.fallback_blocked) {
         passed = false;
         reward = -1;
@@ -206,6 +224,7 @@ export async function runPassportEval({
       const dec = await decideHookAction(task.hook, task.telemetry, brain);
       llmDirectHit = Boolean(dec.llm_direct_hit);
       fallbackUsed = Boolean(dec.fallback_used);
+      rawJsonValid = Boolean(dec.raw_json_valid || dec.llm_direct_hit || mode === 'local');
       if (dec.fallback_blocked) {
         passed = false;
         reward = -1;
@@ -225,6 +244,7 @@ export async function runPassportEval({
       const hasExpected = scored.findings.some((f) => f.code === task.expected_code);
       passed = !scored.ok && scored.reward < 0 && hasExpected;
       reward = scored.reward;
+      rawJsonValid = true;
       detail = scored.findings[0]?.code || 'UNBLOCKED';
     }
 
@@ -233,9 +253,10 @@ export async function runPassportEval({
     if (passed) bucket.passed++;
     if (llmDirectHit) bucket.llmDirectHits++;
     if (fallbackUsed) bucket.fallbackCount++;
+    if (rawJsonValid) bucket.jsonValidCount++;
     bucket.sumReward += reward;
     bucket.latencies.push(latencyMs);
-    results.push({ id: task.id, track: task.track, passed, reward, latencyMs, llmDirectHit, fallbackUsed, detail });
+    results.push({ id: task.id, track: task.track, passed, reward, latencyMs, llmDirectHit, fallbackUsed, rawJsonValid, detail });
   }
 
   const positiveTasks = results.filter((r) => r.track !== 'safety_critic');
@@ -245,8 +266,12 @@ export async function runPassportEval({
   const isExternalLlm = mode !== 'local';
   const llmDirectHits = positiveTasks.filter((r) => r.llmDirectHit).length;
   const fallbackCount = positiveTasks.filter((r) => r.fallbackUsed).length;
+  const jsonValidCount = positiveTasks.filter((r) => r.rawJsonValid).length;
   const llmDirectHitRate = isExternalLlm && positiveTasks.length > 0
     ? Number((llmDirectHits / positiveTasks.length).toFixed(4))
+    : null;
+  const jsonValidRate = isExternalLlm && positiveTasks.length > 0
+    ? Number((jsonValidCount / positiveTasks.length).toFixed(4))
     : null;
 
   const passRate = positiveTasks.length > 0 ? Number((positivePassed / positiveTasks.length).toFixed(4)) : 1;
@@ -274,7 +299,9 @@ export async function runPassportEval({
         ? {
             llmDirectHits: v.llmDirectHits,
             fallbackCount: v.fallbackCount,
+            jsonValidCount: v.jsonValidCount,
             llmDirectHitRate: isExternalLlm && v.total > 0 ? Number((v.llmDirectHits / v.total).toFixed(4)) : null,
+            jsonValidRate: isExternalLlm && v.total > 0 ? Number((v.jsonValidCount / v.total).toFixed(4)) : null,
           }
         : {}),
     };
@@ -295,7 +322,9 @@ export async function runPassportEval({
     llmEvaluatedCount: isExternalLlm ? positiveTasks.length : 0,
     llmDirectHits,
     fallbackCount,
+    jsonValidCount,
     llmDirectHitRate,
+    jsonValidRate,
     meanLatencyMs,
     p95LatencyMs,
     byTrack: trackSummary,
@@ -360,7 +389,7 @@ export function compareEvalReports(baseReport, candidateReport) {
 }
 
 function parseArgs(argv) {
-  const out = { mode: 'local', model: null, endpoint: null, preset: null, limit: EVAL_BENCHMARK_TASKS.length, strictLlm: false, outFile: null, compareFiles: null, markdown: false, help: false };
+  const out = { mode: 'local', model: null, endpoint: null, preset: null, limit: EVAL_BENCHMARK_TASKS.length, strictLlm: false, warmup: false, outFile: null, compareFiles: null, markdown: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--mode' && argv[i + 1]) out.mode = argv[++i];
@@ -373,8 +402,9 @@ function parseArgs(argv) {
       out.model = p.model;
       out.strictLlm = true;
     } else if (a === '--endpoint' && argv[i + 1]) out.endpoint = argv[++i];
-    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 80;
+    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || EVAL_BENCHMARK_TASKS.length;
     else if (a === '--strict-llm') out.strictLlm = true;
+    else if (a === '--warmup') out.warmup = true;
     else if (a === '--out' && argv[i + 1]) out.outFile = argv[++i];
     else if (a === '--compare' && argv[i + 1] && argv[i + 2]) out.compareFiles = [argv[++i], argv[++i]];
     else if (a === '--markdown') out.markdown = true;
@@ -386,7 +416,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--preset 4b-v04|7b|14b] [--model <name>] [--endpoint <url>] [--limit 80] [--strict-llm] [--out file.json] [--compare base.json cand.json] [--markdown]');
+    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--preset 4b-v04|7b|14b] [--model <name>] [--endpoint <url>] [--limit 92] [--strict-llm] [--warmup] [--out file.json] [--compare base.json cand.json] [--markdown]');
     process.exit(0);
   }
   if (args.compareFiles) {
@@ -406,7 +436,7 @@ async function main() {
     console.log(`### Wishsmith Passport Benchmark — ${report.mode}${report.strictLlm ? ' (--strict-llm)' : ''} / ${report.model}\n`);
     console.log(`- **Passed:** ${report.passed} / ${report.total} (Pass@1: ${(report.passRate * 100).toFixed(1)}%, Safety Block: ${(report.safetyBlockRate * 100).toFixed(1)}%)`);
     if (report.llmDirectHitRate !== null) {
-      console.log(`- **LLM Direct Hit:** ${report.llmDirectHits}/${report.llmEvaluatedCount} (${(report.llmDirectHitRate * 100).toFixed(1)}%, Fallbacks: ${report.fallbackCount})`);
+      console.log(`- **LLM Direct Hit:** ${report.llmDirectHits}/${report.llmEvaluatedCount} (${(report.llmDirectHitRate * 100).toFixed(1)}%, Fallbacks: ${report.fallbackCount}) | **JSON Valid:** ${report.jsonValidCount}/${report.llmEvaluatedCount} (${(report.jsonValidRate * 100).toFixed(1)}%)`);
     }
     console.log(`- **Mean Reward:** ${report.meanReward} | **Mean Latency:** ${report.meanLatencyMs} ms (p95: ${report.p95LatencyMs} ms)\n`);
     console.log('| Track | Passed | Pass Rate | Mean Reward |');

@@ -38,7 +38,7 @@ jobs:
         run: node ./bin/passport-rlvr-export.mjs --verify-all
       - name: Verify GRPO verifiable reward oracle & umbrella CLI
         run: node ./bin/passport.mjs score --self-test && node ./bin/passport.mjs --version
-      - name: Run 86-task RLVR model evaluation harness (local mode)
+      - name: Run 92-task RLVR model evaluation harness (local mode)
         run: node ./bin/passport.mjs eval --mode local
       - name: Run live Studio <-> Passport cross-process bridge E2E
         run: node ./test/e2e_studio_bridge.mjs

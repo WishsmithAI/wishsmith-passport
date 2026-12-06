@@ -17,7 +17,7 @@
    - **7 Built-in Composable Primitives:** `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
    - **43 Declarative Community Skills (`src/skills/community/*.json`):** `build_garden_gazebo`, `build_windmill`, `build_treehouse`, `build_bridge`, `build_barn`, `build_lighthouse`, `build_watchtower`, `build_cottage`, `build_castle_keep`, `build_greenhouse`, `build_bakery`, `build_water_well`, `build_pier_dock`, `build_tavern`, `build_clocktower`, `build_stable`, `build_pagoda`, `build_amphitheater`, `build_observatory`, `build_library`, `build_market_stall`, `build_courtyard_fountain`, `build_space_launchpad`, `build_dungeon_gate`, `build_food_cafe`, `build_wizard_tower`, `build_boat_house`, `build_stone_arch_bridge`, `build_animal_sanctuary`, `build_dragon_roost`, `build_koi_pond`, `build_beehive_apiary`, `build_ice_igloo`, `build_reef_cove`, `build_woodland_lodge`, `build_owl_roost`, `build_spider_grotto`, `build_compost_garden`, `build_bamboo_pavilion`, `build_otter_dock`, `build_bunny_warren`, `build_cat_cafe`, `build_flamingo_lagoon`.
    - Purely declarative JSON (`wishsmith.passport_skill/1`) verified by `DoubtKitGuard` before persistence (`PASSPORT_R` path-safe `[a-z0-9_]{3,48}`). Dynamic code execution is strictly forbidden.
-   - **Automated RLVR Evaluation Harness (`bin/passport-eval.mjs`):** `86`-task benchmark across 4 tracks (`43 world_builder` incl. Batches 1–7 heroes/critters & compound `multi_step` prompts, `7 village_composer` across all 6 themes, `28 arcade_dual_loop` covering all `20/20` genres + `6` Couch-Co-Op Toybox Verbs, `8 safety_critic`) with `--preset 4b-v04`, `--strict-llm`, and `--compare base.json cand.json --markdown`.
+   - **Automated RLVR Evaluation Harness (`bin/passport-eval.mjs`):** `92`-task benchmark across 4 tracks (`43 world_builder` incl. Batches 1–7 heroes/critters & compound `multi_step` prompts, `7 village_composer` across all 6 themes, `34 arcade_dual_loop` covering all **`32` Arcade v2.4.0 kits**: 20 genres + 6 Couch-Co-Op Toybox Verbs + 6 Wave 8 Co-Op kits, `8 safety_critic`) with `--preset 4b-v04`, `--strict-llm`, `--warmup`, `jsonValidRate`, and `--compare base.json cand.json --markdown`.
 
 3. **Layer 3 — Async Brain Adapter & Voyager 1-Turn Critic Self-Repair:**
    - Pluggable providers: **Ollama**, **OpenAI-compatible REST** (runtime env vars only), **Claude Code CLI** (with automatic ToS/403/rate-limit circuit breaker), and zero-latency offline deterministic spatial & race planners.
@@ -61,6 +61,7 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `POST` | `/api/coop/register` | Register a co-op agent with explicit `[minX, minZ]..[maxX, maxZ]` yard bounds |
 | `POST` | `/api/coop/execute` | Execute an isolated build inside the agent's yard (`COOP-R2-YARD-VIOLATION` on escape) |
 | `POST` | `/api/coop/undo` | Roll back an individual co-op agent's most recent snapshot |
+| `POST` | `/api/coop/wave8-edit` | Execute a Wave 8 Co-Op RFC 6902 live edit (`place_domino_chain`, `stack_critter_totem`, `flip_gravity_pad`, `toggle_magnet_node`, `queue_kitchen_order`, `spawn_parade_line`) and broadcast `wave8_edit` |
 | `POST` | `/api/compose-village` | Transactional 4-plot multi-agent settlement composition (`cozy_meadow`, `medieval_keep`, `harbor_town`, `enchanted_sanctuary`, `wildwood_frontier`, `storybook_hamlet`) |
 
 ---
@@ -88,6 +89,7 @@ Every request message may include `"request_id"` for correlated async promises (
 - `import_snapshot` `{ snapshot }`
 - `undo_patch` `{}` · `redo` `{}`
 - `join_room` `{ room_id, peer_id?, role? }` · `leave_room` `{ room_id, peer_id? }` · `room_event` `{ room_id, event, payload? }`
+- `wave8_edit` `{ verb, params?, room_id?, peer_id? }`
 
 ### Server -> Client Events & Replies
 - On connect: `hello` `{ schema: "wishsmith.passport/1", pantry_glb_enabled, skills, rooms, state }`

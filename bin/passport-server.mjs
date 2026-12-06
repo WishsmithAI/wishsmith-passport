@@ -161,6 +161,7 @@ export async function startPassportServer(options = {}) {
             'POST /api/coop/register',
             'POST /api/coop/execute',
             'POST /api/coop/undo',
+            'POST /api/coop/wave8-edit',
             'POST /api/compose-village',
             'POST /api/rooms/join',
             'POST /api/rooms/leave',
@@ -186,6 +187,7 @@ export async function startPassportServer(options = {}) {
             'coop_execute',
             'coop_undo',
             'coop_list',
+            'wave8_edit',
             'compose_village',
             'join_room',
             'leave_room',
@@ -612,6 +614,21 @@ function mapStudioKind(kind) {
         const result = runtime.coop.undoAgent(body.agent_id);
         return sendJson(result.ok ? 200 : 400, result);
       }
+      if (req.method === 'POST' && cleanUrl === '/api/coop/wave8-edit') {
+        const body = await readJsonBody(req);
+        const result = runtime.executeWave8Edit(body.verb, body.params || {}, {
+          blueprintId: body.blueprint_id,
+          userPrompt: body.user_prompt || '',
+        });
+        if (result.ok && body.room_id && wsHub) {
+          rooms.broadcastRoom(
+            body.room_id,
+            { type: 'room_event', room_id: rooms.normalizeRoomId(body.room_id), from: body.peer_id || 'co_builder', event: 'wave8_edit', payload: { verb: body.verb, zobrist_after: result.zobrist_after, entities: result.entities_spawned } },
+            wsHub.sendJson
+          );
+        }
+        return sendJson(result.ok ? 200 : 400, result);
+      }
       if (req.method === 'POST' && cleanUrl === '/api/compose-village') {
         const body = await readJsonBody(req);
         const result = runtime.coop.composeVillage({
@@ -760,6 +777,20 @@ function mapStudioKind(kind) {
             ok: true,
             agents: runtime.coop.listAgents(),
           });
+        } else if (msg.type === 'wave8_edit') {
+          const result = runtime.executeWave8Edit(msg.verb, msg.params || {}, {
+            blueprintId: msg.blueprint_id,
+            userPrompt: msg.user_prompt || '',
+          });
+          wsHub.sendJson(socket, { type: 'wave8_edit_result', request_id: msg.request_id || null, ...result });
+          if (result.ok && msg.room_id) {
+            rooms.broadcastRoom(
+              msg.room_id,
+              { type: 'room_event', room_id: rooms.normalizeRoomId(msg.room_id), from: msg.peer_id || 'peer', event: 'wave8_edit', payload: { verb: msg.verb, zobrist_after: result.zobrist_after } },
+              wsHub.sendJson,
+              socket
+            );
+          }
         } else if (msg.type === 'compose_village') {
           const result = runtime.coop.composeVillage({
             theme: msg.theme || 'cozy_meadow',

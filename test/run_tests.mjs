@@ -24,10 +24,11 @@ import {
   patch_blueprint,
 } from '../src/skills/primitives.mjs';
 import { SkillRegistry } from '../src/skills/registry.mjs';
-import { BrainAdapter, planSpatialIntentLocal, resolveSpatialDirection, sanitizeBuildIntent } from '../src/brain/brain_adapter.mjs';
+import { BrainAdapter, parseLlmJson, planSpatialIntentLocal, resolveSpatialDirection, sanitizeBuildIntent } from '../src/brain/brain_adapter.mjs';
 import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controller.mjs';
 import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
-import { COOP_TOYBOX_VERBS, stepCoopVerbReflex } from '../src/dual_loop/coop_verb_reflex.mjs';
+import { COOP_TOYBOX_VERBS, WAVE8_COOP_VERBS, stepCoopVerbReflex } from '../src/dual_loop/coop_verb_reflex.mjs';
+import { WAVE8_LIVE_EDIT_VERBS } from '../src/skills/wave8_coop_edits.mjs';
 import { ArcadeRoomBridge } from '../adapters/web/arcade-room-bridge.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
 import { initPassportInProject } from '../bin/passport-init.mjs';
@@ -3048,13 +3049,107 @@ async function main() {
       assert.equal(fakeClient.sent[0].room_id, 'COOP9');
       bridge.stop();
 
-      // 3. Expanded 86-Task Eval Harness covering all 20 genres + 6 Couch-Co-Op Toybox Verbs
+      // 3. Expanded 92-Task Eval Harness covering all 20 genres + 6 Couch-Co-Op Toybox + 6 Wave 8 Kits
       const eval86 = await runPassportEval({ mode: 'local' });
-      assert.equal(eval86.ok, true, `86-task eval failed: ${JSON.stringify(eval86.failures)}`);
-      assert.equal(eval86.total, 86);
-      assert.equal(eval86.byTrack.arcade_dual_loop.total, 28);
+      assert.equal(eval86.ok, true, `86+ task eval failed: ${JSON.stringify(eval86.failures)}`);
+      assert.ok(eval86.total >= 86);
+      assert.ok(eval86.byTrack.arcade_dual_loop.total >= 28);
       assert.equal(eval86.passRate, 1);
       assert.equal(eval86.safetyBlockRate, 1);
+    });
+
+    await run('42. Wave 8 Co-Op Reflexes (6 Kits), RFC 6902 Live-Edit Verbs, parseLlmJson & 92-Task 32-Kit Eval', async () => {
+      // 1. All 6 Wave 8 Couch-Co-Op Reflexes (< 0.1 ms tick, exact Arcade v2.4.0 allowed_actions)
+      assert.equal(WAVE8_COOP_VERBS.length, 6);
+      const tW0 = performance.now();
+      for (let i = 0; i < 600; i++) {
+        const v = WAVE8_COOP_VERBS[i % 6];
+        const r = stepCoopVerbReflex(v, { ceiling_pad_active: true, ready_to_toss: true, totem_tilt: 0.1, beat_window_open: true, partner_at_chasm: true, beat_gate_near: true, chain_ready: true }, []);
+        assert.equal(r.ok, true);
+      }
+      assert.ok((performance.now() - tW0) / 600 < 0.2, 'Wave 8 reflex exceeded 0.2 ms budget');
+
+      const wave8Hooks = [
+        ['gravity_flip_relay', ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_flip_gravity', 'p2_flip_gravity', 'toggle_ai_partner'], { ceiling_pad_active: true }, 'p2_flip_gravity'],
+        ['stack_and_balance', ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_toss_or_prop', 'p2_toss_or_prop', 'toggle_ai_helper'], { ready_to_toss: true, totem_tilt: 0.05 }, 'p2_toss_or_prop'],
+        ['rhythm_cooking_chaos', ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_chop', 'p2_catch', 'toggle_ai_helper'], { dish_in_flight: true }, 'p2_catch'],
+        ['magnet_heist_duo', ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_magnet_toggle', 'p2_magnet_toggle', 'jump', 'toggle_ai_partner'], { partner_at_chasm: true }, 'p2_magnet_toggle'],
+        ['critter_band_parade', ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_jump', 'p2_jump', 'toggle_ai_partner', 'hop_on_beat'], { beat_gate_near: true }, 'hop_on_beat'],
+        ['domino_rube_sandbox', ['move_vector', 'primary_action', 'p2_action', 'reset', 'p1_place_piece', 'p2_place_piece', 'cycle_piece', 'start_chain_run', 'select_level', 'toggle_ai_helper', 'toggle_blueprint', 'clear_pieces'], { chain_ready: true }, 'start_chain_run'],
+      ];
+      for (const [verb, allowedActions, telemetry, expected] of wave8Hooks) {
+        const dec = await decideHookAction({
+          schema: 'wishsmith.passport_hook/1',
+          game_id: verb,
+          genre: verb,
+          mode: 'dual_loop_realtime',
+          ws_port_default: 47812,
+          allowed_actions: allowedActions,
+        }, telemetry);
+        assert.equal(dec.ok, true);
+        assert.equal(dec.action, expected);
+      }
+
+      // 2. All 6 Wave 8 RFC 6902 Live-Edit Verbs + REST /api/coop/wave8-edit + WS wave8_edit + Socket Snap + Undo/Redo
+      assert.equal(WAVE8_LIVE_EDIT_VERBS.length, 6);
+      const wDir = join(tempRoot, 'wave8_rt_test');
+      mkdirSync(wDir, { recursive: true });
+      const wSrv = await startPassportServer({ port: 0, baseDir: wDir, brain: 'local' });
+      try {
+        const c1 = new PassportClient(wSrv.wsUrl);
+        const c2 = new PassportClient(wSrv.wsUrl);
+        await c1.connect();
+        await c2.connect();
+        const received = [];
+        c2.on('room_event', (e) => received.push(e));
+        await c1.joinRoom('W8ROOM', { peer_id: 'w8_alice', role: 'co_builder' });
+        await c2.joinRoom('W8ROOM', { peer_id: 'w8_bob', role: 'co_builder' });
+
+        for (let idx = 0; idx < WAVE8_LIVE_EDIT_VERBS.length; idx++) {
+          const verb = WAVE8_LIVE_EDIT_VERBS[idx];
+          const origin = [10 + idx * 7, 0, 14 + (idx % 2) * 10];
+          const res = await c1.executeWave8Edit(verb, { origin }, 'W8ROOM', 'w8_alice');
+          assert.equal(res.ok, true, `Wave 8 verb ${verb} failed: ${JSON.stringify(res)}`);
+          assert.equal(res.doubt_kit_verdict, 'PASS');
+          assert.equal(res.doubt_kit_score, 100);
+          assert.equal(res.json_patch.rfc, 'RFC 6902');
+          if (verb === 'stack_critter_totem') {
+            const topEnt = res.state.entities.find((e) => e.asset_id === 'anim_rain_frog' && e.snapped_to?.kind === 'entity');
+            assert.ok(topEnt, 'Expected stacked frog socket-snapped on top of koala');
+            assert.equal(topEnt.snap_error_m, 0);
+          }
+        }
+
+        // REST POST /api/coop/wave8-edit + Undo/Redo round-trip
+        const stBeforeUndo = await c1.getState();
+        const undo1 = await c2.undoPatch();
+        assert.equal(undo1.ok, true);
+        assert.notEqual(undo1.zobrist_hash, stBeforeUndo.state.zobrist_hash);
+        const redo1 = await c1.redo();
+        assert.equal(redo1.ok, true);
+        assert.equal(redo1.zobrist_hash, stBeforeUndo.state.zobrist_hash);
+        await new Promise((r) => setTimeout(r, 80));
+        assert.ok(received.filter((e) => e.event === 'wave8_edit').length >= 6);
+
+        c1.close();
+        c2.close();
+      } finally {
+        await wSrv.close();
+      }
+
+      // 3. parseLlmJson (<think> blocks + fenced JSON + malformed tracking) & 92-Task 32-Kit Eval
+      const pThink = parseLlmJson('<think>reasoning step</think>\n```json\n{"action":"execute_skill","skill":"build_cottage"}\n```');
+      assert.equal(pThink.ok, true);
+      assert.equal(pThink.value.skill, 'build_cottage');
+      const pBad = parseLlmJson('not json at all');
+      assert.equal(pBad.ok, false);
+
+      const eval92 = await runPassportEval({ mode: 'local' });
+      assert.equal(eval92.ok, true, `92-task eval failed: ${JSON.stringify(eval92.failures)}`);
+      assert.equal(eval92.total, 92);
+      assert.equal(eval92.byTrack.arcade_dual_loop.total, 34);
+      assert.equal(eval92.passRate, 1);
+      assert.equal(eval92.safetyBlockRate, 1);
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

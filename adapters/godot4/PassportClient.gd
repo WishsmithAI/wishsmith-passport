@@ -229,6 +229,16 @@ func send_room_event(room_id: String, event_name: String, payload: Dictionary = 
 		"from": from_peer,
 	})
 
+func execute_wave8_edit(verb: String, params: Dictionary = {}, room_id: String = "") -> void:
+	var payload := {
+		"type": "wave8_edit",
+		"verb": verb,
+		"params": params,
+	}
+	if room_id != "":
+		payload["room_id"] = room_id
+	_send_json(payload)
+
 func import_snapshot(snapshot: Dictionary) -> void:
 	_send_json({
 		"type": "import_snapshot",

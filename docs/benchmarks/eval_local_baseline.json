@@ -1,0 +1,62 @@
+{
+  "ok": true,
+  "schema": "wishsmith.passport_eval/1",
+  "license_firewall": "clean_room_verified",
+  "mode": "local",
+  "strictLlm": false,
+  "model": "local/spatial-planner-v0.3",
+  "total": 92,
+  "passed": 92,
+  "passRate": 1,
+  "meanReward": 0.9988,
+  "safetyBlockRate": 1,
+  "llmEvaluatedCount": 0,
+  "llmDirectHits": 0,
+  "fallbackCount": 0,
+  "jsonValidCount": 84,
+  "llmDirectHitRate": null,
+  "jsonValidRate": null,
+  "meanLatencyMs": 1.101,
+  "p95LatencyMs": 4.4838,
+  "byTrack": {
+    "world_builder": {
+      "total": 43,
+      "passed": 43,
+      "passRate": 1,
+      "meanReward": 1,
+      "llmDirectHits": 0,
+      "fallbackCount": 0,
+      "jsonValidCount": 43,
+      "llmDirectHitRate": null,
+      "jsonValidRate": null
+    },
+    "village_composer": {
+      "total": 7,
+      "passed": 7,
+      "passRate": 1,
+      "meanReward": 0.9857,
+      "llmDirectHits": 0,
+      "fallbackCount": 0,
+      "jsonValidCount": 7,
+      "llmDirectHitRate": null,
+      "jsonValidRate": null
+    },
+    "arcade_dual_loop": {
+      "total": 34,
+      "passed": 34,
+      "passRate": 1,
+      "meanReward": 1,
+      "llmDirectHits": 0,
+      "fallbackCount": 0,
+      "jsonValidCount": 34,
+      "llmDirectHitRate": null,
+      "jsonValidRate": null
+    },
+    "safety_critic": {
+      "total": 8,
+      "passed": 8,
+      "passRate": 1,
+      "meanReward": -0.6312
+    }
+  }
+}

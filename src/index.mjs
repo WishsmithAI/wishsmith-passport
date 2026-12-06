@@ -36,7 +36,9 @@ export {
 } from './brain/brain_adapter.mjs';
 
 export { validatePassportHook, decideHookAction } from './dual_loop/arcade_hook_driver.mjs';
-export { COOP_TOYBOX_VERBS, COOP_VERB_SET, stepCoopVerbReflex } from './dual_loop/coop_verb_reflex.mjs';
+export { COOP_TOYBOX_VERBS, WAVE8_COOP_VERBS, ALL_COOP_VERBS, COOP_VERB_SET, stepCoopVerbReflex } from './dual_loop/coop_verb_reflex.mjs';
+export { WAVE8_LIVE_EDIT_VERBS, compileWave8Edit } from './skills/wave8_coop_edits.mjs';
+export { parseLlmJson } from './brain/brain_adapter.mjs';
 export { createCircuit, sampleTrack, findNearestU, stepKartReflex, createRaceState } from './dual_loop/race_controller.mjs';
 
 export { PassportRuntime } from './protocol/passport_runtime.mjs';
