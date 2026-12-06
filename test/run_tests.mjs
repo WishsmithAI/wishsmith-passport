@@ -2510,6 +2510,85 @@ async function main() {
       }
     });
 
+    await run('39. 100% 20/20 Batch 7 Rigged Animated Pre-Staging, WebGL Rigged GLB Parser & Engine Parity', async () => {
+      // 1. All 20/20 Forge Batch 7 IDs resolve cleanly offline with grounded pivot & animations
+      const offlineResolver = new PantryResolver({ catalogPath: '', extraCatalogs: '', forgeDropsDir: '' });
+      const batch7Ids = [
+        'anim_koala_cute', 'anim_dairy_cow', 'anim_rain_frog', 'anim_friendly_spider', 'anim_red_panda',
+        'anim_baby_trex', 'anim_penguin_waddle', 'anim_earthworm_buddy', 'anim_hero_adventurer', 'anim_hero_knight',
+        'anim_hero_wizard', 'anim_hero_racer', 'anim_hero_gardener', 'anim_hero_chef', 'anim_golf_windmill_spin',
+        'anim_plat_warp_pipe_tube', 'anim_plat_spring_bounce', 'anim_party_treasure_chest', 'anim_party_prize_wheel_spin',
+        'anim_cozy_lantern_sway',
+      ];
+      for (const id of batch7Ids) {
+        const asset = offlineResolver.getAsset(id);
+        assert.ok(asset, `Missing offline Batch 7 asset ${id}`);
+        assert.equal(asset.pivot_grounded_y, 0);
+        assert.ok(Array.isArray(asset.animations) && asset.animations.length >= 1);
+      }
+
+      // 2. WebGL glb_loader extracts rigged, jointCount & animationNames on skinned animated GLBs
+      const binPos = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0.5, 1, 0]).buffer);
+      const binNorm = Buffer.from(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]).buffer);
+      const rawBin = Buffer.concat([binPos, binNorm]);
+      const jsonObj = {
+        asset: { version: '2.0' },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0, skin: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 } }] }],
+        skins: [{ joints: [0, 1, 2, 3, 4] }],
+        animations: [{ name: 'idle', channels: [], samplers: [] }, { name: 'walk', channels: [], samplers: [] }],
+        buffers: [{ byteLength: rawBin.length }],
+        bufferViews: [
+          { buffer: 0, byteOffset: 0, byteLength: binPos.length },
+          { buffer: 0, byteOffset: binPos.length, byteLength: binNorm.length },
+        ],
+        accessors: [
+          { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] },
+          { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+        ],
+      };
+      const jStr = JSON.stringify(jsonObj);
+      const jPadLen = Math.ceil(Buffer.byteLength(jStr, 'utf8') / 4) * 4;
+      const jBuf = Buffer.alloc(jPadLen, 0x20);
+      jBuf.write(jStr, 0, 'utf8');
+      const bPadLen = Math.ceil(rawBin.length / 4) * 4;
+      const bBuf = Buffer.alloc(bPadLen, 0);
+      rawBin.copy(bBuf);
+      const totalLen = 12 + 8 + jPadLen + 8 + bPadLen;
+      const glbBuf = Buffer.alloc(totalLen);
+      glbBuf.writeUInt32LE(0x46546c67, 0);
+      glbBuf.writeUInt32LE(2, 4);
+      glbBuf.writeUInt32LE(totalLen, 8);
+      glbBuf.writeUInt32LE(jPadLen, 12);
+      glbBuf.writeUInt32LE(0x4e4f534a, 16);
+      jBuf.copy(glbBuf, 20);
+      glbBuf.writeUInt32LE(bPadLen, 20 + jPadLen);
+      glbBuf.writeUInt32LE(0x004e4942, 24 + jPadLen);
+      bBuf.copy(glbBuf, 28 + jPadLen);
+
+      const glbWin = {};
+      new Script(readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'glb_loader.js'), 'utf8')).runInNewContext({
+        window: glbWin, TextDecoder, DataView, Uint8Array, Uint16Array, Uint32Array, Float32Array,
+      });
+      const parsedRigged = glbWin.WishsmithGlbLoader.parseGlbArrayBuffer(
+        glbBuf.buffer.slice(glbBuf.byteOffset, glbBuf.byteOffset + glbBuf.byteLength),
+        1.0
+      );
+      assert.equal(parsedRigged.rigged, true);
+      assert.equal(parsedRigged.jointCount, 5);
+      assert.deepEqual([...parsedRigged.animationNames], ['idle', 'walk']);
+
+      // 3. Demo 1 WebGL & Godot 4 parity for Batch 7 animated sprites
+      const sbJs = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'sandbox.js'), 'utf8');
+      const gdMain = readFileSync(join(ROOT, 'demos', 'godot4-voxel-sandbox', 'scripts', 'main.gd'), 'utf8');
+      assert.ok(sbJs.includes('animatedGlbs'));
+      for (const id of ['anim_koala_cute', 'anim_hero_wizard', 'anim_party_prize_wheel_spin', 'anim_cozy_lantern_sway']) {
+        assert.ok(sbJs.includes(id), `sandbox.js missing ${id}`);
+        assert.ok(gdMain.includes(id), `main.gd missing ${id}`);
+      }
+    });
+
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

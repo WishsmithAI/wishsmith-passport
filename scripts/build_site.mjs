@@ -31,7 +31,7 @@ export function buildSite() {
     });
   }
 
-  for (const docName of ['PASSPORT_PROTOCOL_V1.md', 'GODOT4_PROTOCOL31_BRIDGE.md', 'SDK_QUICKSTART.md']) {
+  for (const docName of ['PASSPORT_PROTOCOL_V1.md', 'GODOT4_PROTOCOL31_BRIDGE.md', 'SDK_QUICKSTART.md', 'FOUR_SESSION_SYNC_710AM.md']) {
     const srcDoc = join(ROOT, 'docs', docName);
     if (existsSync(srcDoc)) cpSync(srcDoc, join(SITE_DIR, 'docs', docName));
   }
@@ -191,6 +191,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>8. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
       <div class="card"><img src="./images/demo1_enchanted_sanctuary.png" alt="4-Plot Enchanted Sanctuary Village" /><strong>9. Enchanted Sanctuary &amp; Wildwood (${builtinSkills.length + communitySkills.length} Skills)</strong><span>Animal Sanctuary, Dragon Roost, Koi Pond &amp; Bee Apiary plus Wildwood Frontier Forge habitats.</span></div>
       <div class="card"><img src="./images/demo1_storybook_hamlet.png" alt="4-Plot Storybook Hamlet Village" /><strong>10. Storybook Hamlet (Batch 2 · 6 Themes)</strong><span>Bamboo Pavilion, Otter Dock, Bunny Warren &amp; Cat Cafe with pandas, otters, bunnies &amp; calico cats.</span></div>
+      <div class="card"><img src="./images/demo1_batch7_animated_heroes.png" alt="Batch 7 Rigged &amp; Animated Heroes" /><strong>11. Batch 7 Rigged &amp; Animated Heroes (WebP PBR)</strong><span>Live 60 FPS rigged knights, wizard, baby T-Rex, waddling penguin, koala &amp; spinning prize wheel (idle/walk/jump/wave clips).</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>

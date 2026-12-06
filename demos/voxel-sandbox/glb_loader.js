@@ -232,11 +232,17 @@
       };
     });
 
+    const anims = Array.isArray(json.animations) ? json.animations : [];
+    const skins = Array.isArray(json.skins) ? json.skins : [];
+
     return {
       vertices: new Float32Array(rawVerts),
       triangleCount: rawVerts.length / 27,
       hasTexture: texturedPrimitives.length > 0,
       texturedPrimitives,
+      rigged: skins.length > 0 && anims.length > 0,
+      jointCount: skins[0]?.joints?.length || 0,
+      animationNames: anims.map((a, idx) => String(a?.name || `anim_${idx}`)),
     };
   }
 

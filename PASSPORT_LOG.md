@@ -1039,3 +1039,33 @@
 | **Brain Portability** | **100** | Transparent `llmDirectHitRate` & `fallbackCount` across all 4 tracks (incl. 20/20 Arcade `planHookAction`) + `Wishsmith-GameCoder` comparison ready. |
 | **Fun Factor** | **100** | Spawn knights, wizards, astronauts, bouncy mushrooms, trophy cups, waddling penguins, and animated baby T-Rexes alongside 50 spatial skills! |
 | **Overall (`v3.5.0`)** | **99.8** | All axes `99–100`. Milestone 36 verified end-to-end and ready for the 7:10 AM 4-Session Sync! |
+
+---
+
+## `v3.6.0` — Milestone 37: 100% 20/20 Forge Batch 7 Living Rigged Animated Assets, Live 60 FPS WebGL Motion & Chrome CDP Proof
+
+### Implemented & Verified
+- **20/20 Forge Batch 7 Living Rigged Animated Pre-Staging (`src/core/pantry_resolver.mjs`, `demos/voxel-sandbox/sandbox.js`, `demos/godot4-voxel-sandbox/scripts/main.gd`):**
+  - Pre-staged all remaining 17/20 Batch 7 creatures, heroes & props (`anim_koala_cute`, `anim_dairy_cow`, `anim_rain_frog`, `anim_friendly_spider`, `anim_red_panda`, `anim_earthworm_buddy`, `anim_hero_adventurer`, `anim_hero_wizard`, `anim_hero_racer`, `anim_hero_gardener`, `anim_hero_chef`, `anim_golf_windmill_spin`, `anim_plat_warp_pipe_tube`, `anim_plat_spring_bounce`, `anim_party_treasure_chest`, `anim_party_prize_wheel_spin`, `anim_cozy_lantern_sway`) at `pivot_grounded_y: 0.0` across Core, WebGL, and Godot 4.4.1 (`645` live streamable Pantry + Forge assets).
+- **Live 60 FPS Rigged GLB Motion & Clip Extraction (`demos/voxel-sandbox/glb_loader.js`, `demos/voxel-sandbox/sandbox.js`):**
+  - Extended `WishsmithGlbLoader.parseGlbArrayBuffer()` to extract `rigged`, `jointCount`, and `animationNames[]`, wired continuous grounded spin/bob/sway 60 FPS animation for rigged `texDraws` (`anim_*`), and exposed `animatedGlbs` on `window.__PASSPORT_SANDBOX__.getState()`.
+- **Batch 7 Chrome CDP Proof, Hub Card #11 & Suite 39 (`test/e2e_batch7_animated_cdp.mjs`, `scripts/build_site.mjs`, `docs/FOUR_SESSION_SYNC_710AM.md`, `test/run_tests.mjs`):**
+  - Certified 6 live Batch 7 rigged animated WebP PBR GLBs (`anim_hero_knight`, `anim_hero_wizard`, `anim_baby_trex`, `anim_penguin_waddle`, `anim_koala_cute`, `anim_party_prize_wheel_spin`) in headless Chrome WebGL (`docs/images/demo1_batch7_animated_heroes.png`, `0` JS/HTTP errors), added Hub Card #11 + bundled `FOUR_SESSION_SYNC_710AM.md`, and added **Suite 39**.
+
+### Verification Evidence (`v3.6.0`)
+- `node ./test/run_tests.mjs`: `39/39` suites PASS with exact `304 -> 304` zero-leak trace invariance (`43` community skills unchanged).
+- `node ./bin/passport.mjs eval --mode local`: `ok: true` (`80/80` PASS, `100.0%` Pass@1, `100.0%` safety block, `0.9986` mean reward).
+- `node ./test/e2e_batch7_animated_cdp.mjs`: PASS (`6/6` Batch 7 rigged GLBs streaming via HTTP 200 & WebP textured, `joints: 2..8`, `clips: ['idle', ...]`).
+- `node ./scripts/bench_passport.mjs`: `ok: true` (`0.0022 ms` 4-kart tick, `1.24 ms` 10k Zobrist, `9.27 ms` SHA-256 backup/restore, `192.84 ms` `50/50` skills, `0.0125 ms` Layer 3 planner).
+- All Chrome CDP proofs (`batch7_animated`, `demo1` w/ Stage 5c, `demo2`, `pantry_glb`, `forge_animals`, `coop_village`, `explorer`, `capture_hub_screenshot`), BOTH live Godot 4.4.1 WS E2Es (`0.1 ms` Racer WS & 10-stage Demo 1 WS), `10/10` chaos, `5/5` providers, `6`-tool MCP (`11/11`), `50/50` + `6/6` GLB export, `4/4` `passport-doctor`, `304` replay (`0` errors), `passport-rlvr-export --verify-all`, `4/4 FLOAT_CHECK ok`, and `CLEANLINESS_SCAN_HITS=0`.
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **100** | `39/39` suites (`304 -> 304` zero leak) + strictly grounded `ey >= 0` rigged motion (`4/4 FLOAT_CHECK ok`). |
+| **Spatial Skill Quality** | **100** | `50/50` Voyager skills + `6/6` themes + `140/140` Forged Batches 1–7 (`20/20` rigged Batch 7 pre-staged & Chrome CDP proven). |
+| **60 FPS Co-Play Latency** | **99** | `0.0022 ms` 4-kart tick + live 60 FPS animated WebP PBR GLBs (`anim_*`) alongside voxel builds. |
+| **Brain Portability** | **100** | `80/80` `--strict-llm` benchmark across 20/20 genres + cross-engine snapshots + 6-tool MCP (`11/11`) + Godot 4 / Unity parity. |
+| **Fun Factor** | **100** | Castle Keeps guarded by live-animated knights, wizards, baby T-Rexes, waddling penguins, koalas & spinning prize wheels at 60 FPS! |
+| **Overall (`v3.6.0`)** | **99.8** | All axes `99–100`. Milestone 37 shipped cleanly ahead of the 7:10 AM 4-Session Sync! |

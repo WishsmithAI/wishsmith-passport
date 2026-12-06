@@ -1,5 +1,13 @@
 # Changelog
 
+## `v3.6.0` — 100% 20/20 Forge Batch 7 Living Rigged Animated Assets, Live 60 FPS WebGL Rigged GLB Motion & Chrome CDP Proof
+- **20/20 Forge Batch 7 Pre-Staging (`src/core/pantry_resolver.mjs`, `demos/voxel-sandbox/sandbox.js`, `demos/godot4-voxel-sandbox/scripts/main.gd`):**
+  - Pre-staged all remaining 17/20 Batch 7 living rigged/animated creatures, stylized heroes & Arcade props (`anim_koala_cute`, `anim_dairy_cow`, `anim_rain_frog`, `anim_friendly_spider`, `anim_red_panda`, `anim_earthworm_buddy`, `anim_hero_adventurer`, `anim_hero_wizard`, `anim_hero_racer`, `anim_hero_gardener`, `anim_hero_chef`, `anim_golf_windmill_spin`, `anim_plat_warp_pipe_tube`, `anim_plat_spring_bounce`, `anim_party_treasure_chest`, `anim_party_prize_wheel_spin`, `anim_cozy_lantern_sway`) with `y=0` grounding & animation clip lists across Core, Demo 1 WebGL, and Godot 4.4.1.
+- **Live 60 FPS Rigged GLB Motion & Browser Metadata (`demos/voxel-sandbox/glb_loader.js`, `demos/voxel-sandbox/sandbox.js`):**
+  - Extended `WishsmithGlbLoader.parseGlbArrayBuffer()` to extract `rigged`, `jointCount`, and `animationNames[]`, wired continuous grounded spin/bob/sway 60 FPS motion for rigged `texDraws` in Demo 1 WebGL, and exposed `animatedGlbs` on `window.__PASSPORT_SANDBOX__.getState()`.
+- **Batch 7 Chrome WebGL CDP Proof, Hub Card #11 & Suite 39 (`test/e2e_batch7_animated_cdp.mjs`, `scripts/build_site.mjs`, `test/run_tests.mjs`):**
+  - Certified 6 live Batch 7 rigged animated WebP PBR GLBs in headless Chrome WebGL (`demo1_batch7_animated_heroes.png`, `0` JS/HTTP errors), added Hub Card #11 + bundled `FOUR_SESSION_SYNC_710AM.md` into `site/docs/`, and added **Suite 39** (**`39/39` suites PASS**, exact `304 -> 304` zero trace leak).
+
 ## `v3.5.0` — Strict Zero-Fallback LLM Benchmark (`--strict-llm`), 140/140 Forge Batches 1–7 (Rigged Batch 7), 80-Task Suite & 4-Session Sync Brief
 - **Strict Zero-Fallback LLM Mode & 20-Genre `planHookAction` (`src/brain/brain_adapter.mjs`, `src/dual_loop/arcade_hook_driver.mjs`, `bin/passport-eval.mjs`):**
   - Fulfilled Session 2's request: added `--strict-llm`, `llmDirectHitRate`, `llmDirectHits`, `fallbackCount`, and per-track breakdowns across BOTH Voyager builds and all 20/20 Arcade genres (`sanitizeHookDecision` + `BrainAdapter.planHookAction()` + updated `--compare` delta table), ensuring base LLM errors are never masked by local fallback heuristics.

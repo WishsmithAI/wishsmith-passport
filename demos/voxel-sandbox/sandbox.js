@@ -169,6 +169,23 @@
     { id: 'anim_hero_knight', category: 'characters', license: 'MIT', bbox_m: [0.68, 1.38, 0.58] },
     { id: 'anim_baby_trex', category: 'dinosaurs', license: 'MIT', bbox_m: [0.72, 1.05, 1.15] },
     { id: 'anim_penguin_waddle', category: 'animals', license: 'MIT', bbox_m: [0.44, 0.72, 0.44] },
+    { id: 'anim_koala_cute', category: 'animals', license: 'MIT', bbox_m: [0.62, 0.78, 0.54] },
+    { id: 'anim_dairy_cow', category: 'animals', license: 'MIT', bbox_m: [0.95, 1.45, 1.75] },
+    { id: 'anim_rain_frog', category: 'animals', license: 'MIT', bbox_m: [0.38, 0.35, 0.40] },
+    { id: 'anim_friendly_spider', category: 'animals', license: 'MIT', bbox_m: [0.42, 0.36, 0.44] },
+    { id: 'anim_red_panda', category: 'animals', license: 'MIT', bbox_m: [0.46, 0.56, 0.92] },
+    { id: 'anim_earthworm_buddy', category: 'animals', license: 'MIT', bbox_m: [0.24, 0.26, 0.34] },
+    { id: 'anim_hero_adventurer', category: 'characters', license: 'MIT', bbox_m: [0.65, 1.35, 0.55] },
+    { id: 'anim_hero_wizard', category: 'characters', license: 'MIT', bbox_m: [0.68, 1.45, 0.58] },
+    { id: 'anim_hero_racer', category: 'characters', license: 'MIT', bbox_m: [0.65, 1.35, 0.55] },
+    { id: 'anim_hero_gardener', category: 'characters', license: 'MIT', bbox_m: [0.65, 1.35, 0.55] },
+    { id: 'anim_hero_chef', category: 'characters', license: 'MIT', bbox_m: [0.65, 1.35, 0.55] },
+    { id: 'anim_golf_windmill_spin', category: 'props', license: 'MIT', bbox_m: [1.80, 2.40, 1.80] },
+    { id: 'anim_plat_warp_pipe_tube', category: 'props', license: 'MIT', bbox_m: [1.10, 1.35, 1.10] },
+    { id: 'anim_plat_spring_bounce', category: 'props', license: 'MIT', bbox_m: [0.95, 0.85, 0.95] },
+    { id: 'anim_party_treasure_chest', category: 'props', license: 'MIT', bbox_m: [1.05, 0.92, 0.85] },
+    { id: 'anim_party_prize_wheel_spin', category: 'props', license: 'MIT', bbox_m: [1.20, 1.85, 0.95] },
+    { id: 'anim_cozy_lantern_sway', category: 'props', license: 'MIT', bbox_m: [0.55, 0.95, 0.55] },
   ];
 
   // World & visual state
@@ -596,7 +613,17 @@
       maybeLoadPantryGlb(id, voxelH);
       const cached = glbMeshCache.get(id);
       if (cached && typeof cached === 'object' && Array.isArray(cached.texturedParts) && cached.texturedParts.length > 0) {
-        texDraws.push({ cx, ey, cz, yaw: Number(ent.yaw || 0), parts: cached.texturedParts });
+        let drawY = ey;
+        let drawYaw = Number(ent.yaw || 0);
+        if (cached.rigged) {
+          if (id.includes('spin')) {
+            drawYaw += timeSec * 1.35;
+          } else {
+            drawYaw += Math.sin(timeSec * 1.8 + cx * 0.7) * 0.32;
+            drawY = ey + Math.max(0, Math.sin(timeSec * 3.2 + cx + cz)) * 0.07;
+          }
+        }
+        texDraws.push({ cx, ey: drawY, cz, yaw: drawYaw, parts: cached.texturedParts });
         return;
       }
       const vertsBuf = cached?.vertices || (cached instanceof Float32Array ? cached : null);
@@ -1148,6 +1175,9 @@
           texturedParts: [],
           hasTexture: texPrims.length > 0,
           texturesReady: texPrims.length === 0,
+          rigged: Boolean(parsed.rigged),
+          jointCount: parsed.jointCount || 0,
+          animationNames: Array.isArray(parsed.animationNames) ? parsed.animationNames : [],
         };
         glbMeshCache.set(assetId, entry);
         for (const tp of texPrims) {
@@ -2425,6 +2455,9 @@
       texturedGlbs: [...glbMeshCache.entries()]
         .filter(([, v]) => v && typeof v === 'object' && Array.isArray(v.texturedParts) && v.texturedParts.length > 0 && v.texturesReady)
         .map(([id]) => id),
+      animatedGlbs: [...glbMeshCache.entries()]
+        .filter(([, v]) => v && typeof v === 'object' && v.rigged && v.texturesReady)
+        .map(([id, v]) => ({ id, joints: v.jointCount, clips: v.animationNames })),
       toast: agentToast.textContent,
     }),
   };
