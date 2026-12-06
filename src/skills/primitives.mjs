@@ -390,15 +390,38 @@ export function spawn_pantry_asset({
   blueprint_id = null,
   entity_id = null,
   resolver = null,
+  snap_to_block = null,
+  snap_to_entity = null,
+  target_socket = 'top',
+  child_socket = 'floor',
+  anim_clip = null,
 } = {}) {
   const pantry = resolver || new PantryResolver();
   const asset = pantry.getAsset(asset_id);
   const resolvedId = asset ? asset.id : String(asset_id);
   const bbox = asset?.bbox_m || [0.8, 0.9, 0.8];
+  const socketInfo = pantry.getAssetSockets(resolvedId);
   const groundOffset = Number(asset?.pivot_grounded_y ?? 0);
-  const gx = Number(pos[0]);
-  const gy = Math.max(0, Number(pos[1] ?? 0) + groundOffset);
-  const gz = Number(pos[2]);
+
+  let gx = Number(pos[0]);
+  let gy = Math.max(0, Number(pos[1] ?? 0) + groundOffset);
+  let gz = Number(pos[2]);
+  let snappedTo = null;
+  let snapErrorM = 0;
+
+  if (snap_to_block || snap_to_entity) {
+    const snapRes = pantry.computeSocketSnapPosition(resolvedId, {
+      targetBlock: snap_to_block,
+      targetEntity: snap_to_entity,
+      targetSocket: target_socket,
+      childSocket: child_socket,
+    });
+    if (snapRes.ok) {
+      [gx, gy, gz] = snapRes.pos;
+      snappedTo = snapRes.snapped_to;
+      snapErrorM = snapRes.snap_error_m;
+    }
+  }
 
   return {
     id: entity_id || `${resolvedId}_${Math.round(gx)}_${Math.round(gz)}`,
@@ -409,6 +432,10 @@ export function spawn_pantry_asset({
     pivot_grounded_y: 0.0,
     has_glb: Boolean(asset?.glb_path),
     license: asset?.license || 'CC0-1.0',
+    sockets: socketInfo.sockets,
+    dual_physics_ready: socketInfo.dual_physics_ready,
+    ...(snappedTo ? { snapped_to: snappedTo, snap_error_m: snapErrorM } : {}),
+    ...(anim_clip ? { anim_clip: String(anim_clip) } : {}),
     ...(blueprint_id ? { blueprint_id } : {}),
   };
 }

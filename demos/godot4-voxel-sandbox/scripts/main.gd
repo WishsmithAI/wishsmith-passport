@@ -312,7 +312,59 @@ func _spawn_showcase_mansion() -> void:
 	_spawn_critter("animal_koala", Vector3(7.3, 0.0, -1.2), Color("#9ca3af"), Vector3(0.45, 0.55, 0.45))
 	_spawn_critter("animal_rain_frog", Vector3(-3.8, 0.0, 3.2), Color("#84cc16"), Vector3(0.38, 0.30, 0.38))
 
-func _spawn_critter(asset_id: String, pos: Vector3, col: Color, dims: Vector3) -> void:
+func _find_animation_player(root: Node) -> AnimationPlayer:
+	if root is AnimationPlayer:
+		return root
+	for ch in root.get_children():
+		var found := _find_animation_player(ch)
+		if found != null:
+			return found
+	return null
+
+func _resolve_glb_path(asset_id: String) -> String:
+	var candidates: Array[String] = []
+	var b7_dir := OS.get_environment("PASSPORT_BATCH7_DIR")
+	if b7_dir != "":
+		candidates.append(b7_dir.path_join("assets").path_join(asset_id + ".glb"))
+		candidates.append(b7_dir.path_join(asset_id + ".glb"))
+	var drops_dir := OS.get_environment("PASSPORT_FORGE_DROPS_DIR")
+	if drops_dir != "":
+		candidates.append(drops_dir.path_join("batch_7_living_rigged_animated_creatures_heroes_and_props/assets").path_join(asset_id + ".glb"))
+	for p in candidates:
+		if FileAccess.file_exists(p):
+			return p
+	return ""
+
+func _try_spawn_glb_critter(asset_id: String, pos: Vector3, clip_name: String = "idle") -> Node3D:
+	var glb_path := _resolve_glb_path(asset_id)
+	if glb_path == "":
+		return null
+	var doc := GLTFDocument.new()
+	var gltf_state := GLTFState.new()
+	if doc.append_from_file(glb_path, gltf_state) != OK:
+		return null
+	var scene := doc.generate_scene(gltf_state)
+	if scene == null:
+		return null
+	scene.name = asset_id
+	scene.position = pos
+	scene.set_meta("wishsmith_entity", true)
+	var ap := _find_animation_player(scene)
+	if ap != null:
+		var clips: PackedStringArray = ap.get_animation_list()
+		if clips.size() > 0:
+			var chosen: String = clip_name if clip_name in clips else ("idle" if "idle" in clips else clips[0])
+			var anim := ap.get_animation(chosen)
+			if anim != null:
+				anim.loop_mode = Animation.LOOP_LINEAR
+			ap.play(chosen)
+	return scene
+
+func _spawn_critter(asset_id: String, pos: Vector3, col: Color, dims: Vector3, clip_name: String = "idle") -> void:
+	var glb_node := _try_spawn_glb_critter(asset_id, pos, clip_name)
+	if glb_node != null:
+		entity_root.add_child(glb_node)
+		return
 	var n := Node3D.new()
 	n.name = asset_id
 	n.set_meta("wishsmith_entity", true)
@@ -399,8 +451,10 @@ func _on_entity_spawned(ent: Dictionary) -> void:
 	var style: Dictionary = CRITTER_PALETTE.get(asset_id, { "color": Color("#eab308"), "dims": Vector3(0.5, 0.5, 0.5) })
 	var p: Variant = ent.get("pos", [0, 0, 0])
 	var px := float(p[0]) if typeof(p) == TYPE_ARRAY and p.size() >= 1 else 0.0
+	var py := float(p[1]) * VOXEL_SIZE if typeof(p) == TYPE_ARRAY and p.size() >= 2 else 0.0
 	var pz := float(p[2]) if typeof(p) == TYPE_ARRAY and p.size() >= 3 else 0.0
-	_spawn_critter(asset_id, Vector3((px - 32.0) * VOXEL_SIZE, 0.0, (pz - 32.0) * VOXEL_SIZE), style["color"], style["dims"])
+	var clip_name := str(ent.get("anim_clip", "idle"))
+	_spawn_critter(asset_id, Vector3((px - 32.0) * VOXEL_SIZE, py, (pz - 32.0) * VOXEL_SIZE), style["color"], style["dims"], clip_name)
 
 func _on_build_completed(result: Dictionary) -> void:
 	var z := str(result.get("zobrist_after", ""))

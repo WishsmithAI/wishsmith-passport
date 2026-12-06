@@ -33,6 +33,6 @@ Prepared by **Session 4 (`WishsmithAI/wishsmith-passport`)** for the 7:10 AM cro
 
 ## 3. Proposed Next 12-Hour Sprint Goals (Session 4)
 
-1. **Live `Wishsmith-GameCoder v0.3` & 3B Co-Player GGUF Strict Benchmarking:** Run side-by-side `--strict-llm --compare` evaluations as Session 2 publishes `14B-v0.3` & `3B` GGUF and feed genuine strict-LLM misses back into `passport_traces.jsonl` (`400+` verified traces).
+1. **Live `Wishsmith-GameCoder-4B-v0.4` (`Apache-2.0`, `Qwen/Qwen3-4B-Instruct-2507`) & `14B` Strict Benchmarking:** Run side-by-side `--strict-llm --compare` evaluations (`wishsmith-gamecoder:4b-v04` + `14b`, replacing non-commercial `3B` weights under P0 License Firewall) and keep `passport_traces.jsonl` strictly isolated from external MCP/frontier calls.
 2. **Live Batch 7 Rigged Skeletal / Keyframe Playback in WebGL & Godot 4.4.1:** Drive `idle`/`walk`/`spin` animation tracks natively in Demo 1 when spawning `anim_*` creatures, heroes, and Arcade props.
 3. **Multiplayer Co-Play Studio & Room Link Integration (`#room=`):** Wire live Session 2 Studio (`studio/server.mjs`) and Session 3 Arcade `v2.1.0` P2P rooms into multi-agent Passport WebSocket sessions (`2–4` human + AI builders in shared isolated yards).

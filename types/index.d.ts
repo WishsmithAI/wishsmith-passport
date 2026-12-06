@@ -189,6 +189,8 @@ export declare class PantryResolver {
   getAsset(assetId: string): Record<string, unknown> | null;
   searchAssets(query?: string, opts?: { category?: string; license?: string; limit?: number }): Array<Record<string, unknown>>;
   resolvePlacement(assetId: string, pos: Vec3, opts?: { yaw?: number }): EntitySpec;
+  getAssetSockets(assetId: string, fallbackRoots?: string | string[]): Record<string, unknown>;
+  computeSocketSnapPosition(childAssetId: string, opts?: { targetBlock?: Vec3 | null; targetEntity?: EntitySpec | null; targetSocket?: string; childSocket?: string; voxelSizeM?: number; fallbackRoots?: string | string[] }): Record<string, unknown>;
 }
 
 export declare class TraceExporter {
@@ -211,6 +213,14 @@ export interface GlbInspection {
   animationNames?: string[];
   skinsCount?: number;
   rigged_animated?: boolean;
+  smart_glb_schema?: string | null;
+  sockets?: Record<string, Vec3> | null;
+  has_khr_physics?: boolean;
+  has_omi_physics?: boolean;
+  dual_physics_ready?: boolean;
+  physics_box_m?: Vec3 | null;
+  sfx_profile?: string | null;
+  juice?: Record<string, unknown> | null;
   error?: string;
 }
 
@@ -333,6 +343,10 @@ export declare class PassportRuntime {
   executeRawOps(ops: VoxelOp[], entities?: EntitySpec[], opts?: Record<string, unknown>): Record<string, unknown>;
   patchBlueprint(blueprintId: string, patch?: Record<string, unknown>, opts?: Record<string, unknown>): Record<string, unknown>;
   rollback(backupId?: string): Record<string, unknown>;
+  undoPatch(): Record<string, unknown>;
+  redoPatch(): Record<string, unknown>;
+  redo(): Record<string, unknown>;
+  getPatchHistory(): Record<string, unknown>;
   exportSnapshot(): Record<string, unknown>;
   importSnapshot(snapshot: Record<string, unknown>): Record<string, unknown>;
   snapshotsDir(): string;
@@ -360,6 +374,11 @@ export declare class PassportClient {
   executeSkill(skill: string, params?: Record<string, unknown>, opts?: { blueprint_id?: string; user_prompt?: string }): Promise<Record<string, unknown>>;
   patchBlueprint(blueprint_id: string, patch?: Record<string, unknown>, user_prompt?: string): Promise<Record<string, unknown>>;
   rollback(backup_id?: string): Promise<Record<string, unknown>>;
+  undoPatch(): Promise<Record<string, unknown>>;
+  redo(): Promise<Record<string, unknown>>;
+  joinRoom(room_id: string, opts?: { peer_id?: string; role?: string; game_id?: string | null; genre?: string | null }): Promise<Record<string, unknown>>;
+  leaveRoom(room_id: string, peer_id?: string | null): Promise<Record<string, unknown>>;
+  sendRoomEvent(room_id: string, event: string, payload?: Record<string, unknown>, from?: string | null): Promise<Record<string, unknown>>;
   importSnapshot(snapshot: Record<string, unknown>): Promise<Record<string, unknown>>;
   saveSkill(spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   getState(): Promise<Record<string, unknown>>;
@@ -391,3 +410,37 @@ export declare function scoreGrpoBatch(
   items?: Array<{ promptSpec?: Record<string, unknown>; completion?: unknown; response?: unknown }>,
   options?: { registry?: SkillRegistry; resolver?: PantryResolver }
 ): { ok: boolean; count: number; meanReward: number; passCount: number; passRate: number; results: GrpoRewardResult[] };
+
+export declare const ALLOWED_SPDX: Set<string>;
+export declare const BLOCKED_SHIPPING_RULES: Array<{ id: string; rx: RegExp; reason: string }>;
+export declare function isCleanRoomTraceModel(modelId: unknown): boolean;
+export declare function isCleanRoomTraceRecord(record: unknown): boolean;
+export declare function auditRepoProvenance(repoDir: string, opts?: { writeProvenance?: boolean }): { ok: boolean; provenance: Record<string, unknown>; provenancePath: string | null };
+
+export declare function escapeJsonPointer(token: string): string;
+export declare function unescapeJsonPointer(token: string): string;
+export declare function buildWorldJsonPatch(
+  beforeWorldOrSnap: VoxelWorld | SerializedWorld | null,
+  afterWorldOrSnap: VoxelWorld | SerializedWorld | null
+): { schema: string; rfc: string; patch: Array<Record<string, unknown>>; inverse_patch: Array<Record<string, unknown>>; summary: Record<string, number> };
+export declare function applyWorldJsonPatch(world: VoxelWorld, ops: Array<Record<string, unknown>>): Record<string, unknown>;
+export declare function applyJsonObjectPatch(doc: Record<string, unknown>, ops: Array<Record<string, unknown>>): Record<string, unknown>;
+
+export declare class RoomManager {
+  constructor(coopCoordinator?: CoopCoordinator | null);
+  normalizeRoomId(rawId: string): string;
+  joinRoom(opts?: Record<string, unknown>): Record<string, unknown>;
+  leaveRoom(opts?: Record<string, unknown>): Record<string, unknown>;
+  removeSocket(socket: unknown): Array<Record<string, unknown>>;
+  getRoom(roomId: string): Record<string, unknown> | null;
+  listRooms(): Array<Record<string, unknown>>;
+  serializeRoom(room: Record<string, unknown>): Record<string, unknown>;
+  broadcastRoom(roomId: string, payload: Record<string, unknown>, sendFn: (s: unknown, p: unknown) => void, excludeSocket?: unknown): number;
+}
+
+export declare function parseRoomCodeFromHash(hash?: string): string | null;
+export declare class ArcadeRoomBridge {
+  constructor(passportClient: PassportClient, opts?: { roomId?: string | null; peerId?: string | null; gameId?: string; genre?: string });
+  start(): Promise<Record<string, unknown>>;
+  stop(): void;
+}

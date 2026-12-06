@@ -109,6 +109,26 @@ export class PassportClient {
     return this._request({ type: 'rollback', backup_id });
   }
 
+  undoPatch() {
+    return this._request({ type: 'undo_patch' });
+  }
+
+  redo() {
+    return this._request({ type: 'redo' });
+  }
+
+  joinRoom(room_id, { peer_id, role = 'co_builder', game_id = null, genre = null } = {}) {
+    return this._request({ type: 'join_room', room_id, peer_id, role, game_id, genre });
+  }
+
+  leaveRoom(room_id, peer_id = null) {
+    return this._request({ type: 'leave_room', room_id, peer_id });
+  }
+
+  sendRoomEvent(room_id, event, payload = {}, from = null) {
+    return this._request({ type: 'room_event', room_id, event, payload, from });
+  }
+
   importSnapshot(snapshot) {
     return this._request({ type: 'import_snapshot', snapshot });
   }

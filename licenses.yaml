@@ -1,0 +1,44 @@
+schema: wishsmith.licenses/1
+package: wishsmith-passport
+spdx: MIT
+runtime_dependencies: 0
+
+components:
+  - name: wishsmith-passport-runtime
+    spdx: MIT
+    source: https://github.com/WishsmithAI/wishsmith-passport
+  - name: wishsmith-kokoro-voice-bank-v1
+    path: assets/voices
+    spdx: Apache-2.0
+    generator: hexgrad/Kokoro-82M + hexgrad/misaki lexicon G2P
+    clips: 36
+    copyleft_free: true
+  - name: wishsmith-agent-passport-skill
+    path: skills/wishsmith-agent-passport
+    spdx: MIT
+  - name: starter-pantry-catalog-descriptors
+    spdx: CC0-1.0
+
+supported_clean_models:
+  - name: wishsmith-gamecoder:4b-v04
+    base_model: Qwen/Qwen3-4B-Instruct-2507
+    spdx: Apache-2.0
+    role: edge_co_player
+  - name: wishsmith-gamecoder:7b
+    spdx: Apache-2.0
+    role: desktop_co_builder
+  - name: wishsmith-gamecoder:14b
+    spdx: Apache-2.0
+    role: flagship_architect
+  - name: qwen2.5-coder:7b
+    spdx: Apache-2.0
+    role: local_fallback_coder
+  - name: llama3.1:8b
+    spdx: Llama-3.1-Community
+    role: local_optional
+
+blocked_policies:
+  - non_commercial_weights
+  - gpl_copyleft_audio_dependencies
+  - lgpl_merge_dependencies
+  - external_frontier_or_mcp_traces_in_rlvr_corpora

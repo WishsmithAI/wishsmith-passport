@@ -1,6 +1,6 @@
 # Wishsmith Agent Passport (`wishsmith.passport/1`)
 
-**The open-source protocol and 3-layer Voyager runtime allowing local LLMs (`Ollama` / `Wishsmith-GameCoder`), Claude Code CLI, OpenAI-compatible models, or MCP agents (strictly `<= 6` tools) to join any game as a safe embodied co-builder with atomic SHA-256 backup/rollback and a growing Executable Spatial Skill Library.**
+**The open-source, clean-room MIT protocol and 3-layer Voyager runtime allowing local Apache-2.0 LLMs (`Ollama` / `Wishsmith-GameCoder-4B-v0.4` / `7B` / `14B`), Claude Code CLI, OpenAI-compatible models, or scoped 6-tool MCP agents to join any game as a safe embodied co-builder with atomic SHA-256 + reversible RFC 6902 undo/redo, Smart GLB socket snapping, 36 Apache-2.0 Kokoro Opus voice barks, and a growing Executable Spatial Skill Library.**
 
 ---
 
@@ -40,17 +40,18 @@ Both demos also ship as native Godot 4.4.1 (`GL Compatibility`) projects wired t
 ## 3-Layer Voyager + Dual-Loop Architecture
 
 1. **Layer 1 — Deterministic 60 Hz Safety & Reflex Kernel (`src/core/`):**
-   - **Mandatory Atomic SHA-256 Backup (`backup_manager.mjs`):** Serializes to `.tmp`, verifies SHA-256 checksum AND full world Zobrist XOR rebuild BEFORE atomic rename. Mutating commands abort if backup verification fails.
-   - **Doubt Kit Pre-Commit Grounding Guard (`doubt_kit_guard.mjs`):** Simulates edits and blocks floating roofs (`DK-FLOAT-01`), unsupported cantilevers (`DK-OVERHANG-01`), player-column trapping (`DK-R7-PLAYER-COLUMN`), spawn pad obstruction (`DK-R8-SPAWN-PAD`), and non-sequential `R6` placement (`DK-R6-UNSUPPORTED`).
+   - **Mandatory Atomic SHA-256 Backup (`backup_manager.mjs`) & Reversible RFC 6902 JSON Patch (`json_patch.mjs`):** Serializes to `.tmp`, verifies SHA-256 checksum AND full world Zobrist XOR rebuild BEFORE atomic rename, AND computes reversible `RFC 6902` `patch` / `inverse_patch` deltas on every live edit for multi-step `undo_patch` / `redo` streaming.
+   - **Doubt Kit Pre-Commit Grounding Guard (`doubt_kit_guard.mjs`) & Clean-Room SPDX Provenance (`license_firewall.mjs`):** Simulates edits and blocks floating roofs (`DK-FLOAT-01`), unsupported cantilevers (`DK-OVERHANG-01`), player-column trapping (`DK-R7-PLAYER-COLUMN`), spawn pad obstruction (`DK-R8-SPAWN-PAD`), and non-sequential `R6` placement (`DK-R6-UNSUPPORTED`). Includes `licenses.yaml` + `PROVENANCE.json` CI gate & hard telemetry isolation so zero external MCP/Claude/OpenAI/Gemini calls leak into `traces/passport_traces.jsonl`.
    - **64-bit Zobrist XOR State Hash (`voxel_world.mjs`):** Deterministic `O(1)` block-state verification plus `4 edits/sec` (burst `8`) token bucket.
 2. **Layer 2 — Growing Executable Spatial Skill Library (`src/skills/`):**
    - Built-in verified primitives: `lay_foundation`, `build_walled_room`, `build_gable_roof`, `add_porch_or_balcony`, `fence_pasture`, `spawn_pantry_asset`, `build_mansion`, plus live in-place `patch_blueprint`.
    - **Community skills (`src/skills/community/*.json`):** `43` verified declarative community skills (`50/50` total built-in + community verified `100/100 PASS` through `DoubtKitGuard`), pairing Forge Batch 1 & pre-staged Batch 2 wildlife habitats (`build_bamboo_pavilion`, `build_otter_dock`, `build_bunny_warren`, `build_cat_cafe`, `build_flamingo_lagoon`, `build_reef_cove`, `build_woodland_lodge`, `build_owl_roost`, `build_spider_grotto`, `build_compost_garden`, `build_animal_sanctuary`, `build_dragon_roost`, `build_koi_pond`, and more) with live WebSocket `save_skill` / `skill_saved` broadcast and an interactive **+ Teach Skill** Voyager modal in Demo 1.
    - **Dry-Run Wire Preview & Critic Self-Repair:** `POST /api/preview-skill` (`ws: preview_skill`) validates any skill without mutating the world, and `PassportRuntime.handlePrompt` runs a Voyager 1-turn Critic self-repair loop whenever an external brain proposes a build rejected by `DoubtKitGuard`.
-   - Binary glTF 2.0 Inspector & Browser Loader (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, grounded `y=0`, gated cleanly by `ent.has_glb`).
+   - Binary glTF 2.0 Inspector, Smart GLB Socket Snapping & Skeletal `GlbAnimationMixer` (`src/core/glb_inspector.mjs`, `demos/voxel-sandbox/glb_loader.js`): validates & streams uncompressed Godot 4.4-compatible `.glb` models (`/api/pantry-glb/:id`, zero Draco/quantization, dual `KHR_physics_rigid_bodies` + `OMI_physics_body`, `asset.extras.wishsmith.sockets` with `0.00m` snap error, plus live keyframe bone skinning in WebGL & `AnimationPlayer` playback across `20/20` Batch 7 assets in Godot `4.4.1`).
 3. **Layer 3 — Async Brain Adapter (`src/brain/brain_adapter.mjs`):**
    - Pluggable support for **Ollama**, **Claude Code CLI** (with automatic circuit-breaker on rate-limit/403/ToS warnings), **OpenAI-compatible APIs** (runtime env vars only), and a zero-latency deterministic local spatial planner, with strict `sanitizeBuildIntent` & `sanitizeRaceStrategy` schema guards.
-   - Exports `wishsmith.passport_trace/1` trajectories (`traces/passport_traces.jsonl`) including positive `PASS` builds, Voyager Critic repairs, and hard-negative `BLOCK` traps.
+   - **Live `3D Wishsmith Studio` & Arcade `#room=` Co-Play Rooms + 36 Kokoro Opus Voice Barks:** Multi-agent WebSocket rooms (`join_room`, `leave_room`, `room_event`, `ArcadeRoomBridge` for `#room=` links, `POST /api/studio/bridge`, `GET /api/studio/status`) + **36-clip Apache-2.0 `Kokoro-82M + misaki` Opus voice bank** (`assets/voices/`, zero GPL audio deps) wired into builder, rollback & racing actions.
+   - **Standalone MIT `Wishsmith Agent Skill` (`skills/wishsmith-agent-passport/`):** Drop-in AI agent skill bundle + `wishsmith-passport eval --preset 4b-v04` ready for Session 2's Apache-2.0 `Wishsmith-GameCoder-4B-v0.4` (`Qwen/Qwen3-4B-Instruct-2507`).
 
 ---
 
@@ -118,7 +119,9 @@ node ./bin/passport-export.mjs --theme enchanted_sanctuary --out ./sanctuary_vil
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets
 node ./bin/passport.mjs score --self-test
 node ./bin/passport.mjs eval --mode local --out ./base.json
-node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown
+node ./bin/passport.mjs eval --preset 4b-v04 --out ./cand_4b.json
+node ./bin/passport.mjs eval --compare ./base.json ./cand_4b.json --markdown
+node ./bin/passport.mjs provenance --write-provenance
 ```
 
 Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, validates Godot 4.4.1 `.glb` compatibility (rejecting Draco/quantization), and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server. Demo 1 also exports any co-built voxel scene directly to centered/grounded binary `.glb` or face-culled Wavefront `.obj` / `.mtl` via **Export .GLB**, **Export .OBJ**, `GET /api/export-glb`, or `GET /api/export-obj`.

@@ -79,6 +79,9 @@ var learned_blocks: int = 0
 var snapshot_zobrist: String = ""
 var snapshot_blocks: int = 0
 var final_rollback_zobrist: String = ""
+var room_members: int = 0
+var patch_undone_zobrist: String = ""
+var patch_redone_zobrist: String = ""
 
 func _initialize() -> void:
 	start_ms = Time.get_ticks_msec()
@@ -96,6 +99,9 @@ func _initialize() -> void:
 	client.state_received.connect(_on_state)
 	client.skill_saved.connect(_on_skill_saved)
 	client.snapshot_imported.connect(_on_snapshot_imported)
+	client.patch_undone.connect(_on_patch_undone)
+	client.patch_redone.connect(_on_patch_redone)
+	client.room_state_received.connect(_on_room_state)
 	get_root().add_child(client)
 	client.connect_passport("${wsUrl}")
 
@@ -163,6 +169,26 @@ func _on_rollback(snap: Dictionary) -> void:
 			_finish(false, "Failed to parse portable_well.json")
 	elif stage == 16:
 		final_rollback_zobrist = z
+		stage = 17
+		client.join_room("GD42", "gd_probe_1", "co_builder")
+
+func _on_room_state(info: Dictionary) -> void:
+	if stage == 17:
+		var rm: Variant = info.get("room", info)
+		if typeof(rm) == TYPE_DICTIONARY:
+			room_members = int(rm.get("member_count", 0))
+		stage = 18
+		client.request_undo_patch()
+
+func _on_patch_undone(info: Dictionary) -> void:
+	if stage == 18:
+		patch_undone_zobrist = str(info.get("zobrist_hash", ""))
+		stage = 19
+		client.request_redo()
+
+func _on_patch_redone(info: Dictionary) -> void:
+	if stage == 19:
+		patch_redone_zobrist = str(info.get("zobrist_hash", ""))
 		_finish(true, "")
 
 func _on_snapshot_imported(info: Dictionary) -> void:
@@ -252,7 +278,10 @@ func _finish(ok: bool, err: String) -> void:
 		"learned_blocks": learned_blocks,
 		"snapshot_zobrist": snapshot_zobrist,
 		"snapshot_blocks": snapshot_blocks,
-		"final_rollback_zobrist": final_rollback_zobrist
+		"final_rollback_zobrist": final_rollback_zobrist,
+		"room_members": room_members,
+		"patch_undone_zobrist": patch_undone_zobrist,
+		"patch_redone_zobrist": patch_redone_zobrist
 	}))
 	f.close()
 	quit(0 if ok else 1)
@@ -301,6 +330,9 @@ func _finish(ok: bool, err: String) -> void:
     assert.equal(out.snapshot_zobrist, portableWellSnap.zobrist_hash);
     assert.equal(out.snapshot_blocks, portableWellSnap.block_count);
     assert.equal(out.final_rollback_zobrist, '0000000000000000');
+    assert.equal(out.room_members, 1);
+    assert.equal(out.patch_undone_zobrist, '0000000000000000');
+    assert.ok(out.patch_redone_zobrist && out.patch_redone_zobrist !== '0000000000000000');
 
     console.log(JSON.stringify(out));
   } finally {

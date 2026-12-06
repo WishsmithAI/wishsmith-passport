@@ -232,13 +232,29 @@ export function validateBuildPlan(world, ops = [], entityOps = [], opts = {}) {
       addFinding('error', 'DK-ENTITY-GROUND-01', `Entity '${ent.asset_id}' below ground y=${ey}`, [ex, ey, ez]);
       continue;
     }
-    if (ey > 0 && sim.getBlock(gx, gy - 1, gz) === 0) {
-      addFinding('error', 'DK-ENTITY-GROUND-01', `Entity '${ent.asset_id}' floating at y=${ey} with air below`, [ex, ey, ez]);
-      continue;
+    if (ey > 0) {
+      const belowBlockY = Math.max(0, Math.floor(ey - 0.001));
+      const hasBlockSupport = sim.getBlock(gx, belowBlockY, gz) !== 0;
+      let hasEntitySocketSupport = false;
+      if (!hasBlockSupport && ent.snapped_to?.kind === 'entity' && ent.snapped_to?.entity_id) {
+        const parent =
+          sim.entities.get(ent.snapped_to.entity_id) ||
+          entityOps.find((e) => e && e.id === ent.snapped_to.entity_id);
+        if (parent && Array.isArray(parent.pos)) {
+          const horizDist = Math.hypot(ex - parent.pos[0], ez - parent.pos[2]);
+          const expectedY = Number(ent.snapped_to.surface_y ?? ey);
+          hasEntitySocketSupport = horizDist <= 1.25 && Math.abs(ey - expectedY) <= 0.06;
+        }
+      }
+      if (!hasBlockSupport && !hasEntitySocketSupport) {
+        addFinding('error', 'DK-ENTITY-GROUND-01', `Entity '${ent.asset_id}' floating at y=${ey} with air below`, [ex, ey, ez]);
+        continue;
+      }
     }
-    const occupied = sim.getBlock(gx, gy, gz);
+    const checkY = Math.floor(ey);
+    const occupied = sim.getBlock(gx, checkY, gz);
     if (occupied !== 0 && occupied !== 8) {
-      addFinding('error', 'DK-ENTITY-CLIP-01', `Entity '${ent.asset_id}' overlaps solid block kind=${occupied} at (${gx},${gy},${gz})`, [gx, gy, gz]);
+      addFinding('error', 'DK-ENTITY-CLIP-01', `Entity '${ent.asset_id}' overlaps solid block kind=${occupied} at (${gx},${checkY},${gz})`, [gx, checkY, gz]);
     }
   }
 

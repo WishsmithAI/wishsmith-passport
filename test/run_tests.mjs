@@ -39,6 +39,8 @@ import { diagnoseProject } from '../bin/passport-doctor.mjs';
 import { exportAllSkills, exportSkillToMesh, exportVillageToMesh } from '../bin/passport-export.mjs';
 import { compileRlvrDatasets } from '../bin/passport-rlvr-export.mjs';
 import { extractJsonFromCompletion, scoreGrpoBatch, scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
+import { auditRepoProvenance, isCleanRoomTraceRecord } from '../src/core/license_firewall.mjs';
+import { applyWorldJsonPatch, buildWorldJsonPatch } from '../src/core/json_patch.mjs';
 import { compareEvalReports, runPassportEval } from '../bin/passport-eval.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
@@ -2587,6 +2589,271 @@ async function main() {
         assert.ok(sbJs.includes(id), `sandbox.js missing ${id}`);
         assert.ok(gdMain.includes(id), `main.gd missing ${id}`);
       }
+    });
+
+    await run('40. v3.7.0 License Firewall, Telemetry Isolation, RFC 6902 Patch, Smart GLB Sockets, Skeletal AnimationMixer, Kokoro Voices, Studio Bridge, #room= & MIT Skill', async () => {
+      // 1. Clean-room SPDX License Firewall passes on repo & blocks NC/GPL/external trace contamination
+      const repoProv = auditRepoProvenance(ROOT);
+      assert.equal(repoProv.ok, true, JSON.stringify(repoProv.provenance.violations));
+      assert.equal(repoProv.provenance.clean_room_verified, true);
+      assert.ok(repoProv.provenance.dataset_rows_checked >= 304);
+      assert.equal(repoProv.provenance.voice_clips_checked, 36);
+
+      assert.equal(isCleanRoomTraceRecord({ model_id: 'local/spatial-planner-v0.1' }), true);
+      assert.equal(isCleanRoomTraceRecord({ model_id: 'ollama/wishsmith-gamecoder:4b-v04' }), true);
+      assert.equal(isCleanRoomTraceRecord({ model_id: 'mcp/external-agent', source_channel: 'mcp' }), false);
+      assert.equal(isCleanRoomTraceRecord({ model_id: 'claude/opus-4' }), false);
+      assert.equal(isCleanRoomTraceRecord({ model_id: 'openai/gpt-4o' }), false);
+
+      // 2. Hard Telemetry Isolation: MCP/external/Claude executions mutate world safely while writing 0 training trace lines
+      const isoDir = mkdtempSync(join(tmpdir(), 'passport-iso-'));
+      try {
+        const mcpRt = new PassportRuntime({ baseDir: isoDir, brainMode: 'local', allowTrainingTraces: false });
+        const mcpRes = mcpRt.executeSkill('lay_foundation', { origin: [4, 0, 4], w: 3, d: 3 }, { modelId: 'mcp/external-agent', sourceChannel: 'mcp' });
+        assert.equal(mcpRes.ok, true);
+        assert.ok(mcpRt.traces.blockedExternalCount >= 1);
+        assert.equal(existsSync(join(isoDir, 'traces', 'passport_traces.jsonl')), false);
+
+        const mixRt = new PassportRuntime({ baseDir: isoDir, brainMode: 'local' });
+        const extRes = mixRt.executeSkill('lay_foundation', { origin: [10, 0, 10], w: 3, d: 3 }, { modelId: 'claude/opus', sourceChannel: 'external' });
+        assert.equal(extRes.ok, true);
+        assert.equal(mixRt.traces.blockedExternalCount, 1);
+
+        // Quarantined RLVR export check on synthetic polluted corpus
+        const pollutedFile = join(isoDir, 'polluted.jsonl');
+        writeFileSync(
+          pollutedFile,
+          [
+            JSON.stringify({ schema: 'wishsmith.passport_trace/1', mode: 'world_builder', model_id: 'local/spatial-planner-v0.1', doubt_kit_verdict: 'PASS', actions: [{ skill: 'lay_foundation', params: { origin: [4, 0, 4] } }] }),
+            JSON.stringify({ schema: 'wishsmith.passport_trace/1', mode: 'world_builder', model_id: 'claude/opus', doubt_kit_verdict: 'PASS', actions: [{ skill: 'lay_foundation', params: { origin: [4, 0, 4] } }] }),
+          ].join('\n') + '\n',
+          'utf8'
+        );
+        const compiled = compileRlvrDatasets(pollutedFile);
+        assert.equal(compiled.counts.source, 1);
+        assert.equal(compiled.counts.quarantined_external, 1);
+      } finally {
+        rmSync(isoDir, { recursive: true, force: true });
+      }
+
+      // 3. Reversible RFC 6902 JSON Patch + Multi-Step Undo/Redo
+      const patchDir = mkdtempSync(join(tmpdir(), 'passport-rfc6902-'));
+      try {
+        const rt = new PassportRuntime({ baseDir: patchDir, brainMode: 'local' });
+        const z0 = rt.world.zobristHex();
+        const sha0 = rt.world.canonicalStateSha256();
+        const b1 = rt.executeSkill('lay_foundation', { origin: [14, 0, 14], w: 4, d: 4 });
+        assert.equal(b1.ok, true);
+        assert.equal(b1.json_patch.rfc, 'RFC 6902');
+        assert.ok(b1.json_patch.ops_count >= 16);
+        const z1 = rt.world.zobristHex();
+        const sha1 = rt.world.canonicalStateSha256();
+
+        const b2 = rt.executeSkill('spawn_pantry_asset', { asset_id: 'anim_koala_cute', snap_to_block: [14, 0, 14], anim_clip: 'wave' });
+        assert.equal(b2.ok, true);
+        const koala = rt.world.entities.values().next().value;
+        assert.equal(koala.snap_error_m, 0);
+        assert.equal(koala.pos[1], 1);
+        const b3 = rt.executeSkill('spawn_pantry_asset', { asset_id: 'anim_rain_frog', snap_to_entity: koala, target_socket: 'top', anim_clip: 'idle' });
+        assert.equal(b3.ok, true);
+        assert.equal(b3.state.entities[1].snap_error_m, 0);
+        const expectedFrogY = 1 + (koala.sockets.top[1] - (koala.sockets.floor?.[1] || 0) * 0) / 0.75;
+        assert.ok(b3.state.entities[1].pos[1] >= 1.9 && b3.state.entities[1].pos[1] <= 2.5, `Unexpected snapped Y: ${b3.state.entities[1].pos[1]} vs ${expectedFrogY}`);
+
+        const u1 = rt.undoPatch();
+        assert.equal(u1.ok, true);
+        assert.equal(rt.world.entities.size, 1);
+        const u2 = rt.undoPatch();
+        assert.equal(u2.ok, true);
+        assert.equal(rt.world.zobristHex(), z1);
+        assert.equal(rt.world.canonicalStateSha256(), sha1);
+        const u3 = rt.undoPatch();
+        assert.equal(u3.ok, true);
+        assert.equal(rt.world.zobristHex(), z0);
+        assert.equal(rt.world.canonicalStateSha256(), sha0);
+
+        const r1 = rt.redoPatch();
+        assert.equal(r1.ok, true);
+        assert.equal(rt.world.zobristHex(), z1);
+        assert.equal(rt.world.canonicalStateSha256(), sha1);
+
+        // Standalone buildWorldJsonPatch + applyWorldJsonPatch round-trip
+        const wCopy = VoxelWorld.deserialize(rt.world.serialize());
+        const bundle = buildWorldJsonPatch(new VoxelWorld(), wCopy);
+        const targetW = new VoxelWorld();
+        applyWorldJsonPatch(targetW, bundle.patch);
+        assert.equal(targetW.canonicalStateSha256(), sha1);
+        applyWorldJsonPatch(targetW, bundle.inverse_patch);
+        assert.equal(targetW.canonicalStateSha256(), sha0);
+      } finally {
+        rmSync(patchDir, { recursive: true, force: true });
+      }
+
+      // 4. Smart GLB Inspector & GlbAnimationMixer skeletal keyframe evaluation
+      const v0 = new Float32Array([0, 0, 0, 1, 0, 0, 0.5, 1, 0]);
+      const n0 = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      const uv0 = new Float32Array([0, 0, 1, 0, 0.5, 1]);
+      const j0 = new Uint16Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      const w0 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+      const ibm = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      const animTimes = new Float32Array([0.0, 1.0]);
+      const animTrans = new Float32Array([0, 0, 0, 0, 0.5, 0]);
+      const imgPng = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f80f00000101000518d84d0000000049454e44ae426082', 'hex');
+      const binChunks = [
+        Buffer.from(v0.buffer), Buffer.from(n0.buffer), Buffer.from(uv0.buffer),
+        Buffer.from(j0.buffer), Buffer.from(w0.buffer), Buffer.from(ibm.buffer),
+        Buffer.from(animTimes.buffer), Buffer.from(animTrans.buffer), imgPng,
+      ];
+      const bvList = [];
+      let bCursor = 0;
+      for (const ch of binChunks) {
+        bvList.push({ buffer: 0, byteOffset: bCursor, byteLength: ch.byteLength });
+        bCursor += ch.byteLength;
+      }
+      const rawSkelBin = Buffer.concat(binChunks);
+      const skelGltf = {
+        asset: {
+          version: '2.0',
+          extras: {
+            wishsmith: {
+              schema: 'wishsmith.smart_glb/1',
+              sockets: { floor: [0, 0, 0], top: [0, 1, 0], front: [0, 0.5, -0.5], back: [0, 0.5, 0.5] },
+              sfx_profile: 'cute_chirp',
+            },
+          },
+        },
+        extensionsUsed: ['KHR_implicit_shapes', 'KHR_physics_rigid_bodies', 'OMI_physics_shape', 'OMI_physics_body'],
+        extensions: {
+          KHR_implicit_shapes: { shapes: [{ type: 'box', box: { size: [1, 1, 1] } }] },
+          OMI_physics_shape: { shapes: [{ type: 'box', box: { size: [1, 1, 1] } }] },
+        },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ name: 'Root', mesh: 0, skin: 0, translation: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] }],
+        skins: [{ joints: [0], inverseBindMatrices: 5 }],
+        images: [{ bufferView: 8, mimeType: 'image/png' }],
+        textures: [{ source: 0 }],
+        materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, baseColorFactor: [1, 1, 1, 1] } }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2, JOINTS_0: 3, WEIGHTS_0: 4 }, material: 0 }] }],
+        animations: [
+          { name: 'idle', channels: [{ sampler: 0, target: { node: 0, path: 'translation' } }], samplers: [{ input: 6, interpolation: 'LINEAR', output: 7 }] },
+          { name: 'walk', channels: [{ sampler: 0, target: { node: 0, path: 'translation' } }], samplers: [{ input: 6, interpolation: 'LINEAR', output: 7 }] },
+        ],
+        buffers: [{ byteLength: rawSkelBin.byteLength }],
+        bufferViews: bvList,
+        accessors: [
+          { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] },
+          { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+          { bufferView: 2, componentType: 5126, count: 3, type: 'VEC2' },
+          { bufferView: 3, componentType: 5123, count: 3, type: 'VEC4' },
+          { bufferView: 4, componentType: 5126, count: 3, type: 'VEC4' },
+          { bufferView: 5, componentType: 5126, count: 1, type: 'MAT4' },
+          { bufferView: 6, componentType: 5126, count: 2, type: 'SCALAR' },
+          { bufferView: 7, componentType: 5126, count: 2, type: 'VEC3' },
+        ],
+      };
+      const sjStr = JSON.stringify(skelGltf);
+      const sjPad = Math.ceil(Buffer.byteLength(sjStr, 'utf8') / 4) * 4;
+      const sbPad = Math.ceil(rawSkelBin.byteLength / 4) * 4;
+      const skelGlb = Buffer.alloc(12 + 8 + sjPad + 8 + sbPad);
+      skelGlb.writeUInt32LE(0x46546c67, 0); skelGlb.writeUInt32LE(2, 4); skelGlb.writeUInt32LE(skelGlb.length, 8);
+      skelGlb.writeUInt32LE(sjPad, 12); skelGlb.writeUInt32LE(0x4e4f534a, 16);
+      skelGlb.fill(0x20, 20, 20 + sjPad);
+      skelGlb.write(sjStr, 20, 'utf8');
+      skelGlb.writeUInt32LE(sbPad, 20 + sjPad); skelGlb.writeUInt32LE(0x004e4942, 24 + sjPad);
+      rawSkelBin.copy(skelGlb, 28 + sjPad);
+
+      const smartInsp = inspectGlbBuffer(skelGlb);
+      assert.equal(smartInsp.dual_physics_ready, true);
+      assert.deepEqual(smartInsp.sockets.top, [0, 1, 0]);
+      assert.equal(smartInsp.smart_glb_schema, 'wishsmith.smart_glb/1');
+
+      const animWin = {};
+      new Script(readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'glb_loader.js'), 'utf8')).runInNewContext({
+        window: animWin, TextDecoder, DataView, Uint8Array, Uint16Array, Uint32Array, Int16Array, Float32Array, Map,
+      });
+      const parsedSmart = animWin.WishsmithGlbLoader.parseGlbArrayBuffer(
+        skelGlb.buffer.slice(skelGlb.byteOffset, skelGlb.byteOffset + skelGlb.byteLength),
+        1.0
+      );
+      assert.equal(parsedSmart.dualPhysics, true);
+      assert.ok(parsedSmart.animations.length === 2);
+      const mixer = new animWin.WishsmithGlbLoader.GlbAnimationMixer(parsedSmart);
+      const poseA = mixer.evaluateJointMatrices(0.0, 'idle');
+      const poseB = mixer.evaluateJointMatrices(0.5, 'walk');
+      assert.notEqual(poseA.poseHash, poseB.poseHash);
+      const skinnedOut = new Float32Array(parsedSmart.texturedPrimitives[0].vertices.length);
+      mixer.skinPrimitive(parsedSmart.texturedPrimitives[0].skinData, skinnedOut);
+      assert.ok(skinnedOut[1] >= 0.20 && skinnedOut[1] <= 0.30 && Number.isFinite(skinnedOut[1]));
+
+      // 5. Apache-2.0 Kokoro Voice Bank + Studio Bridge + #room= Multi-Agent WS Rooms + Redo HTTP/WS
+      const voiceManifest = JSON.parse(readFileSync(join(ROOT, 'assets', 'voices', 'voice_manifest.json'), 'utf8'));
+      assert.equal(voiceManifest.spdx, 'Apache-2.0');
+      assert.equal(voiceManifest.clips.length, 36);
+      for (const c of voiceManifest.clips) {
+        assert.ok(existsSync(join(ROOT, 'assets', 'voices', c.file)), `Missing voice file ${c.file}`);
+      }
+
+      const srvDir = mkdtempSync(join(tmpdir(), 'passport-v37-srv-'));
+      const srv = await startPassportServer({ port: 0, baseDir: srvDir, brain: 'local' });
+      try {
+        const vResp = await (await fetch(`http://127.0.0.1:${srv.port}/api/voices`)).json();
+        assert.equal(vResp.ok, true);
+        assert.equal(vResp.count, 36);
+        const oggRes = await fetch(`http://127.0.0.1:${srv.port}/voices/opus/builder_mansion.ogg`);
+        assert.equal(oggRes.status, 200);
+        assert.equal(oggRes.headers.get('content-type'), 'audio/ogg');
+
+        const stStat = await (await fetch(`http://127.0.0.1:${srv.port}/api/studio/status`)).json();
+        assert.equal(stStat.ok, true);
+        assert.equal(stStat.voices_count, 36);
+
+        const stBridge = await (await fetch(`http://127.0.0.1:${srv.port}/api/studio/bridge`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: 'Build a cottage 10 blocks ahead', room_id: 'TEST42' }),
+        })).json();
+        assert.equal(stBridge.ok, true);
+        assert.equal(stBridge.mode, 'passport_ws_live');
+        assert.equal(stBridge.json_patch.rfc, 'RFC 6902');
+
+        const undoHttp = await (await fetch(`http://127.0.0.1:${srv.port}/api/undo-patch`, { method: 'POST', body: '{}' })).json();
+        assert.equal(undoHttp.ok, true);
+        const redoHttp = await (await fetch(`http://127.0.0.1:${srv.port}/api/redo`, { method: 'POST', body: '{}' })).json();
+        assert.equal(redoHttp.ok, true);
+
+        const c1 = new PassportClient(srv.wsUrl);
+        const c2 = new PassportClient(srv.wsUrl);
+        await c1.connect();
+        await c2.connect();
+        const j1 = await c1.joinRoom('ROOM77', { peer_id: 'alice_builder', role: 'co_builder' });
+        const j2 = await c2.joinRoom('ROOM77', { peer_id: 'bob_builder', role: 'co_builder' });
+        assert.equal(j1.ok, true);
+        assert.equal(j2.ok, true);
+        assert.equal(j2.room.member_count, 2);
+        const roomsResp = await (await fetch(`http://127.0.0.1:${srv.port}/api/rooms`)).json();
+        assert.ok(roomsResp.rooms.some((r) => r.room_id === 'ROOM77' && r.member_count === 2));
+        c1.close();
+        c2.close();
+      } finally {
+        await srv.close();
+        rmSync(srvDir, { recursive: true, force: true });
+      }
+
+      // 6. Standalone MIT Wishsmith Agent Skill + Eval Firewall against NC 3B model
+      const skillMd = readFileSync(join(ROOT, 'skills', 'wishsmith-agent-passport', 'SKILL.md'), 'utf8');
+      const skillLic = readFileSync(join(ROOT, 'skills', 'wishsmith-agent-passport', 'LICENSE'), 'utf8');
+      const skillEx1 = JSON.parse(readFileSync(join(ROOT, 'skills', 'wishsmith-agent-passport', 'examples', 'mansion_and_patch.json'), 'utf8'));
+      const skillEx2 = JSON.parse(readFileSync(join(ROOT, 'skills', 'wishsmith-agent-passport', 'examples', 'kart_dual_loop.json'), 'utf8'));
+      assert.ok(skillMd.includes('license: MIT'));
+      assert.ok(skillLic.includes('MIT License'));
+      assert.equal(skillEx1.schema, 'wishsmith.passport/1');
+      assert.equal(skillEx2.hook.schema, 'wishsmith.passport_hook/1');
+
+      const ncModel = ['qwen2.5-coder', '3b'].join(':');
+      await assert.rejects(
+        () => runPassportEval({ mode: 'ollama', model: ncModel, strictLlm: true }),
+        /LICENSE_FIREWALL_BLOCKED/
+      );
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

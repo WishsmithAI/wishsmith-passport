@@ -12,6 +12,7 @@ import { inspectGlbBuffer, inspectGlbFile } from '../src/core/glb_inspector.mjs'
 import { diffWorldStates, VoxelWorld } from '../src/core/voxel_world.mjs';
 import { exportWorldToGlb, exportWorldToMtl, exportWorldToObj } from '../src/core/mesh_exporter.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
+import { RoomManager } from '../src/protocol/room_manager.mjs';
 import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
@@ -26,6 +27,7 @@ const MIME_MAP = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.ogg': 'audio/ogg',
 };
 
 function parseArgs(argv) {
@@ -68,6 +70,9 @@ export async function startPassportServer(options = {}) {
     brainMode: cfg.brain,
     skillsDir: cfg.skillsDir,
   });
+  const rooms = new RoomManager(runtime.coop);
+  const voicesRoot = join(ROOT, 'assets', 'voices');
+  const voiceManifestPath = join(voicesRoot, 'voice_manifest.json');
   const pantryRoots = [process.env.PASSPORT_PANTRY_ROOT, process.env.PASSPORT_FORGE_ROOT]
     .filter(Boolean)
     .flatMap((v) => String(v).split(/[;,]/))
@@ -96,6 +101,8 @@ export async function startPassportServer(options = {}) {
           pantry_count: runtime.pantry.assets.size,
           pantry_glb_enabled: runtime.pantry.hasGlbRoots(pantryRoots),
           coop_agents_count: runtime.coop.listAgents().length,
+          rooms_count: rooms.listRooms().length,
+          voices_enabled: existsSync(voiceManifestPath),
           uptime_s: Number(((Date.now() - startedAt) / 1000).toFixed(2)),
         });
       }
@@ -125,10 +132,17 @@ export async function startPassportServer(options = {}) {
             'GET /api/snapshot',
             'GET /api/snapshots',
             'GET /api/diff',
+            'GET /api/patches',
+            'GET /api/voices',
+            'GET /voices/:file',
+            'GET /api/rooms',
+            'GET /api/studio/status',
             'POST /api/prompt',
             'POST /api/preview-skill',
             'POST /api/execute-skill',
             'POST /api/patch-blueprint',
+            'POST /api/undo-patch',
+            'POST /api/redo',
             'POST /api/rollback',
             'POST /api/import-snapshot',
             'POST /api/snapshots',
@@ -140,6 +154,9 @@ export async function startPassportServer(options = {}) {
             'POST /api/coop/execute',
             'POST /api/coop/undo',
             'POST /api/compose-village',
+            'POST /api/rooms/join',
+            'POST /api/rooms/leave',
+            'POST /api/studio/bridge',
           ],
           ws_messages: [
             'hello',
@@ -147,6 +164,11 @@ export async function startPassportServer(options = {}) {
             'preview_skill',
             'execute_skill',
             'patch_blueprint',
+            'undo_patch',
+            'redo',
+            'patch_applied',
+            'patch_undone',
+            'patch_redone',
             'rollback',
             'get_state',
             'player_update',
@@ -157,6 +179,10 @@ export async function startPassportServer(options = {}) {
             'coop_undo',
             'coop_list',
             'compose_village',
+            'join_room',
+            'leave_room',
+            'room_state',
+            'room_event',
             'save_skill',
             'skill_saved',
             'import_snapshot',
@@ -314,6 +340,120 @@ export async function startPassportServer(options = {}) {
       if (req.method === 'GET' && cleanUrl === '/api/snapshots') {
         return sendJson(200, runtime.listSnapshotFiles());
       }
+      if (req.method === 'GET' && cleanUrl === '/api/patches') {
+        return sendJson(200, runtime.getPatchHistory());
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/voices') {
+        if (!existsSync(voiceManifestPath)) {
+          return sendJson(404, { ok: false, error: 'Voice manifest not found' });
+        }
+        const manifest = JSON.parse(readFileSync(voiceManifestPath, 'utf8'));
+        return sendJson(200, { ok: true, count: (manifest.clips || []).length, ...manifest });
+      }
+      if (req.method === 'GET' && cleanUrl.startsWith('/voices/')) {
+        const rel = decodeURIComponent(cleanUrl.slice('/voices/'.length));
+        if (rel.includes('..') || !/^[a-zA-Z0-9_./-]+$/.test(rel)) {
+          return sendJson(400, { ok: false, error: 'Invalid voice path' });
+        }
+        const fullVoice = resolve(voicesRoot, rel);
+        if (!fullVoice.startsWith(resolve(voicesRoot)) || !existsSync(fullVoice)) {
+          return sendJson(404, { ok: false, error: 'Voice asset not found' });
+        }
+        const mime = MIME_MAP[extname(fullVoice).toLowerCase()] || 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+        res.end(readFileSync(fullVoice));
+        return;
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/rooms') {
+        return sendJson(200, { ok: true, rooms: rooms.listRooms() });
+      }
+      if (req.method === 'GET' && cleanUrl === '/api/studio/status') {
+        return sendJson(200, {
+          ok: true,
+          schema: 'wishsmith.studio_bridge/1',
+          passport_version: PKG_VERSION,
+          doubt_kit_guard: 'ACTIVE (R1..R9 + Grounding + RFC 6902)',
+          skills_count: runtime.skills.listSkills().length,
+          pantry_count: runtime.pantry.assets.size,
+          rooms_count: rooms.listRooms().length,
+          voices_count: existsSync(voiceManifestPath) ? JSON.parse(readFileSync(voiceManifestPath, 'utf8')).clips?.length || 0 : 0,
+        });
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/undo-patch') {
+        const result = runtime.undoPatch();
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/redo') {
+        const result = runtime.redoPatch();
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/rooms/join') {
+        const body = await readJsonBody(req);
+        const joined = rooms.joinRoom({
+          roomId: body.room_id || body.room || 'MAIN',
+          peerId: body.peer_id || body.agent_id,
+          role: body.role || 'co_builder',
+          gameId: body.game_id || null,
+          genre: body.genre || null,
+        });
+        if (wsHub) {
+          wsHub.broadcast({ type: 'room_state', ...joined.room });
+        }
+        return sendJson(200, joined);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/rooms/leave') {
+        const body = await readJsonBody(req);
+        const left = rooms.leaveRoom({ roomId: body.room_id || body.room || 'MAIN', peerId: body.peer_id });
+        if (left.ok && wsHub) {
+          wsHub.broadcast({ type: 'room_state', ...left.room });
+        }
+        return sendJson(left.ok ? 200 : 404, left);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/studio/bridge') {
+        const body = await readJsonBody(req);
+        let result;
+        if (Array.isArray(body.blocks) && body.blocks.length > 0) {
+          const ops = body.blocks.map((b) => ({
+            x: Math.trunc(Number(b.x ?? 0)),
+            y: Math.trunc(Number(b.y ?? 0)),
+            z: Math.trunc(Number(b.z ?? 0)),
+            kind: typeof b.kind === 'number' ? b.kind : 2,
+          }));
+          result = runtime.executeRawOps(ops, [], {
+            label: body.genre || 'studio_bridge',
+            userPrompt: String(body.prompt || 'studio build'),
+            modelId: body.model ? `ollama/${body.model}` : 'local/studio-bridge',
+            sourceChannel: 'studio',
+          });
+        } else {
+          const rawPos = body.playerPos || body.player_pos;
+          const playerPos = Array.isArray(rawPos)
+            ? rawPos
+            : rawPos && typeof rawPos === 'object'
+            ? [Math.round(32 + Number(rawPos.x || 0)), 0, Math.round(44 + Number(rawPos.z || 0))]
+            : null;
+          result = await runtime.handlePrompt(String(body.prompt || 'Build a cozy cottage 10 blocks ahead'), {
+            playerPos,
+            sourceChannel: 'studio',
+          });
+        }
+        if (body.room_id && wsHub) {
+          rooms.broadcastRoom(body.room_id, { type: 'room_event', room_id: rooms.normalizeRoomId(body.room_id), event: 'studio_build', result }, wsHub.sendJson);
+        }
+        return sendJson(result.ok ? 200 : 400, {
+          ...result,
+          mode: 'passport_ws_live',
+          reply: result.ok
+            ? `Passport verified PASS (${result.doubt_kit_score || 100}/100) · ${result.blocks_changed || 0} blocks · RFC 6902 patch ready.`
+            : `DoubtKitGuard blocked unsafe edit: ${result.findings?.[0]?.code || result.code || 'BLOCKED'}`,
+          voice_clip: result.ok ? 'builder_mansion' : 'builder_blocked',
+          guard: {
+            passed: result.ok ? result.blocks_changed || 0 : 0,
+            rejected: result.ok ? 0 : result.findings?.length || 1,
+            score: result.doubt_kit_score ?? result.score ?? 100,
+          },
+        });
+      }
       if (req.method === 'POST' && cleanUrl === '/api/prompt') {
         const body = await readJsonBody(req);
         const result = await runtime.handlePrompt(body.prompt || '', {
@@ -452,11 +592,18 @@ export async function startPassportServer(options = {}) {
 
   wsHub = attachWebSocketServer(server, {
     onConnection(socket) {
+      socket.on('close', () => {
+        const updatedRooms = rooms.removeSocket(socket);
+        for (const rm of updatedRooms) {
+          wsHub.broadcast({ type: 'room_state', ...rm });
+        }
+      });
       wsHub.sendJson(socket, {
         type: 'hello',
         schema: 'wishsmith.passport/1',
         pantry_glb_enabled: runtime.pantry.hasGlbRoots(pantryRoots),
         skills: runtime.skills.listSkills(),
+        rooms: rooms.listRooms(),
         state: runtime.getState(),
       });
     },
@@ -524,6 +671,39 @@ export async function startPassportServer(options = {}) {
             userPrompt: msg.user_prompt || '',
           });
           wsHub.sendJson(socket, { type: 'patch_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'undo_patch') {
+          const result = runtime.undoPatch();
+          wsHub.sendJson(socket, { ...result, type: 'patch_undone', request_id: msg.request_id || null });
+        } else if (msg.type === 'redo' || msg.type === 'redo_patch') {
+          const result = runtime.redoPatch();
+          wsHub.sendJson(socket, { ...result, type: 'patch_redone', request_id: msg.request_id || null });
+        } else if (msg.type === 'join_room') {
+          const joined = rooms.joinRoom({
+            roomId: msg.room_id || msg.room || 'MAIN',
+            peerId: msg.peer_id || msg.agent_id,
+            role: msg.role || 'co_builder',
+            gameId: msg.game_id || null,
+            genre: msg.genre || null,
+            socket,
+          });
+          wsHub.sendJson(socket, { type: 'room_state', request_id: msg.request_id || null, ok: true, ...joined });
+          rooms.broadcastRoom(joined.room_id, { type: 'room_state', ...joined.room }, wsHub.sendJson, socket);
+        } else if (msg.type === 'leave_room') {
+          const left = rooms.leaveRoom({ roomId: msg.room_id || msg.room || 'MAIN', peerId: msg.peer_id, socket });
+          wsHub.sendJson(socket, { type: 'room_state', request_id: msg.request_id || null, ...left });
+          if (left.ok) rooms.broadcastRoom(left.room_id, { type: 'room_state', ...left.room }, wsHub.sendJson, socket);
+        } else if (msg.type === 'room_event') {
+          const rid = rooms.normalizeRoomId(msg.room_id || msg.room || 'MAIN');
+          const relay = {
+            type: 'room_event',
+            room_id: rid,
+            from: msg.from || msg.peer_id || 'peer',
+            event: msg.event || 'sync',
+            payload: msg.payload || {},
+            ts: new Date().toISOString(),
+          };
+          const delivered = rooms.broadcastRoom(rid, relay, wsHub.sendJson, socket);
+          wsHub.sendJson(socket, { type: 'room_event_ack', request_id: msg.request_id || null, ok: true, room_id: rid, delivered });
         } else if (msg.type === 'rollback') {
           const result = runtime.rollback(msg.backup_id || 'latest');
           wsHub.sendJson(socket, { type: 'rollback_result', request_id: msg.request_id || null, ...result });

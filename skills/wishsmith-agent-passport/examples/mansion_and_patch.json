@@ -1,0 +1,37 @@
+{
+  "schema": "wishsmith.passport/1",
+  "workflow": "voyager_co_builder_e2e",
+  "steps": [
+    {
+      "tool": "passport_execute_skill",
+      "arguments": {
+        "skill": "build_mansion",
+        "params": {
+          "origin": [27, 0, 26],
+          "stories": 2,
+          "porch": true,
+          "yard": true,
+          "animals": ["animal_cow", "animal_cow", "animal_koala"]
+        }
+      }
+    },
+    {
+      "tool": "passport_patch_blueprint",
+      "arguments": {
+        "blueprint_id": "bp_2",
+        "patch": {
+          "taller_roof": true,
+          "balcony": true,
+          "balcony_side": "south",
+          "add_porch_animals": ["animal_rain_frog"]
+        }
+      }
+    },
+    {
+      "tool": "passport_rollback",
+      "arguments": {
+        "backup_id": "latest"
+      }
+    }
+  ]
+}

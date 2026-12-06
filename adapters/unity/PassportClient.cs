@@ -208,6 +208,22 @@ namespace Wishsmith.Passport
             return SendJsonAsync($"{{\"type\":\"rollback\",\"backup_id\":\"{EscapeJson(backupId)}\"}}");
         }
 
+        public Task UndoPatchAsync()
+        {
+            return SendJsonAsync("{\"type\":\"undo_patch\"}");
+        }
+
+        public Task RedoPatchAsync()
+        {
+            return SendJsonAsync("{\"type\":\"redo\"}");
+        }
+
+        public Task JoinRoomAsync(string roomId, string peerId = null, string role = "co_builder")
+        {
+            var pid = string.IsNullOrEmpty(peerId) ? "unity_peer" : peerId;
+            return SendJsonAsync($"{{\"type\":\"join_room\",\"room_id\":\"{EscapeJson(roomId)}\",\"peer_id\":\"{EscapeJson(pid)}\",\"role\":\"{EscapeJson(role)}\"}}");
+        }
+
         public Task SaveSkillAsync(string specJson)
         {
             var body = string.IsNullOrWhiteSpace(specJson) ? "{}" : specJson;

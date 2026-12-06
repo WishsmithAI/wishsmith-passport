@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateBuildPlan } from '../src/core/doubt_kit_guard.mjs';
+import { isCleanRoomTraceRecord } from '../src/core/license_firewall.mjs';
 import { VoxelWorld } from '../src/core/voxel_world.mjs';
 import { SkillRegistry } from '../src/skills/registry.mjs';
 
@@ -69,6 +70,8 @@ export function auditTraceFile(filePath = DEFAULT_TRACE_PATH, { replay = true } 
     }
     if (!rec.model_id || typeof rec.model_id !== 'string') {
       schemaErrors.push(`Line ${lineNo}: missing model_id`);
+    } else if (!isCleanRoomTraceRecord(rec)) {
+      schemaErrors.push(`Line ${lineNo}: non-clean-room external/frontier trace '${rec.model_id}' rejected`);
     }
     if (rec.doubt_kit_verdict !== 'PASS' && rec.doubt_kit_verdict !== 'BLOCK') {
       schemaErrors.push(`Line ${lineNo}: invalid doubt_kit_verdict '${rec.doubt_kit_verdict}'`);
@@ -134,6 +137,7 @@ export function auditTraceFile(filePath = DEFAULT_TRACE_PATH, { replay = true } 
     guard_findings: findingCounts,
     rollbacks_tested: rollbacksTested,
     replay_verified: replayVerified,
+    clean_room_verified: schemaErrors.every((e) => !e.includes('external/frontier')),
     schema_errors: schemaErrors,
     replay_failures: replayFailures,
   };

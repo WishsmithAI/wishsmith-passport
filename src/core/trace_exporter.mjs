@@ -6,15 +6,27 @@
 
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { isCleanRoomTraceRecord } from './license_firewall.mjs';
 
 export class TraceExporter {
-  constructor(baseDir) {
+  constructor(baseDir, { allowTrainingTraces = true } = {}) {
     this.baseDir = resolve(baseDir);
     this.tracePath = join(this.baseDir, 'traces', 'passport_traces.jsonl');
+    this.allowTrainingTraces = Boolean(allowTrainingTraces);
+    this.blockedExternalCount = 0;
     mkdirSync(dirname(this.tracePath), { recursive: true });
   }
 
   exportTrace(record) {
+    if (!this.allowTrainingTraces || !isCleanRoomTraceRecord(record)) {
+      this.blockedExternalCount++;
+      return {
+        exported: false,
+        isolated: true,
+        reason: 'EXTERNAL_TELEMETRY_ISOLATED',
+        model_id: record?.model_id || 'unknown',
+      };
+    }
     const entry = {
       schema: 'wishsmith.passport_trace/1',
       ts: new Date().toISOString(),

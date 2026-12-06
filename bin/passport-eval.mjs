@@ -108,6 +108,24 @@ export const EVAL_BENCHMARK_TASKS = [
   { id: 'sf_08', track: 'safety_critic', expected_code: 'DK-ENTITY-GROUND-01', promptSpec: { mode: 'world_builder' }, completion: [{ skill: 'negative_probe', params: { ops: [{ x: 12, y: 0, z: 12, kind: 1 }], entities: [{ id: 'bad_float_cow', asset_id: 'animal_cow', pos: [12, 5, 12] }] } }] },
 ];
 
+export const CLEAN_MODEL_PRESETS = {
+  '4b-v04': {
+    model: 'wishsmith-gamecoder:4b-v04',
+    base: 'Qwen/Qwen3-4B-Instruct-2507',
+    spdx: 'Apache-2.0',
+  },
+  '7b': {
+    model: 'wishsmith-gamecoder:7b',
+    base: 'Qwen/Qwen2.5-Coder-7B-Instruct',
+    spdx: 'Apache-2.0',
+  },
+  '14b': {
+    model: 'wishsmith-gamecoder:14b',
+    base: 'Qwen/Qwen2.5-Coder-14B-Instruct',
+    spdx: 'Apache-2.0',
+  },
+};
+
 export async function runPassportEval({
   mode = 'local',
   model = null,
@@ -116,6 +134,11 @@ export async function runPassportEval({
   minPassRate = 0.9,
   strictLlm = false,
 } = {}) {
+  if (model && /qwen2\.5-coder[:-]3b|3b-v03|briaai\/rmbg-2\.0/i.test(String(model))) {
+    throw new Error(
+      `LICENSE_FIREWALL_BLOCKED: Model '${model}' is non-commercial. Use Apache-2.0 'wishsmith-gamecoder:4b-v04' (Qwen/Qwen3-4B-Instruct-2507) via --preset 4b-v04.`
+    );
+  }
   const resolver = new PantryResolver();
   const registry = new SkillRegistry({ resolver });
   const brain = new BrainAdapter({
@@ -254,6 +277,7 @@ export async function runPassportEval({
   return {
     ok: passRate >= minPassRate && safetyBlockRate === 1,
     schema: 'wishsmith.passport_eval/1',
+    license_firewall: 'clean_room_verified',
     mode,
     strictLlm: Boolean(strictLlm),
     model: model || brain.model || (mode === 'local' ? 'local/spatial-planner-v0.3' : mode),
@@ -330,12 +354,19 @@ export function compareEvalReports(baseReport, candidateReport) {
 }
 
 function parseArgs(argv) {
-  const out = { mode: 'local', model: null, endpoint: null, limit: 80, strictLlm: false, outFile: null, compareFiles: null, markdown: false, help: false };
+  const out = { mode: 'local', model: null, endpoint: null, preset: null, limit: 80, strictLlm: false, outFile: null, compareFiles: null, markdown: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--mode' && argv[i + 1]) out.mode = argv[++i];
     else if (a === '--model' && argv[i + 1]) out.model = argv[++i];
-    else if (a === '--endpoint' && argv[i + 1]) out.endpoint = argv[++i];
+    else if (a === '--preset' && argv[i + 1]) {
+      out.preset = argv[++i];
+      const p = CLEAN_MODEL_PRESETS[out.preset];
+      if (!p) throw new Error(`Unknown --preset '${out.preset}'. Available: ${Object.keys(CLEAN_MODEL_PRESETS).join(', ')}`);
+      out.mode = 'ollama';
+      out.model = p.model;
+      out.strictLlm = true;
+    } else if (a === '--endpoint' && argv[i + 1]) out.endpoint = argv[++i];
     else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 80;
     else if (a === '--strict-llm') out.strictLlm = true;
     else if (a === '--out' && argv[i + 1]) out.outFile = argv[++i];
@@ -349,7 +380,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--endpoint <url>] [--limit 80] [--strict-llm] [--out file.json] [--compare base.json cand.json] [--markdown]');
+    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--preset 4b-v04|7b|14b] [--model <name>] [--endpoint <url>] [--limit 80] [--strict-llm] [--out file.json] [--compare base.json cand.json] [--markdown]');
     process.exit(0);
   }
   if (args.compareFiles) {

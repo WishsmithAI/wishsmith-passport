@@ -116,5 +116,6 @@ cat rollouts.json | node ./bin/passport.mjs score
 
 # Run 80-task multi-track benchmark (incl. Batches 5-7, 20/20 Arcade genres & --strict-llm zero-fallback precision)
 node ./bin/passport.mjs eval --mode local --markdown
+node ./bin/passport.mjs eval --preset 4b-v04 --out ./cand_4b.json
 node ./bin/passport.mjs eval --mode ollama --model wishsmith-gamecoder:14b --strict-llm --out ./cand.json
 ```

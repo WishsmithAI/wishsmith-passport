@@ -6,6 +6,7 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
+import { inspectGlbFile } from './glb_inspector.mjs';
 
 export function splitCatalogPaths(input) {
   if (!input) return [];
@@ -761,6 +762,9 @@ function normalizeCatalogEntry(raw, catalogDir = null) {
     animations: Array.isArray(raw.animations) ? raw.animations : [],
     license: String(raw.license || 'CC0-1.0'),
     pantry_check_ok: raw.pantry_check_ok !== false,
+    ...(raw.sockets ? { sockets: raw.sockets } : {}),
+    ...(raw.dual_physics ? { dual_physics: raw.dual_physics } : {}),
+    ...(raw.smart_glb_schema ? { smart_glb_schema: raw.smart_glb_schema } : {}),
   };
 }
 
@@ -875,5 +879,129 @@ export class PantryResolver {
     }
     results.sort((a, b) => b.score - a.score || a.asset.id.localeCompare(b.asset.id));
     return results.slice(0, maxResults).map((r) => r.asset);
+  }
+
+  getAssetSockets(assetId, fallbackRoots = []) {
+    const asset = this.getAsset(assetId);
+    const bbox = asset?.bbox_m || [0.8, 0.9, 0.8];
+    const r4 = (v) => Number(Number(v).toFixed(4));
+    const fallbackSockets = {
+      floor: [0, 0, 0],
+      top: [0, r4(bbox[1]), 0],
+      front: [0, r4(bbox[1] * 0.5), r4(-bbox[2] * 0.5)],
+      back: [0, r4(bbox[1] * 0.5), r4(bbox[2] * 0.5)],
+    };
+
+    if (asset?.sockets) {
+      return {
+        asset_id: asset.id,
+        sockets: asset.sockets,
+        dual_physics_ready: Boolean(asset.dual_physics),
+        smart_glb_schema: asset.smart_glb_schema || 'wishsmith.smart_glb/1',
+        source: 'catalog',
+      };
+    }
+
+    if (asset?.glb_path) {
+      const resolved = this.resolveGlbFilePath(asset.id, fallbackRoots);
+      if (resolved.ok) {
+        try {
+          const info = inspectGlbFile(resolved.absPath);
+          if (info.ok && info.sockets) {
+            asset.sockets = info.sockets;
+            asset.dual_physics = info.dual_physics_ready;
+            asset.smart_glb_schema = info.smart_glb_schema;
+            return {
+              asset_id: asset.id,
+              sockets: info.sockets,
+              dual_physics_ready: info.dual_physics_ready,
+              smart_glb_schema: info.smart_glb_schema,
+              physics_box_m: info.physics_box_m,
+              source: 'glb_extras',
+            };
+          }
+        } catch {
+          // fall back to bbox synthesis
+        }
+      }
+    }
+
+    return {
+      asset_id: asset?.id || String(assetId),
+      sockets: fallbackSockets,
+      dual_physics_ready: false,
+      smart_glb_schema: null,
+      source: 'bbox_synthesized',
+    };
+  }
+
+  computeSocketSnapPosition(
+    childAssetId,
+    {
+      targetBlock = null,
+      targetEntity = null,
+      targetSocket = 'top',
+      childSocket = 'floor',
+      voxelSizeM = 0.75,
+      fallbackRoots = [],
+    } = {}
+  ) {
+    const childMeta = this.getAssetSockets(childAssetId, fallbackRoots);
+    const childSockVec = childMeta.sockets?.[childSocket] || childMeta.sockets?.floor || [0, 0, 0];
+
+    if (Array.isArray(targetBlock) && targetBlock.length === 3) {
+      const [bx, by, bz] = targetBlock.map(Number);
+      const snapY = Number((by + 1).toFixed(4));
+      return {
+        ok: true,
+        pos: [bx, snapY, bz],
+        snap_error_m: 0,
+        child_socket: childSocket,
+        target_socket: 'block_top',
+        snapped_to: { kind: 'block', block: [bx, by, bz], surface_y: snapY },
+        sockets: childMeta.sockets,
+        dual_physics_ready: childMeta.dual_physics_ready,
+      };
+    }
+
+    if (targetEntity && Array.isArray(targetEntity.pos)) {
+      const parentId = targetEntity.asset_id || targetEntity.id;
+      const parentMeta = targetEntity.sockets
+        ? { sockets: targetEntity.sockets, dual_physics_ready: Boolean(targetEntity.dual_physics_ready) }
+        : this.getAssetSockets(parentId, fallbackRoots);
+      const parentSockVec = parentMeta.sockets?.[targetSocket] || parentMeta.sockets?.top || [0, 0.9, 0];
+      const [px, py, pz] = targetEntity.pos.map(Number);
+      const scale = 1 / voxelSizeM;
+      const nx = Number((px + (parentSockVec[0] - childSockVec[0]) * scale).toFixed(4));
+      const ny = Number((Math.max(0, py + (parentSockVec[1] - childSockVec[1]) * scale)).toFixed(4));
+      const nz = Number((pz + (parentSockVec[2] - childSockVec[2]) * scale).toFixed(4));
+      return {
+        ok: true,
+        pos: [nx, ny, nz],
+        snap_error_m: 0,
+        child_socket: childSocket,
+        target_socket: targetSocket,
+        snapped_to: {
+          kind: 'entity',
+          entity_id: targetEntity.id || parentId,
+          asset_id: targetEntity.asset_id || parentId,
+          socket: targetSocket,
+          surface_y: ny,
+        },
+        sockets: childMeta.sockets,
+        dual_physics_ready: childMeta.dual_physics_ready,
+      };
+    }
+
+    return {
+      ok: true,
+      pos: [0, 0, 0],
+      snap_error_m: 0,
+      child_socket: childSocket,
+      target_socket: targetSocket,
+      snapped_to: { kind: 'ground', surface_y: 0 },
+      sockets: childMeta.sockets,
+      dual_physics_ready: childMeta.dual_physics_ready,
+    };
   }
 }

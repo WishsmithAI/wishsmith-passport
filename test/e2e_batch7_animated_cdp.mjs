@@ -201,28 +201,43 @@ async function main() {
     }
 
     await evalJs('window.__PASSPORT_SANDBOX__.setCameraAngle(0.32, 0.30, 24);');
-    await sleep(550);
+    await sleep(300);
+
+    // Verify real skeletal AnimationMixer poseHash mutates across frames & clips
+    const stateT0 = await evalJs('window.__PASSPORT_SANDBOX__.getState()');
+    await sleep(450);
+    const clipSw = await evalJs('window.__PASSPORT_SANDBOX__.setAnimationClip("all", "wave")');
+    await sleep(450);
+    const stateT1 = await evalJs('window.__PASSPORT_SANDBOX__.getState()');
 
     const shot = await cdp('Page.captureScreenshot', { format: 'png' });
     writeFileSync(join(imgDir, 'demo1_batch7_animated_heroes.png'), Buffer.from(shot.data, 'base64'));
 
-    const animMap = new Map((finalState?.animatedGlbs || []).map((a) => [a.id, a]));
+    const animMap0 = new Map((stateT0?.animatedGlbs || []).map((a) => [a.id, a]));
+    const animMap = new Map((stateT1?.animatedGlbs || []).map((a) => [a.id, a]));
     for (const id of requiredIds) {
       const meta = animMap.get(id);
-      assert.ok(meta, `Expected rigged animated GLB ready for ${id}, got ${JSON.stringify(finalState?.animatedGlbs)}`);
+      const prev = animMap0.get(id);
+      assert.ok(meta, `Expected rigged animated GLB ready for ${id}, got ${JSON.stringify(stateT1?.animatedGlbs)}`);
+      assert.equal(meta.mixerActive, true, `Expected real AnimationMixer active on ${id}`);
       assert.ok(meta.joints >= 2, `Expected >=2 skin joints for ${id}, got ${meta.joints}`);
       assert.ok(Array.isArray(meta.clips) && meta.clips.includes('idle'), `Expected idle animation clip on ${id}`);
+      assert.notEqual(meta.poseHash, prev?.poseHash, `Expected live skeletal bone poseHash to advance on ${id}`);
       assert.ok([...glbOkResponses].some((u) => u.includes(id)), `Expected HTTP 200 /api/pantry-glb/${id}`);
     }
+    assert.ok(clipSw.updated >= 1, 'Expected clip switch to update rigged mixers');
+    assert.equal(stateT1.voice?.spdx, 'Apache-2.0');
+    assert.equal(stateT1.voice?.clipsCount, 36);
 
     assert.deepEqual(jsErrors, [], `Unexpected JS errors: ${jsErrors.join('; ')}`);
     assert.deepEqual(failedHttp, [], `Unexpected failed HTTP requests: ${failedHttp.join('; ')}`);
 
     console.log(JSON.stringify({
       ok: true,
-      blockCount: finalState.blockCount,
-      entityCount: finalState.entityCount,
-      animatedGlbs: finalState.animatedGlbs,
+      blockCount: stateT1.blockCount,
+      entityCount: stateT1.entityCount,
+      animatedGlbs: stateT1.animatedGlbs,
+      voice: stateT1.voice,
       glbUrlsCount: glbOkResponses.size,
       screenshot: 'docs/images/demo1_batch7_animated_heroes.png',
     }));

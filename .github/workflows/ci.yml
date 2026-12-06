@@ -40,6 +40,8 @@ jobs:
         run: node ./bin/passport.mjs score --self-test && node ./bin/passport.mjs --version
       - name: Run 80-task RLVR model evaluation harness (local mode)
         run: node ./bin/passport.mjs eval --mode local
+      - name: Clean-room SPDX provenance & trace isolation firewall
+        run: node ./bin/passport.mjs provenance --self-test && node ./bin/passport.mjs provenance --json
       - name: Build static showcase site
         run: node ./scripts/build_site.mjs
       - name: Public repo cleanliness gate

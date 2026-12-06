@@ -39,5 +39,9 @@ export { createCircuit, sampleTrack, findNearestU, stepKartReflex, createRaceSta
 
 export { PassportRuntime } from './protocol/passport_runtime.mjs';
 export { CoopCoordinator } from './protocol/coop_coordinator.mjs';
+export { RoomManager } from './protocol/room_manager.mjs';
 export { attachWebSocketServer } from './protocol/ws_minimal.mjs';
+export { buildWorldJsonPatch, applyWorldJsonPatch, applyJsonObjectPatch, escapeJsonPointer, unescapeJsonPointer } from './core/json_patch.mjs';
+export { auditRepoProvenance, isCleanRoomTraceModel, isCleanRoomTraceRecord, ALLOWED_SPDX, BLOCKED_SHIPPING_RULES } from './core/license_firewall.mjs';
 export { PassportClient } from '../adapters/web/passport-client.mjs';
+export { ArcadeRoomBridge, parseRoomCodeFromHash } from '../adapters/web/arcade-room-bridge.mjs';

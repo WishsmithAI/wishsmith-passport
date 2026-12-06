@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { join, resolve } from 'node:path';
 import { BackupManager } from '../core/backup_manager.mjs';
 import { validateBuildPlan } from '../core/doubt_kit_guard.mjs';
+import { applyWorldJsonPatch, buildWorldJsonPatch } from '../core/json_patch.mjs';
 import { PantryResolver } from '../core/pantry_resolver.mjs';
 import { TraceExporter } from '../core/trace_exporter.mjs';
 import { VoxelWorld } from '../core/voxel_world.mjs';
@@ -20,12 +21,12 @@ import { decideHookAction, validatePassportHook } from '../dual_loop/arcade_hook
 import { CoopCoordinator } from './coop_coordinator.mjs';
 
 export class PassportRuntime {
-  constructor({ baseDir, pantryCatalog = null, brainMode = 'auto', skillsDir = null } = {}) {
+  constructor({ baseDir, pantryCatalog = null, brainMode = 'auto', skillsDir = null, allowTrainingTraces = true } = {}) {
     this.baseDir = baseDir;
     this.world = new VoxelWorld();
     this.backups = new BackupManager(baseDir);
     this.pantry = new PantryResolver({ catalogPath: pantryCatalog });
-    this.traces = new TraceExporter(baseDir);
+    this.traces = new TraceExporter(baseDir, { allowTrainingTraces });
     this.skills = new SkillRegistry({ resolver: this.pantry, saveDir: skillsDir });
     this.brain = new BrainAdapter({ mode: brainMode });
     this.coop = new CoopCoordinator(this);
@@ -33,6 +34,8 @@ export class PassportRuntime {
     this.listeners = new Set();
     this.opCounter = 0;
     this.raceTraceCount = 0;
+    this.undoStack = [];
+    this.redoStack = [];
   }
 
   onEvent(fn) {
@@ -95,8 +98,11 @@ export class PassportRuntime {
     userPrompt = '',
     followupEdit = null,
     modelId = 'local/spatial-planner-v0.1',
+    sourceChannel = null,
   }) {
     const zobristBefore = this.world.zobristHex();
+    const canonicalBefore = this.world.canonicalStateSha256();
+    const beforeSnapshot = this.world.serialize();
 
     // 1. Doubt Kit pre-commit grounding & safety guard
     const guard = validateBuildPlan(this.world, ops, entities);
@@ -104,6 +110,7 @@ export class PassportRuntime {
       this.traces.exportTrace({
         mode: 'world_builder',
         model_id: modelId,
+        ...(sourceChannel ? { source_channel: sourceChannel } : {}),
         user_prompt: userPrompt || skillName,
         world_context: {
           player_pos: this.world.player.pos,
@@ -184,6 +191,39 @@ export class PassportRuntime {
     });
 
     const zobristAfter = this.world.zobristHex();
+    const canonicalAfter = this.world.canonicalStateSha256();
+    const patchBundle = buildWorldJsonPatch(beforeSnapshot, this.world.serialize());
+    const historyEntry = {
+      op_id: opId,
+      skill: skillName,
+      blueprint_id: blueprintId,
+      backup_id: backup.id,
+      zobrist_before: zobristBefore,
+      zobrist_after: zobristAfter,
+      canonical_before: canonicalBefore,
+      canonical_after: canonicalAfter,
+      patch: patchBundle.patch,
+      inverse_patch: patchBundle.inverse_patch,
+      summary: patchBundle.summary,
+    };
+    this.undoStack.push(historyEntry);
+    if (this.undoStack.length > 64) this.undoStack.shift();
+    this.redoStack = [];
+
+    this.emit({
+      type: 'patch_applied',
+      op_id: opId,
+      blueprint_id: blueprintId,
+      rfc: 'RFC 6902',
+      ops_count: patchBundle.patch.length,
+      inverse_ops_count: patchBundle.inverse_patch.length,
+      summary: patchBundle.summary,
+      patch: patchBundle.patch.slice(0, 128),
+      undo_depth: this.undoStack.length,
+      redo_depth: this.redoStack.length,
+      zobrist_before: zobristBefore,
+      zobrist_after: zobristAfter,
+    });
 
     // Stream blocks in deterministic batches for 60 Hz embodied avatar placement
     const allOps = [...guard.removeOps, ...guard.orderedAddOps];
@@ -203,6 +243,7 @@ export class PassportRuntime {
     this.traces.exportTrace({
       mode: 'world_builder',
       model_id: modelId,
+      ...(sourceChannel ? { source_channel: sourceChannel } : {}),
       user_prompt: userPrompt || `${skillName} ${JSON.stringify(params)}`,
       world_context: {
         player_pos: this.world.player.pos,
@@ -232,6 +273,15 @@ export class PassportRuntime {
       entities_spawned: entities.length,
       zobrist_before: zobristBefore,
       zobrist_after: zobristAfter,
+      json_patch: {
+        rfc: 'RFC 6902',
+        ops_count: patchBundle.patch.length,
+        inverse_ops_count: patchBundle.inverse_patch.length,
+        summary: patchBundle.summary,
+        ops: patchBundle.patch.slice(0, 64),
+      },
+      undo_depth: this.undoStack.length,
+      redo_depth: this.redoStack.length,
       state: this.getState(),
     };
 
@@ -257,7 +307,7 @@ export class PassportRuntime {
     };
   }
 
-  executeSkill(skillName, params = {}, { blueprintId = null, userPrompt = '', modelId = 'local/spatial-planner-v0.1' } = {}) {
+  executeSkill(skillName, params = {}, { blueprintId = null, userPrompt = '', modelId = 'local/spatial-planner-v0.1', sourceChannel = null } = {}) {
     const opId = `op_${++this.opCounter}`;
     const compiled = this.skills.executeSkill(skillName, params, blueprintId || `bp_${++this.opCounter}`);
     return this._commitBuild({
@@ -270,10 +320,11 @@ export class PassportRuntime {
       entities: compiled.entities || [],
       userPrompt,
       modelId,
+      sourceChannel,
     });
   }
 
-  executeRawOps(ops = [], entities = [], { label = 'raw_build', userPrompt = '', modelId = 'external/agent' } = {}) {
+  executeRawOps(ops = [], entities = [], { label = 'raw_build', userPrompt = '', modelId = 'external/agent', sourceChannel = null } = {}) {
     const opId = `op_${++this.opCounter}`;
     const blueprintId = `bp_${label}_${opId}`;
     return this._commitBuild({
@@ -289,10 +340,11 @@ export class PassportRuntime {
       entities,
       userPrompt,
       modelId,
+      sourceChannel,
     });
   }
 
-  patchBlueprint(blueprintId, patch = {}, { userPrompt = '', modelId = 'local/spatial-planner-v0.1' } = {}) {
+  patchBlueprint(blueprintId, patch = {}, { userPrompt = '', modelId = 'local/spatial-planner-v0.1', sourceChannel = null } = {}) {
     const existing = this.world.blueprints.get(blueprintId);
     if (!existing) {
       return { ok: false, code: 'BLUEPRINT_NOT_FOUND', error: `Blueprint '${blueprintId}' not found.` };
@@ -315,12 +367,100 @@ export class PassportRuntime {
       userPrompt,
       followupEdit: userPrompt || JSON.stringify(patch),
       modelId,
+      sourceChannel,
     });
 
     if (!res.ok) {
       delete existing.newFullBlocks;
     }
     return res;
+  }
+
+  getPatchHistory() {
+    return {
+      ok: true,
+      rfc: 'RFC 6902',
+      undo_depth: this.undoStack.length,
+      redo_depth: this.redoStack.length,
+      undo_stack: this.undoStack.map((e) => ({
+        op_id: e.op_id,
+        skill: e.skill,
+        blueprint_id: e.blueprint_id,
+        ops_count: e.patch.length,
+        zobrist_before: e.zobrist_before,
+        zobrist_after: e.zobrist_after,
+      })),
+      redo_stack: this.redoStack.map((e) => ({
+        op_id: e.op_id,
+        skill: e.skill,
+        blueprint_id: e.blueprint_id,
+        ops_count: e.patch.length,
+        zobrist_before: e.zobrist_before,
+        zobrist_after: e.zobrist_after,
+      })),
+    };
+  }
+
+  undoPatch() {
+    if (this.undoStack.length === 0) {
+      return { ok: false, code: 'NOTHING_TO_UNDO', error: 'RFC 6902 undo stack is empty' };
+    }
+    const entry = this.undoStack.pop();
+    const applied = applyWorldJsonPatch(this.world, entry.inverse_patch);
+    if (!applied.ok) {
+      this.undoStack.push(entry);
+      return { ok: false, code: 'PATCH_UNDO_FAILED', error: applied.error };
+    }
+    this.redoStack.push(entry);
+    const payload = {
+      ok: true,
+      type: 'patch_undone',
+      rfc: 'RFC 6902',
+      op_id: entry.op_id,
+      skill: entry.skill,
+      blueprint_id: entry.blueprint_id,
+      ops_applied: applied.applied,
+      zobrist_hash: applied.zobrist_hash,
+      canonical_sha256: applied.canonical_sha256,
+      undo_depth: this.undoStack.length,
+      redo_depth: this.redoStack.length,
+      state: this.getState(),
+    };
+    this.emit(payload);
+    return payload;
+  }
+
+  redoPatch() {
+    if (this.redoStack.length === 0) {
+      return { ok: false, code: 'NOTHING_TO_REDO', error: 'RFC 6902 redo stack is empty' };
+    }
+    const entry = this.redoStack.pop();
+    const applied = applyWorldJsonPatch(this.world, entry.patch);
+    if (!applied.ok) {
+      this.redoStack.push(entry);
+      return { ok: false, code: 'PATCH_REDO_FAILED', error: applied.error };
+    }
+    this.undoStack.push(entry);
+    const payload = {
+      ok: true,
+      type: 'patch_redone',
+      rfc: 'RFC 6902',
+      op_id: entry.op_id,
+      skill: entry.skill,
+      blueprint_id: entry.blueprint_id,
+      ops_applied: applied.applied,
+      zobrist_hash: applied.zobrist_hash,
+      canonical_sha256: applied.canonical_sha256,
+      undo_depth: this.undoStack.length,
+      redo_depth: this.redoStack.length,
+      state: this.getState(),
+    };
+    this.emit(payload);
+    return payload;
+  }
+
+  redo() {
+    return this.redoPatch();
   }
 
   rollback(backupId = 'latest') {
@@ -553,7 +693,7 @@ export class PassportRuntime {
     return this.importSnapshot(parsed);
   }
 
-  async handlePrompt(promptText, { playerPos = null, lookDir = null } = {}) {
+  async handlePrompt(promptText, { playerPos = null, lookDir = null, sourceChannel = null } = {}) {
     if (playerPos || lookDir) {
       this.setPlayerState({ pos: playerPos, lookDir });
     }
@@ -579,6 +719,7 @@ export class PassportRuntime {
         return this.patchBlueprint(intent.blueprint_id, intent.patch, {
           userPrompt: promptText,
           modelId: intent.model_id,
+          sourceChannel,
         });
       }
       if (intent.action === 'multi_step') {
@@ -617,6 +758,7 @@ export class PassportRuntime {
       return this.executeSkill(intent.skill || 'build_mansion', intent.params || {}, {
         userPrompt: promptText,
         modelId: intent.model_id,
+        sourceChannel,
       });
     };
 

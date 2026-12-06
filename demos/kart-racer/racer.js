@@ -464,12 +464,19 @@
   // --- Async 2 Hz Dual-Loop Layer 3 Telemetry Channel ---
   const urlParams = new URLSearchParams(window.location.search);
   const isLive = urlParams.has('live') || urlParams.has('ws');
+  const voiceBank = window.WishsmithVoiceBank || null;
+  if (voiceBank) voiceBank.init();
+  let roomId = ((window.location.hash || '').match(/room=([A-Za-z0-9_-]{3,24})/i) || [])[1]?.toUpperCase() || null;
   let ws = null;
 
   if (isLive) {
     const wsUrl = urlParams.get('ws') || `ws://${window.location.host}/`;
     ws = new WebSocket(wsUrl);
     ws.addEventListener('open', () => {
+      if (roomId) {
+        ws.send(JSON.stringify({ type: 'join_room', room_id: roomId, role: 'racer', game_id: 'turbo_meadow_kart', genre: 'kart_racer' }));
+        if (voiceBank) voiceBank.playForEvent('room_joined');
+      }
       ws.send(JSON.stringify({
         type: 'register_hook',
         hook: {
@@ -491,8 +498,11 @@
         if (kart) {
           kart.strategy = msg.strategy;
           state.strategyUpdates++;
+          if (voiceBank && msg.strategy.boost_now) voiceBank.playForEvent('race_boost');
           updateBottomHud();
         }
+      } else if (msg.type === 'room_state') {
+        roomId = msg.room_id || roomId;
       }
     });
   }
@@ -547,6 +557,7 @@
   btnBoost.addEventListener('click', () => {
     const p = state.karts[0];
     p.boostTimer = 1.0;
+    if (voiceBank) voiceBank.playForEvent('race_boost');
   });
   btnReset.addEventListener('click', () => {
     state.karts = createKarts();
@@ -631,12 +642,15 @@
     triggerBoost: () => { state.karts[0].boostTimer = 1.0; },
     resetRace: () => { state.karts = createKarts(); },
     advanceTelemetryTick: sendTelemetryTick,
+    playVoice: (clipId) => (voiceBank ? voiceBank.playClip(clipId) : { ok: false }),
     getState: () => ({
       autopilot: state.autopilot,
       aiStyle: (AI_STYLE_PRESETS[state.aiStyleIndex] || AI_STYLE_PRESETS[0]).label,
       reflexMeanMs: Number(state.reflexMeanMs.toFixed(4)),
       strategyUpdates: state.strategyUpdates,
       fps: state.fps,
+      room: roomId,
+      voice: voiceBank ? voiceBank.getState() : null,
       karts: state.karts.map((k) => ({
         id: k.id,
         lap: k.lap,

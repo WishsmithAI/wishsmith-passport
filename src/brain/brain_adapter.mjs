@@ -1,7 +1,7 @@
 /**
  * Layer 3: Brain-Agnostic Async Tactical & Creative Adapter
  * Supports:
- *   1. Local Ollama (qwen2.5-coder, llama3.1, Wishsmith-GameCoder)
+ *   1. Local Ollama (Wishsmith-GameCoder-4B-v0.4 / 7B / 14B, Qwen3-4B, qwen2.5-coder:7b, llama3.1)
  *   2. Claude Code CLI (-p --model ... --json-schema ...) with automatic ToS/403/rate-limit circuit breaker
  *   3. OpenAI-compatible HTTP endpoint (runtime env PASSPORT_LLM_API_KEY / PASSPORT_LLM_BASE_URL only)
  *   4. Deterministic Local Spatial Intent Planner (zero-latency offline fallback)

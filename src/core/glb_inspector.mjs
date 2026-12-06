@@ -99,6 +99,14 @@ export function inspectGlbBuffer(buf) {
     : [0, 0, 0];
   const animations = Array.isArray(jsonChunk.animations) ? jsonChunk.animations : [];
   const skins = Array.isArray(jsonChunk.skins) ? jsonChunk.skins : [];
+  const wishsmithExtras = jsonChunk.asset?.extras?.wishsmith || null;
+  const hasKhrPhysics = exts.has('KHR_physics_rigid_bodies') || Boolean(jsonChunk.extensions?.KHR_implicit_shapes);
+  const hasOmiPhysics = exts.has('OMI_physics_body') || Boolean(jsonChunk.extensions?.OMI_physics_shape);
+  const sockets = wishsmithExtras?.sockets || null;
+  const physicsBoxM =
+    jsonChunk.extensions?.KHR_implicit_shapes?.shapes?.[0]?.box?.size ||
+    jsonChunk.extensions?.OMI_physics_shape?.shapes?.[0]?.box?.size ||
+    null;
 
   return {
     ok: !hasDraco && !hasQuantization,
@@ -114,6 +122,14 @@ export function inspectGlbBuffer(buf) {
     animationNames: animations.map((a, idx) => String(a?.name || `anim_${idx}`)).slice(0, 16),
     skinsCount: skins.length,
     rigged_animated: skins.length > 0 && animations.length > 0,
+    smart_glb_schema: wishsmithExtras?.schema || null,
+    sockets,
+    has_khr_physics: hasKhrPhysics,
+    has_omi_physics: hasOmiPhysics,
+    dual_physics_ready: hasKhrPhysics && hasOmiPhysics,
+    physics_box_m: physicsBoxM,
+    sfx_profile: wishsmithExtras?.sfx_profile || null,
+    juice: wishsmithExtras?.juice || null,
   };
 }
 

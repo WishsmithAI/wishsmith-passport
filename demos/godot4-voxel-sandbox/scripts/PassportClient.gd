@@ -18,6 +18,10 @@ signal coop_result_received(result: Dictionary)
 signal state_received(state: Dictionary)
 signal skill_saved(info: Dictionary)
 signal snapshot_imported(info: Dictionary)
+signal patch_applied(info: Dictionary)
+signal patch_undone(info: Dictionary)
+signal patch_redone(info: Dictionary)
+signal room_state_received(info: Dictionary)
 
 @export var ws_url: String = "ws://127.0.0.1:47812/"
 @export var auto_connect: bool = false
@@ -100,6 +104,14 @@ func _handle_packet(raw: String) -> void:
 			skill_saved.emit(msg)
 		"snapshot_imported":
 			snapshot_imported.emit(msg)
+		"patch_applied":
+			patch_applied.emit(msg)
+		"patch_undone":
+			patch_undone.emit(msg)
+		"patch_redone":
+			patch_redone.emit(msg)
+		"room_state":
+			room_state_received.emit(msg)
 
 func preview_skill(skill: String, params: Dictionary = {}) -> void:
 	_send_json({
@@ -178,6 +190,31 @@ func request_rollback(backup_id: String = "latest") -> void:
 	_send_json({
 		"type": "rollback",
 		"backup_id": backup_id,
+	})
+
+func request_undo_patch() -> void:
+	_send_json({
+		"type": "undo_patch",
+	})
+
+func request_redo() -> void:
+	_send_json({
+		"type": "redo",
+	})
+
+func join_room(room_id: String, peer_id: String = "godot_player", role: String = "co_builder") -> void:
+	_send_json({
+		"type": "join_room",
+		"room_id": room_id,
+		"peer_id": peer_id,
+		"role": role,
+	})
+
+func leave_room(room_id: String, peer_id: String = "godot_player") -> void:
+	_send_json({
+		"type": "leave_room",
+		"room_id": room_id,
+		"peer_id": peer_id,
 	})
 
 func import_snapshot(snapshot: Dictionary) -> void:

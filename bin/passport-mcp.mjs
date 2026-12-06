@@ -148,7 +148,7 @@ function capPayload(obj) {
 
 function createRuntime() {
   const baseDir = process.env.PASSPORT_BASE_DIR ? resolve(process.env.PASSPORT_BASE_DIR) : ROOT;
-  return new PassportRuntime({ baseDir });
+  return new PassportRuntime({ baseDir, allowTrainingTraces: false });
 }
 
 function stripBlocks(res) {
@@ -231,10 +231,12 @@ async function handleToolCall(runtime, name, args = {}) {
       }
       let res;
       if (args.prompt && !args.skill) {
-        res = await runtime.handlePrompt(args.prompt);
+        res = await runtime.handlePrompt(args.prompt, { sourceChannel: 'mcp' });
       } else {
         res = runtime.executeSkill(args.skill || 'build_mansion', args.params || {}, {
           userPrompt: args.prompt || '',
+          modelId: 'mcp/external-agent',
+          sourceChannel: 'mcp',
         });
       }
       return stripBlocks(res);
@@ -242,6 +244,8 @@ async function handleToolCall(runtime, name, args = {}) {
     case 'passport_patch_blueprint': {
       const res = runtime.patchBlueprint(args.blueprint_id, args.patch || {}, {
         userPrompt: args.user_prompt || '',
+        modelId: 'mcp/external-agent',
+        sourceChannel: 'mcp',
       });
       return stripBlocks(res);
     }

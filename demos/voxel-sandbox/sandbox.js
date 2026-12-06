@@ -35,6 +35,9 @@
   const worldDiffBox = document.getElementById('world-diff-box');
   const btnRefreshDiff = document.getElementById('btn-refresh-diff');
   const btnWorldUndo = document.getElementById('btn-world-undo');
+  const btnWorldRedo = document.getElementById('btn-world-redo');
+  const btnVoice = document.getElementById('btn-voice');
+  const worldRoomStatus = document.getElementById('world-room-status');
   const btnSaveSnapshot = document.getElementById('btn-save-snapshot');
   const btnLoadSnapshot = document.getElementById('btn-load-snapshot');
   const snapshotFileInput = document.getElementById('snapshot-file-input');
@@ -216,7 +219,13 @@
     fps: 60,
     frameCount: 0,
     lastFpsAt: performance.now(),
+    roomId: null,
+    roomMembers: [],
+    undoDepth: 0,
+    redoDepth: 0,
   };
+  const voiceBank = window.WishsmithVoiceBank || null;
+  if (voiceBank) voiceBank.init();
 
   function setToast(text) {
     agentToast.textContent = text;
@@ -358,6 +367,10 @@
       } catch {
         // ignore fetch failure during teardown
       }
+    }
+    if (worldRoomStatus) {
+      const rTxt = state.roomId ? `#room=${state.roomId} (${state.roomMembers.length || 1} online)` : 'solo';
+      worldRoomStatus.textContent = `Room: ${rTxt} · RFC 6902 undo=${state.undoDepth} redo=${state.redoDepth}`;
     }
     if (snapshotsList) {
       await renderSnapshotsList();
@@ -614,14 +627,20 @@
       const cached = glbMeshCache.get(id);
       if (cached && typeof cached === 'object' && Array.isArray(cached.texturedParts) && cached.texturedParts.length > 0) {
         let drawY = ey;
-        let drawYaw = Number(ent.yaw || 0);
-        if (cached.rigged) {
-          if (id.includes('spin')) {
-            drawYaw += timeSec * 1.35;
-          } else {
-            drawYaw += Math.sin(timeSec * 1.8 + cx * 0.7) * 0.32;
-            drawY = ey + Math.max(0, Math.sin(timeSec * 3.2 + cx + cz)) * 0.07;
+        const drawYaw = Number(ent.yaw || 0);
+        if (cached.mixer && typeof cached.mixer.evaluateJointMatrices === 'function') {
+          const requestedClip = ent.anim_clip || cached.activeClip || 'idle';
+          cached.mixer.evaluateJointMatrices(timeSec, requestedClip);
+          cached.lastPoseHash = cached.mixer.lastPoseHash;
+          for (const part of cached.texturedParts) {
+            if (part.skinData && part.skinnedVerts) {
+              cached.mixer.skinPrimitive(part.skinData, part.skinnedVerts);
+              gl.bindBuffer(gl.ARRAY_BUFFER, part.vbo);
+              gl.bufferSubData(gl.ARRAY_BUFFER, 0, part.skinnedVerts);
+            }
           }
+        } else if (cached.rigged) {
+          drawY = ey + Math.max(0, Math.sin(timeSec * 3.2 + cx + cz)) * 0.05;
         }
         texDraws.push({ cx, ey: drawY, cz, yaw: drawYaw, parts: cached.texturedParts });
         return;
@@ -1170,6 +1189,9 @@
       .then((buf) => {
         const parsed = window.WishsmithGlbLoader.parseGlbArrayBuffer(buf, targetH);
         const texPrims = parsed.texturedPrimitives || [];
+        const mixer = parsed.rigged && parsed.skeleton && window.WishsmithGlbLoader.GlbAnimationMixer
+          ? new window.WishsmithGlbLoader.GlbAnimationMixer(parsed)
+          : null;
         const entry = {
           vertices: parsed.vertices,
           texturedParts: [],
@@ -1178,12 +1200,20 @@
           rigged: Boolean(parsed.rigged),
           jointCount: parsed.jointCount || 0,
           animationNames: Array.isArray(parsed.animationNames) ? parsed.animationNames : [],
+          activeClip: mixer ? mixer.getActiveClip() : null,
+          mixer,
+          mixerActive: Boolean(mixer),
+          lastPoseHash: '',
+          sockets: parsed.sockets || null,
+          dualPhysics: Boolean(parsed.dualPhysics),
         };
         glbMeshCache.set(assetId, entry);
         for (const tp of texPrims) {
           const vbo = gl.createBuffer();
           gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-          gl.bufferData(gl.ARRAY_BUFFER, tp.vertices, gl.STATIC_DRAW);
+          const skinnedVerts = mixer && tp.skinData ? new Float32Array(tp.vertices.length) : null;
+          if (skinnedVerts) skinnedVerts.set(tp.vertices);
+          gl.bufferData(gl.ARRAY_BUFFER, skinnedVerts || tp.vertices, mixer ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
           const blob = new Blob([tp.imageBytes], { type: tp.mimeType || 'image/webp' });
           const blobUrl = URL.createObjectURL(blob);
           const img = new Image();
@@ -1202,6 +1232,8 @@
               vertCount: tp.vertices.length / 8,
               texture: tex,
               baseCol: tp.baseColorFactor || [1.0, 1.0, 1.0],
+              skinData: tp.skinData || null,
+              skinnedVerts,
             });
             if (entry.texturedParts.length >= texPrims.length) {
               entry.texturesReady = true;
@@ -1218,11 +1250,38 @@
       });
   }
 
+  function parseHashRoom() {
+    const h = window.location.hash || '';
+    const m = h.match(/room=([A-Za-z0-9_-]{3,24})/i);
+    return m ? m[1].toUpperCase() : null;
+  }
+
+  let roomBroadcast = null;
+  function joinRoom(rawRoomId, role = 'co_builder') {
+    const rid = String(rawRoomId || parseHashRoom() || '').trim().toUpperCase();
+    if (!rid) return null;
+    state.roomId = rid;
+    if (!window.location.hash.includes('room=')) {
+      window.location.hash = `room=${rid}`;
+    }
+    if (!roomBroadcast && typeof BroadcastChannel !== 'undefined') {
+      roomBroadcast = new BroadcastChannel(`wishsmith_p2p_voxel_sandbox_${rid}`);
+    }
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'join_room', room_id: rid, role }));
+    }
+    if (voiceBank) voiceBank.playForEvent('room_joined');
+    updateHud();
+    return rid;
+  }
+
   function connectLive() {
     const wsUrl = urlParams.get('ws') || `ws://${window.location.host}/`;
     ws = new WebSocket(wsUrl);
     ws.addEventListener('open', () => {
       setToast('Connected to Passport Server (wishsmith.passport/1)');
+      const hashRoom = parseHashRoom();
+      if (hashRoom) joinRoom(hashRoom, 'co_builder');
     });
     ws.addEventListener('message', (evt) => {
       const msg = JSON.parse(evt.data);
@@ -1237,6 +1296,23 @@
       } else if (msg.type === 'build_started') {
         state.backupId = msg.backup_id || state.backupId;
         setToast(`Atomic backup ${state.backupId.slice(-8)} OK · Building...`);
+        if (voiceBank) voiceBank.playForEvent('build_started', msg);
+        updateHud();
+      } else if (msg.type === 'patch_applied') {
+        state.undoDepth = msg.undo_depth ?? state.undoDepth + 1;
+        state.redoDepth = msg.redo_depth ?? 0;
+        updateHud();
+      } else if (msg.type === 'patch_undone' || msg.type === 'patch_redone') {
+        if (msg.state) applyWorldSnapshot(msg.state);
+        state.undoDepth = msg.undo_depth ?? state.undoDepth;
+        state.redoDepth = msg.redo_depth ?? state.redoDepth;
+        setToast(`RFC 6902 ${msg.type === 'patch_undone' ? 'Undo' : 'Redo'} · Zobrist ${state.zobrist}`);
+        if (voiceBank && msg.type === 'patch_undone') voiceBank.playForEvent('patch_undone', msg);
+        updateHud();
+      } else if (msg.type === 'room_state') {
+        if (msg.room_id || msg.room?.room_id) state.roomId = msg.room_id || msg.room.room_id;
+        state.roomMembers = msg.members || msg.room?.members || state.roomMembers;
+        setToast(`Room #${state.roomId}: ${state.roomMembers.length} co-builder(s) online`);
         updateHud();
       } else if (msg.type === 'block_batch') {
         if (Array.isArray(msg.ops)) state.pendingOps.push(...msg.ops);
@@ -1253,10 +1329,12 @@
         } else {
           setToast(`Verified PASS (${msg.doubt_kit_score}/100) · ${msg.blocks_changed} blocks`);
         }
+        if (voiceBank) voiceBank.playForEvent('build_completed', msg);
         updateHud();
       } else if (msg.type === 'rollback_completed' || msg.type === 'rollback_result') {
         applyWorldSnapshot(msg.state || msg);
         setToast(`Undo complete · Zobrist ${state.zobrist}`);
+        if (voiceBank) voiceBank.playForEvent('rollback_completed', msg);
       } else if (msg.type === 'snapshot_imported') {
         applyWorldSnapshot(msg.state || msg);
         setToast(`Snapshot loaded · Zobrist ${state.zobrist} · ${state.blocks.size} blocks`);
@@ -1302,6 +1380,7 @@
         setToast(`New Voyager skill learned: ${msg.skill} (${state.skills.length} total)!`);
       } else if (msg.type === 'guard_blocked') {
         setToast(`Doubt Kit BLOCKED: ${msg.findings?.[0]?.code || 'unsafe build'}`);
+        if (voiceBank) voiceBank.playForEvent('guard_blocked', msg);
       }
     });
   }
@@ -1637,6 +1716,33 @@
   }
   if (btnWorldUndo) {
     btnWorldUndo.addEventListener('click', triggerUndo);
+  }
+  async function undoPatch() {
+    if (isLiveMode && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'undo_patch' }));
+      return { ok: true, pending: true };
+    }
+    localFallbackUndo();
+    return { ok: true, offline: true };
+  }
+  async function redoPatch() {
+    if (isLiveMode) {
+      const resp = await fetch('/api/redo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const res = await resp.json();
+      if (res.ok && res.state) applyWorldSnapshot(res.state);
+      return res;
+    }
+    return { ok: false, code: 'NOTHING_TO_REDO' };
+  }
+  if (btnWorldRedo) {
+    btnWorldRedo.addEventListener('click', redoPatch);
+  }
+  if (btnVoice) {
+    btnVoice.addEventListener('click', () => {
+      if (!voiceBank) return;
+      const next = voiceBank.setEnabled(!voiceBank.enabled);
+      btnVoice.textContent = `Voice: ${next ? 'ON' : 'OFF'}`;
+    });
   }
   async function exportSnapshot({ download = true } = {}) {
     let snap;
@@ -2133,6 +2239,7 @@
       a.remove();
     }
     setToast(`Exported .GLB: ${triangles} tris (${glbBytes.byteLength} B, Godot 4 ready)`);
+    if (voiceBank) voiceBank.playForEvent('export_glb');
     return { ok: true, blockCount: blocks.length, triangles, culledFaces, bytes: glbBytes.byteLength, arrayBuffer: glbBytes.buffer };
   }
 
@@ -2433,6 +2540,28 @@
       return { ok: true, identical: added === 0 && removed === 0 && changed === 0, addedCount: added, removedCount: removed, changedCount: changed };
     },
     clickUndo: triggerUndo,
+    undoPatch,
+    redoPatch,
+    joinRoom,
+    playVoice: (clipId) => (voiceBank ? voiceBank.playClip(clipId) : { ok: false }),
+    setAnimationClip: (assetIdOrAll, clipName) => {
+      let updated = 0;
+      for (const [id, entry] of glbMeshCache.entries()) {
+        if (!entry || typeof entry !== 'object' || !entry.mixer) continue;
+        if (assetIdOrAll === 'all' || id === assetIdOrAll) {
+          if (entry.mixer.setClip(clipName)) {
+            entry.activeClip = clipName;
+            updated++;
+          }
+        }
+      }
+      for (const ent of state.entities) {
+        if (assetIdOrAll === 'all' || ent.asset_id === assetIdOrAll) {
+          ent.anim_clip = clipName;
+        }
+      }
+      return { ok: updated > 0, updated, clip: clipName };
+    },
     setCameraAngle: (yaw, pitch, dist) => {
       if (typeof yaw === 'number') state.camera.yaw = yaw;
       if (typeof pitch === 'number') state.camera.pitch = pitch;
@@ -2449,6 +2578,9 @@
       coopActive: state.coopActive,
       pendingOps: state.pendingOps.length,
       building: state.agent.building || state.agent2.building,
+      room: { id: state.roomId, members: state.roomMembers },
+      patchDepth: { undo: state.undoDepth, redo: state.redoDepth },
+      voice: voiceBank ? voiceBank.getState() : null,
       loadedGlbs: [...glbMeshCache.entries()]
         .filter(([, v]) => v && typeof v === 'object')
         .map(([id]) => id),
@@ -2457,7 +2589,16 @@
         .map(([id]) => id),
       animatedGlbs: [...glbMeshCache.entries()]
         .filter(([, v]) => v && typeof v === 'object' && v.rigged && v.texturesReady)
-        .map(([id, v]) => ({ id, joints: v.jointCount, clips: v.animationNames })),
+        .map(([id, v]) => ({
+          id,
+          joints: v.jointCount,
+          clips: v.animationNames,
+          activeClip: v.activeClip,
+          mixerActive: Boolean(v.mixerActive),
+          poseHash: v.lastPoseHash,
+          sockets: v.sockets,
+          dualPhysics: Boolean(v.dualPhysics),
+        })),
       toast: agentToast.textContent,
     }),
   };

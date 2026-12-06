@@ -3,12 +3,13 @@
  * Wishsmith Agent Passport RLVR Training Dataset Compiler (`wishsmith-passport-rlvr`)
  * Converts verified `wishsmith.passport_trace/1` JSONL trajectories into Unsloth / TRL
  * ready ChatML SFT, DPO preference pairs, and GRPO online-reward prompt JSONL files
- * for training Wishsmith-GameCoder-7B/14B on Colab / GPU clusters.
+ * for training Apache-2.0 Wishsmith-GameCoder-4B-v0.4 (Qwen/Qwen3-4B-Instruct-2507) & 7B/14B on Colab / GPU clusters.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isCleanRoomTraceRecord } from '../src/core/license_firewall.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -43,13 +44,23 @@ export function compileRlvrDatasets(traceFile = DEFAULT_TRACE_FILE) {
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const traces = lines.map((line, i) => {
+  const rawTraces = lines.map((line, i) => {
     try {
       return JSON.parse(line);
     } catch (err) {
       throw new Error(`Invalid JSON at trace line ${i + 1}: ${err.message}`);
     }
   });
+
+  const traces = [];
+  let quarantinedExternalCount = 0;
+  for (const t of rawTraces) {
+    if (isCleanRoomTraceRecord(t)) {
+      traces.push(t);
+    } else {
+      quarantinedExternalCount++;
+    }
+  }
 
   const passTraces = traces.filter((t) => t.doubt_kit_verdict === 'PASS' && Array.isArray(t.actions) && t.actions.length > 0);
   const blockTraces = traces.filter((t) => t.doubt_kit_verdict === 'BLOCK');
@@ -126,6 +137,7 @@ export function compileRlvrDatasets(traceFile = DEFAULT_TRACE_FILE) {
     sourceFile: absSource,
     counts: {
       source: traces.length,
+      quarantined_external: quarantinedExternalCount,
       chatml: chatml.length,
       dpo: dpo.length,
       grpo: grpo.length,
@@ -170,6 +182,7 @@ async function main() {
   const compiled = compileRlvrDatasets(args.inFile);
   if (args.verifyAll) {
     const ok =
+      compiled.counts.quarantined_external === 0 &&
       compiled.counts.chatml >= 150 &&
       compiled.counts.dpo >= 20 &&
       compiled.counts.grpo >= 150 &&

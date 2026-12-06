@@ -1,0 +1,26 @@
+{
+  "hook": {
+    "schema": "wishsmith.passport_hook/1",
+    "game_id": "turbo_meadow_kart",
+    "genre": "kart_racer",
+    "mode": "dual_loop_realtime",
+    "ws_port_default": 47812,
+    "telemetry_hz": 2,
+    "reflex_hz": 60,
+    "allowed_actions": ["set_race_strategy", "trigger_boost", "chat_callout"]
+  },
+  "sample_telemetry": {
+    "kart_id": "ai_1",
+    "lap": 2,
+    "rank": 2,
+    "gap_m": 4.2,
+    "next_curve": 0.41,
+    "boost_charge": 0.85
+  },
+  "expected_strategy": {
+    "line": "apex_hug",
+    "aggression": 0.88,
+    "drift_style": "early",
+    "boost_now": false
+  }
+}

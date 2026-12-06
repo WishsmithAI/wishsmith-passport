@@ -1,0 +1,6 @@
+Wishsmith Agent Passport — Kokoro-82M CoPlayer Voice Bank Attribution (Apache-2.0)
+
+Included files in this directory (`voice_manifest.json`, `opus/*.ogg` — 36 clips):
+- Generated cleanly via hexgrad/Kokoro-82M (Apache-2.0) + hexgrad/misaki lexicon G2P (Apache-2.0).
+- Zero espeak-ng GPL / LGPL dependencies.
+- Licensed under SPDX Apache-2.0 (see repository `licenses.yaml` and `PROVENANCE.json`).

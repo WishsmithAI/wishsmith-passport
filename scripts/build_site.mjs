@@ -30,6 +30,12 @@ export function buildSite() {
       filter: (p) => !p.includes('.wishsmith-cache') && !p.includes('.godot'),
     });
   }
+  const voicesSrc = join(ROOT, 'assets', 'voices');
+  if (existsSync(voicesSrc)) {
+    cpSync(voicesSrc, join(SITE_DIR, 'voices'), { recursive: true });
+    cpSync(voicesSrc, join(SITE_DIR, 'demos', 'voxel-sandbox', 'voices'), { recursive: true });
+    cpSync(voicesSrc, join(SITE_DIR, 'demos', 'voices'), { recursive: true });
+  }
 
   for (const docName of ['PASSPORT_PROTOCOL_V1.md', 'GODOT4_PROTOCOL31_BRIDGE.md', 'SDK_QUICKSTART.md', 'FOUR_SESSION_SYNC_710AM.md']) {
     const srcDoc = join(ROOT, 'docs', docName);
@@ -166,7 +172,7 @@ export function buildSite() {
 </head>
 <body>
   <header>
-    <div class="ver-pill">v${PKG_VERSION} · ${builtinSkills.length + communitySkills.length} VOYAGER SKILLS · 6 VILLAGE THEMES · 583/583 PANTRY v2.0.0 + 140 FORGE BATCHES 1–7 (RIGGED) · 80-TASK STRICT-LLM BENCHMARK · GODOT 4.4.1 &amp; WEBGL</div>
+    <div class="ver-pill">v${PKG_VERSION} · ${builtinSkills.length + communitySkills.length} VOYAGER SKILLS · 6 VILLAGE THEMES · RFC 6902 PATCH + SMART GLB SOCKETS · 36 APACHE-2.0 KOKORO VOICES · SPDX FIREWALL · GODOT 4.4.1 &amp; WEBGL</div>
     <h1>Wishsmith Agent Passport (wishsmith.passport/1)</h1>
     <p>3-Layer Embodied Voyager Runtime (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} verified spatial skills + 1-turn Critic self-repair), mandatory atomic SHA-256 backup/rollback, scoped 6-tool MCP server, and 60 Hz Dual-Loop AI co-play across WebGL, Godot 4.4.1, and Unity.</p>
     <div class="cta-row">
@@ -224,7 +230,7 @@ export function buildSite() {
         <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + tamper-proof <code>wishsmith.passport_snapshot/1</code> (<code>--from-snapshot</code>) + <code>passport-doctor</code> CLI</strong></td></tr>
         <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 6 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>, <code>enchanted_sanctuary</code>, <code>wildwood_frontier</code>, <code>storybook_hamlet</code>) with atomic rollback</strong></td></tr>
         <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + GRPO Reward Oracle + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
-        <tr><td>80-Task Strict-LLM RLVR Benchmark (4 Tracks · 20/20 Genres)</td><td><strong><code>wishsmith-passport eval --strict-llm</code> (80 / 80 PASS · 43 Voyager + Batches 5–7 + compound <code>multi_step</code>, 7 Villages, 22 Arcade across ALL 20 genres w/ LLM <code>planHookAction</code>, 8 Safety Critic)</strong></td></tr>
+        <tr><td>80-Task Strict-LLM RLVR Benchmark (4 Tracks · 20/20 Genres)</td><td><strong><code>wishsmith-passport eval --strict-llm --preset 4b-v04</code> (80 / 80 PASS local · clean-room Apache-2.0 <code>Wishsmith-GameCoder-4B-v0.4</code> + SPDX Firewall + 36 Kokoro Opus Voices)</strong></td></tr>
       </tbody>
     </table>
 
@@ -238,7 +244,9 @@ node ./bin/passport-export.mjs --from-snapshot ./snap.json --out ./snap.glb # Ve
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets      # Compile Unsloth SFT/DPO/GRPO JSONL
 node ./bin/passport.mjs score --self-test                            # Run deterministic GRPO reward oracle
 node ./bin/passport.mjs eval --mode local --out ./base.json       # Run 80-task 20-genre RLVR benchmark
+node ./bin/passport.mjs eval --preset 4b-v04 --out ./cand_4b.json
 node ./bin/passport.mjs eval --mode ollama --model wishsmith-gamecoder:14b --strict-llm --out ./cand.json
+node ./bin/passport.mjs provenance --json
 node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown</pre>
     <pre style="margin-top: 10px;">{
   "mcpServers": {
