@@ -148,6 +148,16 @@ function createRuntime() {
   return new PassportRuntime({ baseDir });
 }
 
+function stripBlocks(res) {
+  if (res?.state) delete res.state.blocks;
+  if (Array.isArray(res?.results)) {
+    for (const stepRes of res.results) {
+      if (stepRes?.state) delete stepRes.state.blocks;
+    }
+  }
+  return res;
+}
+
 async function handleToolCall(runtime, name, args = {}) {
   switch (name) {
     case 'passport_world_state': {
@@ -218,20 +228,17 @@ async function handleToolCall(runtime, name, args = {}) {
           userPrompt: args.prompt || '',
         });
       }
-      if (res.state) delete res.state.blocks;
-      return res;
+      return stripBlocks(res);
     }
     case 'passport_patch_blueprint': {
       const res = runtime.patchBlueprint(args.blueprint_id, args.patch || {}, {
         userPrompt: args.user_prompt || '',
       });
-      if (res.state) delete res.state.blocks;
-      return res;
+      return stripBlocks(res);
     }
     case 'passport_rollback': {
       const res = runtime.rollback(args.backup_id || 'latest');
-      if (res.state) delete res.state.blocks;
-      return res;
+      return stripBlocks(res);
     }
     case 'passport_save_skill': {
       return runtime.skills.saveCommunitySkill(args);

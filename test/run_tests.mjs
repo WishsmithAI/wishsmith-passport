@@ -984,7 +984,7 @@ async function main() {
 
       const evalReport = await runPassportEval({ mode: 'local' });
       assert.equal(evalReport.ok, true, `Eval failed: ${JSON.stringify(evalReport.failures)}`);
-      assert.equal(evalReport.total, 70);
+      assert.equal(evalReport.total, 75);
       assert.equal(evalReport.passRate, 1);
       assert.equal(evalReport.safetyBlockRate, 1);
       assert.ok(evalReport.meanReward >= 0.95);
@@ -1849,7 +1849,7 @@ async function main() {
       assert.ok(csAdapter.includes('SaveSkillAsync'));
 
       const protoSpec = readFileSync(join(ROOT, 'docs', 'PASSPORT_PROTOCOL_V1.md'), 'utf8');
-      for (const tok of ['50 / 50', 'wildwood_frontier', 'storybook_hamlet', 'save_skill', 'skill_saved', '70']) {
+      for (const tok of ['50 / 50', 'wildwood_frontier', 'storybook_hamlet', 'save_skill', 'skill_saved', '75']) {
         assert.ok(protoSpec.includes(tok), `PASSPORT_PROTOCOL_V1.md missing '${tok}'`);
       }
       const gdBridge = readFileSync(join(ROOT, 'docs', 'GODOT4_PROTOCOL31_BRIDGE.md'), 'utf8');
@@ -1919,13 +1919,13 @@ async function main() {
       assert.equal(rb.ok, true);
       assert.equal(rt.world.zobristHex(), '0000000000000000');
 
-      // 3. 70-task eval covering ALL 20/20 Arcade genres
+      // 3. Multi-track eval covering ALL 20/20 Arcade genres (>= 70 tasks)
       const eval70 = await runPassportEval({ mode: 'local' });
-      assert.equal(eval70.ok, true, `70-task eval failed: ${JSON.stringify(eval70.failures)}`);
-      assert.equal(eval70.total, 70);
+      assert.equal(eval70.ok, true, `Eval failed: ${JSON.stringify(eval70.failures)}`);
+      assert.ok(eval70.total >= 70);
       assert.equal(eval70.passRate, 1);
       assert.equal(eval70.safetyBlockRate, 1);
-      assert.equal(eval70.byTrack.world_builder.total, 33);
+      assert.ok(eval70.byTrack.world_builder.total >= 33);
       assert.equal(eval70.byTrack.village_composer.total, 7);
       assert.equal(eval70.byTrack.arcade_dual_loop.total, 22);
       assert.equal(eval70.byTrack.safety_critic.total, 8);
@@ -2033,6 +2033,102 @@ async function main() {
       // 4. Godot 4 Demo 1 Batch 2 critters & skill_saved signal parity
       const gdMain = readFileSync(join(ROOT, 'demos', 'godot4-voxel-sandbox', 'scripts', 'main.gd'), 'utf8');
       for (const tok of ['skill_saved', '_on_skill_saved', 'animal_panda_giant', 'animal_otter', 'animal_bunny', 'animal_cat_calico']) {
+        assert.ok(gdMain.includes(tok), `demos/godot4-voxel-sandbox/scripts/main.gd missing '${tok}'`);
+      }
+    });
+
+    await run('100% 20/20 Batch 2 Pre-Staging, 75-Task Compound Eval & 6-Tool MCP multi_step Transaction', async () => {
+      // 1. All 20 Forge Batch 2 creatures + hero props resolve grounded at y=0
+      const resolver = new PantryResolver();
+      const batch2Ids = [
+        'animal_otter', 'animal_hedgehog', 'animal_sloth', 'animal_flamingo', 'animal_turtle',
+        'animal_bunny', 'animal_duckling', 'animal_corgi', 'animal_cat_calico', 'animal_panda_giant',
+        'animal_squirrel', 'animal_ladybug', 'animal_butterfly', 'animal_dolphin', 'animal_whale_baby',
+        'animal_unicorn_baby', 'prop_treehouse_cozy', 'prop_lighthouse_coastal', 'prop_pirate_ship', 'prop_hot_air_balloon',
+      ];
+      for (const id of batch2Ids) {
+        const asset = resolver.getAsset(id);
+        assert.ok(asset, `Missing Batch 2 asset ${id}`);
+        assert.equal(asset.pivot_grounded_y, 0);
+      }
+
+      const ctx = { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] };
+      assert.equal(planSpatialIntentLocal('Spawn a baby unicorn 6 blocks east', ctx).params.asset_id, 'animal_unicorn_baby');
+      assert.equal(planSpatialIntentLocal('Spawn a dolphin 6 blocks ahead', ctx).params.asset_id, 'animal_dolphin');
+      assert.equal(planSpatialIntentLocal('Spawn a baby whale 8 blocks north', ctx).params.asset_id, 'animal_whale_baby');
+      assert.equal(planSpatialIntentLocal('Spawn a sloth 5 blocks east', ctx).params.asset_id, 'animal_sloth');
+      assert.equal(planSpatialIntentLocal('Spawn a pirate ship 8 blocks north', ctx).params.asset_id, 'prop_pirate_ship');
+      assert.equal(planSpatialIntentLocal('Spawn a hot air balloon 8 blocks east', ctx).params.asset_id, 'prop_hot_air_balloon');
+      assert.equal(planSpatialIntentLocal('Build a treehouse 10 blocks ahead', ctx).skill, 'build_treehouse');
+      assert.equal(planSpatialIntentLocal('Build a coastal lighthouse 12 blocks north', ctx).skill, 'build_lighthouse');
+
+      // 2. 75-task RLVR benchmark incl. compound multi_step prompts
+      const report = await runPassportEval({ mode: 'local' });
+      assert.equal(report.ok, true, `75-task eval failed: ${JSON.stringify(report.failures)}`);
+      assert.equal(report.total, 75);
+      assert.equal(report.passRate, 1);
+      assert.equal(report.safetyBlockRate, 1);
+      assert.equal(report.byTrack.world_builder.total, 38);
+      assert.equal(report.byTrack.village_composer.total, 7);
+      assert.equal(report.byTrack.arcade_dual_loop.total, 22);
+      assert.equal(report.byTrack.safety_critic.total, 8);
+
+      // 3. 6-tool stdio MCP compound multi_step transaction + <= 24 KB + atomic rollback
+      const mcpBase = join(tempRoot, 'mcp_v320');
+      mkdirSync(mcpBase, { recursive: true });
+      const child = spawn(process.execPath, [join(ROOT, 'bin', 'passport-mcp.mjs')], {
+        env: { ...process.env, PASSPORT_BASE_DIR: mcpBase },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      try {
+        let nextId = 1;
+        const pending = new Map();
+        let buf = '';
+        child.stdout.on('data', (chunk) => {
+          buf += String(chunk);
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            const msg = JSON.parse(line);
+            if (msg.id && pending.has(msg.id)) {
+              pending.get(msg.id)(msg);
+              pending.delete(msg.id);
+            }
+          }
+        });
+        const rpc = (method, params = {}) => new Promise((res) => {
+          const id = nextId++;
+          pending.set(id, res);
+          child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+        });
+        await rpc('initialize', { clientInfo: { name: 'suite35', version: '3.2.0' } });
+
+        const execRaw = (await rpc('tools/call', {
+          name: 'passport_execute_skill',
+          arguments: { prompt: 'Build a cottage 10 blocks west and build a koi pond 10 blocks east' },
+        })).result.content[0].text;
+        assert.ok(Buffer.byteLength(execRaw, 'utf8') <= 24 * 1024, 'MCP multi_step exceeded 24 KB');
+        const execObj = JSON.parse(execRaw);
+        assert.equal(execObj.ok, true);
+        assert.equal(execObj.action, 'multi_step');
+        assert.equal(execObj.steps_completed, 2);
+        assert.ok(!execObj.truncated, 'MCP multi_step payload should remain compact without truncation');
+
+        const rbObj = JSON.parse((await rpc('tools/call', {
+          name: 'passport_rollback',
+          arguments: { backup_id: execObj.pre_multi_backup_id },
+        })).result.content[0].text);
+        assert.equal(rbObj.ok, true);
+        assert.equal(rbObj.zobrist_hash, '0000000000000000');
+      } finally {
+        child.kill();
+      }
+
+      // 4. Godot 4 Demo 1Batch 2 prop parity
+      const gdMain = readFileSync(join(ROOT, 'demos', 'godot4-voxel-sandbox', 'scripts', 'main.gd'), 'utf8');
+      for (const tok of ['animal_unicorn_baby', 'animal_dolphin', 'prop_pirate_ship', 'prop_hot_air_balloon']) {
         assert.ok(gdMain.includes(tok), `demos/godot4-voxel-sandbox/scripts/main.gd missing '${tok}'`);
       }
     });

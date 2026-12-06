@@ -38,11 +38,13 @@ import {
 
 const rt = new PassportRuntime({ baseDir: './world_data', brainMode: 'local' });
 
-// 1. Safe co-building & standalone critter spawning with mandatory SHA-256 pre_agent backup + DoubtKitGuard
+// 1. Safe co-building, standalone critter spawning & compound multi_step builds with mandatory SHA-256 backup + DoubtKitGuard
 const buildRes = await rt.handlePrompt(
   'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard'
 );
-await rt.handlePrompt('Spawn a red panda 6 blocks east');
+await rt.handlePrompt('Spawn a baby unicorn 6 blocks east');
+const multi = await rt.handlePrompt('Build a bamboo pavilion 10 blocks west, then spawn a giant panda 6 blocks east');
+rt.rollback(multi.pre_multi_backup_id);
 
 // 2. Read-only world delta inspection without mutating backup manifest
 const prior = rt.backups.loadBackup(buildRes.backup_id);
@@ -54,8 +56,8 @@ const { glbBuffer, stats } = exportWorldToGlb(rt.world, { objectName: 'player_ma
 console.log(`GLB ready: ${stats.triangles} tris, ${stats.bytes} bytes`);
 
 // 4. Transactional 4-plot settlement + byte-identical undo
-// Themes: 'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary' | 'wildwood_frontier'
-const village = rt.coop.composeVillage({ theme: 'wildwood_frontier' });
+// Themes: 'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary' | 'wildwood_frontier' | 'storybook_hamlet'
+const village = rt.coop.composeVillage({ theme: 'storybook_hamlet' });
 rt.rollback(village.pre_village_backup_id);
 ```
 
@@ -98,9 +100,12 @@ Every MCP reply is guaranteed valid JSON `<= 24 KB` across all 6 tools (`passpor
 ## 5. Unsloth SFT / DPO / GRPO Training Loop (`Wishsmith-GameCoder`)
 
 ```bash
-# Export 258 canonical traces -> ChatML SFT (237), DPO (21), and GRPO (211) JSONL
+# Export 304 canonical traces -> ChatML SFT (283), DPO (21), and GRPO (254) JSONL
 node ./bin/passport.mjs rlvr --format all --out ./datasets
 
 # Grade live rollout completions via stdin using DoubtKitGuard + 20-genre Sandbox
 cat rollouts.json | node ./bin/passport.mjs score
+
+# Run 75-task multi-track benchmark (incl. all 20/20 Arcade genres & compound multi_step prompts)
+node ./bin/passport.mjs eval --mode local --markdown
 ```

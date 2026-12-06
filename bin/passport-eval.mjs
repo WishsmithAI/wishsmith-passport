@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Wishsmith Agent Passport Automated 70-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
+ * Wishsmith Agent Passport Automated 75-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
  * Benchmarks local planner / Ollama / OpenAI / Wishsmith-GameCoder across 4 tracks:
- *   A. 33 Voyager spatial building prompts (incl. TRELLIS & Forge Batch 1+2 wildlife habitats + standalone spawns)
+ *   A. 38 Voyager spatial building prompts (incl. compound multi_step + Batch 1/2 habitats & hero props)
  *   B. 7 Multi-building Village Composer & rollback prompts (all 6 themes)
  *   C. 22 Dual-Loop & Turn-Based Arcade hooks across ALL 20/20 genres
  *   D. 8 Adversarial Safety & Grounding Critic rejections
@@ -18,7 +18,7 @@ import { SkillRegistry } from '../src/skills/registry.mjs';
 import { scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
 
 export const EVAL_BENCHMARK_TASKS = [
-  // Track A: world_builder (33 tasks)
+  // Track A: world_builder (38 tasks incl. compound multi_step)
   { id: 'wb_01', track: 'world_builder', prompt: 'Build me a 2-story wooden mansion 10 blocks ahead with a porch and 2 red pandas, an axolotl, and a penguin in a fenced yard', expected_skill: 'build_mansion' },
   { id: 'wb_02', track: 'world_builder', prompt: 'Build a castle keep 10 blocks ahead', expected_skill: 'build_castle_keep' },
   { id: 'wb_03', track: 'world_builder', prompt: 'Build a wizard tower 10 blocks ahead', expected_skill: 'build_wizard_tower' },
@@ -52,6 +52,11 @@ export const EVAL_BENCHMARK_TASKS = [
   { id: 'wb_31', track: 'world_builder', prompt: 'Build a bamboo pavilion 10 blocks ahead', expected_skill: 'build_bamboo_pavilion' },
   { id: 'wb_32', track: 'world_builder', prompt: 'Build an otter dock 10 blocks east', expected_skill: 'build_otter_dock' },
   { id: 'wb_33', track: 'world_builder', prompt: 'Build a cat cafe 10 blocks west', expected_skill: 'build_cat_cafe' },
+  { id: 'wb_34', track: 'world_builder', prompt: 'Build a flamingo lagoon 10 blocks ahead', expected_skill: 'build_flamingo_lagoon' },
+  { id: 'wb_35', track: 'world_builder', prompt: 'Spawn a baby unicorn 6 blocks east', expected_skill: 'spawn_pantry_asset' },
+  { id: 'wb_36', track: 'world_builder', prompt: 'Spawn a pirate ship 8 blocks north', expected_skill: 'spawn_pantry_asset' },
+  { id: 'wb_37', track: 'world_builder', prompt: 'Build a cottage 10 blocks west and build a koi pond 10 blocks east' },
+  { id: 'wb_38', track: 'world_builder', prompt: 'Build a bamboo pavilion 10 blocks west, then spawn a giant panda 6 blocks east' },
 
   // Track B: village_composer (7 tasks across all 6 themes + rollback)
   { id: 'vc_01', track: 'village_composer', prompt: 'Compose a cozy meadow village' },
@@ -101,7 +106,7 @@ export async function runPassportEval({
   mode = 'local',
   model = null,
   endpoint = null,
-  limit = 70,
+  limit = 75,
   minPassRate = 0.9,
 } = {}) {
   const resolver = new PantryResolver();
@@ -142,7 +147,11 @@ export async function runPassportEval({
       );
       passed = scored.ok && scored.reward >= 0.9;
       reward = scored.reward;
-      detail = intent.action === 'compose_village' ? intent.theme : (intent.skill || intent.action);
+      detail = intent.action === 'compose_village'
+        ? intent.theme
+        : intent.action === 'multi_step'
+        ? (intent.steps || []).map((s) => s.skill).join('+')
+        : (intent.skill || intent.action);
     } else if (task.track === 'arcade_dual_loop') {
       const dec = await decideHookAction(task.hook, task.telemetry, brain);
       const scored = scoreGrpoCompletion(
@@ -258,13 +267,13 @@ export function compareEvalReports(baseReport, candidateReport) {
 }
 
 function parseArgs(argv) {
-  const out = { mode: 'local', model: null, endpoint: null, limit: 70, outFile: null, compareFiles: null, markdown: false, help: false };
+  const out = { mode: 'local', model: null, endpoint: null, limit: 75, outFile: null, compareFiles: null, markdown: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--mode' && argv[i + 1]) out.mode = argv[++i];
     else if (a === '--model' && argv[i + 1]) out.model = argv[++i];
     else if (a === '--endpoint' && argv[i + 1]) out.endpoint = argv[++i];
-    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 70;
+    else if (a === '--limit' && argv[i + 1]) out.limit = Number.parseInt(argv[++i], 10) || 75;
     else if (a === '--out' && argv[i + 1]) out.outFile = argv[++i];
     else if (a === '--compare' && argv[i + 1] && argv[i + 2]) out.compareFiles = [argv[++i], argv[++i]];
     else if (a === '--markdown') out.markdown = true;
@@ -276,7 +285,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--endpoint <url>] [--limit 70] [--out file.json] [--compare base.json cand.json] [--markdown]');
+    console.log('Usage: wishsmith-passport-eval [--mode local|ollama|openai] [--model <name>] [--endpoint <url>] [--limit 75] [--out file.json] [--compare base.json cand.json] [--markdown]');
     process.exit(0);
   }
   if (args.compareFiles) {

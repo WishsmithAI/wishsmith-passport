@@ -142,6 +142,17 @@
     { id: 'animal_turtle', category: 'animals', license: 'MIT', bbox_m: [0.44, 0.38, 0.52] },
     { id: 'animal_flamingo', category: 'animals', license: 'MIT', bbox_m: [0.46, 1.25, 0.58] },
     { id: 'animal_duckling', category: 'animals', license: 'MIT', bbox_m: [0.30, 0.36, 0.36] },
+    { id: 'animal_sloth', category: 'animals', license: 'MIT', bbox_m: [0.48, 0.72, 0.52] },
+    { id: 'animal_squirrel', category: 'animals', license: 'MIT', bbox_m: [0.32, 0.42, 0.44] },
+    { id: 'animal_ladybug', category: 'animals', license: 'MIT', bbox_m: [0.24, 0.26, 0.28] },
+    { id: 'animal_butterfly', category: 'animals', license: 'MIT', bbox_m: [0.42, 0.35, 0.26] },
+    { id: 'animal_dolphin', category: 'animals', license: 'MIT', bbox_m: [0.52, 0.95, 1.15] },
+    { id: 'animal_whale_baby', category: 'animals', license: 'MIT', bbox_m: [0.92, 1.10, 1.35] },
+    { id: 'animal_unicorn_baby', category: 'creatures', license: 'MIT', bbox_m: [0.54, 0.98, 0.96] },
+    { id: 'prop_treehouse_cozy', category: 'architecture', license: 'MIT', bbox_m: [2.8, 4.0, 2.8] },
+    { id: 'prop_lighthouse_coastal', category: 'architecture', license: 'MIT', bbox_m: [2.2, 4.5, 2.2] },
+    { id: 'prop_pirate_ship', category: 'vehicles', license: 'MIT', bbox_m: [1.8, 3.2, 3.6] },
+    { id: 'prop_hot_air_balloon', category: 'vehicles', license: 'MIT', bbox_m: [2.4, 3.6, 2.4] },
   ];
 
   // World & visual state
@@ -810,6 +821,45 @@
       const belly = [0.94, 0.86, 0.72];
       pushBox(arr, cx, ey, cz, 0.32, 0.24, 0.36, quill);
       pushBox(arr, cx, ey + 0.02, cz + 0.12, 0.22, 0.16, 0.18, belly);
+    } else if (id.includes('sloth')) {
+      const cin = [0.64, 0.44, 0.28];
+      const cream = [0.92, 0.84, 0.72];
+      pushBox(arr, cx, ey, cz, 0.40, 0.44, 0.42, cin);
+      pushBox(arr, cx, ey + 0.42 + bob * 0.4, cz + 0.08, 0.34, 0.28, 0.32, cream);
+    } else if (id.includes('squirrel')) {
+      const rufous = [0.78, 0.38, 0.14];
+      pushBox(arr, cx, ey, cz, 0.26, 0.26, 0.32, rufous);
+      pushBox(arr, cx, ey + 0.26 + bob * 0.4, cz + 0.10, 0.20, 0.18, 0.20, rufous);
+      pushBox(arr, cx, ey + 0.18, cz - 0.22, 0.22, 0.34, 0.20, rufous);
+    } else if (id.includes('ladybug')) {
+      pushBox(arr, cx, ey, cz, 0.28, 0.22, 0.30, [0.92, 0.16, 0.16]);
+      pushBox(arr, cx, ey + 0.06, cz + 0.15, 0.16, 0.14, 0.10, [0.14, 0.14, 0.16]);
+    } else if (id.includes('butterfly')) {
+      const hoverY = ey + 0.24 + Math.sin(timeSec * 5.0 + cx) * 0.08;
+      pushBox(arr, cx, hoverY, cz, 0.10, 0.10, 0.26, [0.18, 0.16, 0.20]);
+      pushBox(arr, cx - 0.18, hoverY + 0.06, cz, 0.24, 0.05, 0.26, [0.98, 0.56, 0.14]);
+      pushBox(arr, cx + 0.18, hoverY + 0.06, cz, 0.24, 0.05, 0.26, [0.98, 0.56, 0.14]);
+    } else if (id.includes('dolphin')) {
+      const sky = [0.30, 0.72, 0.94];
+      pushBox(arr, cx, ey + 0.14 + bob * 0.6, cz, 0.36, 0.34, 0.78, sky);
+      pushBox(arr, cx, ey + 0.44 + bob * 0.6, cz - 0.04, 0.08, 0.18, 0.18, sky);
+    } else if (id.includes('whale')) {
+      const ocean = [0.22, 0.54, 0.88];
+      pushBox(arr, cx, ey, cz, 0.68, 0.54, 0.94, ocean);
+      pushBox(arr, cx, ey + 0.54 + bob * 0.5, cz + 0.14, 0.18, 0.16, 0.18, [0.82, 0.96, 1.00]);
+    } else if (id.includes('unicorn')) {
+      const pearl = [0.98, 0.96, 0.99];
+      const gold = [0.98, 0.82, 0.22];
+      pushBox(arr, cx, ey, cz, 0.42, 0.44, 0.72, pearl);
+      pushBox(arr, cx, ey + 0.46 + bob * 0.4, cz + 0.28, 0.26, 0.32, 0.30, pearl);
+      pushBox(arr, cx, ey + 0.78 + bob * 0.4, cz + 0.36, 0.07, 0.22, 0.07, gold);
+    } else if (id.includes('pirate_ship')) {
+      pushBox(arr, cx, ey, cz, 0.72, 0.42, 1.35, [0.54, 0.32, 0.16]);
+      pushBox(arr, cx, ey + 0.42, cz, 0.08, 0.85, 0.08, [0.36, 0.20, 0.10]);
+      pushBox(arr, cx, ey + 0.82, cz + 0.08, 0.58, 0.46, 0.08, [0.97, 0.95, 0.88]);
+    } else if (id.includes('hot_air_balloon')) {
+      pushBox(arr, cx, ey, cz, 0.46, 0.34, 0.46, [0.68, 0.48, 0.28]);
+      pushBox(arr, cx, ey + 0.68 + bob * 0.5, cz, 0.92, 0.92, 0.92, [0.94, 0.32, 0.26]);
     } else {
       // Generic grounded cute animal
       pushBox(arr, cx, ey, cz, 0.55, 0.55, 0.65, [0.85, 0.65, 0.40]);

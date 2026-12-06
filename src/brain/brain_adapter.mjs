@@ -41,6 +41,13 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?turtles?\b/i, id: 'animal_turtle' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?flamingos?\b/i, id: 'animal_flamingo' },
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:ducklings?|ducks?)\b/i, id: 'animal_duckling' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?sloths?\b/i, id: 'animal_sloth' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?squirrels?\b/i, id: 'animal_squirrel' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?ladybugs?\b/i, id: 'animal_ladybug' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?butterfl(?:y|ies)\b/i, id: 'animal_butterfly' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?dolphins?\b/i, id: 'animal_dolphin' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:baby\s*)?whales?\b/i, id: 'animal_whale_baby' },
+  { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?(?:baby\s*)?unicorns?\b/i, id: 'animal_unicorn_baby' },
 ];
 
 const PROP_PATTERNS = [
@@ -49,6 +56,10 @@ const PROP_PATTERNS = [
   { rx: /\bgolf\s*windmills?\b/i, id: 'prop_golf_windmill' },
   { rx: /\bcozy\s*mansions?\b/i, id: 'prop_cozy_mansion' },
   { rx: /\bkart\s*racers?\b|\bkarts?\b/i, id: 'vehicle_kart_racer' },
+  { rx: /\bcozy\s*treehouses?\b/i, id: 'prop_treehouse_cozy' },
+  { rx: /\bcoastal\s*lighthouses?\b/i, id: 'prop_lighthouse_coastal' },
+  { rx: /\bpirate\s*ships?\b/i, id: 'prop_pirate_ship' },
+  { rx: /\bhot\s*air\s*balloons?\b/i, id: 'prop_hot_air_balloon' },
 ];
 
 function parseFirstProp(text) {

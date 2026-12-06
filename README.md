@@ -80,7 +80,7 @@ GODOT_BIN=/path/to/Godot_v4.4.1_console node ./test/e2e_godot4_ws.mjs
 # 4. Launch Passport Server (Demo 1 at http://127.0.0.1:47812/?live=1 · Demo 2 at /kart-racer/?live=1 · /api/health · /api/spec)
 node ./bin/passport-server.mjs
 
-# 5. Run performance benchmark, regenerate the 292-trace RLVR corpus (271 PASS + 21 BLOCK), & build Pages site
+# 5. Run performance benchmark, regenerate the 304-trace RLVR corpus (283 PASS + 21 BLOCK), & build Pages site
 node ./scripts/bench_passport.mjs
 node ./scripts/generate_rlvr_traces.mjs
 node ./bin/passport-replay.mjs
@@ -138,7 +138,7 @@ When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_C
 | Layer 1 `60 Hz` 4-Kart Reflex Tick (`5,000` ticks) | **`0.0023 ms / tick`** |
 | Layer 1 Zobrist XOR State Hash (`10,000` edits) | **`1.58 ms`** |
 | Layer 1 Atomic SHA-256 Backup + Verify + Restore (`build_mansion`) | **`9.24 ms`** |
-| Layer 2 Compile + Doubt Kit Guard (`50 / 50` Voyager skills) | **`100/100 PASS` (`1.47 ms` 70-task eval)** |
+| Layer 2 Compile + Doubt Kit Guard (`50 / 50` Voyager skills) | **`100/100 PASS` (`1.44 ms` 75-task eval)** |
 | Layer 3 Local Spatial & Race Tactical Planner | **`0.0052 ms / call`** |
 
 ---

@@ -1,5 +1,13 @@
 # Changelog
 
+## `v3.2.0` — 100% 20/20 Forge Batch 2 Pre-Staging, 75-Task Compound Eval, 304-Trace `v320` RLVR Drop & MCP `multi_step` Support
+- **100% 20/20 Forge Batch 2 Wildlife & Hero Props Pre-Staged (`src/core/pantry_resolver.mjs`, `src/brain/brain_adapter.mjs`, `demos/`):**
+  - Pre-staged the remaining 11 Batch 2 items (`animal_sloth`, `animal_squirrel`, `animal_ladybug`, `animal_butterfly`, `animal_dolphin`, `animal_whale_baby`, `animal_unicorn_baby`, `prop_treehouse_cozy`, `prop_lighthouse_coastal`, `prop_pirate_ship`, `prop_hot_air_balloon`) with `y=0` grounding, NL routing (preserving `build_treehouse` & `build_lighthouse` skill routing), WebGL procedural fallbacks, and Godot 4 `CRITTER_PALETTE` entries (`545` total Pantry assets).
+- **MCP `multi_step` Payload Trimming & 75-Task Eval Harness (`bin/passport-mcp.mjs`, `bin/passport-eval.mjs`, `bin/passport.mjs`, `.github/workflows/ci.yml`):**
+  - Extracted `stripBlocks()` in `passport-mcp.mjs` so multi-step transactions stay compact under the strict `24 KB` budget without truncation, and expanded `EVAL_BENCHMARK_TASKS` to **`75` tasks** (`38 world_builder` incl. `multi_step` & Batch 2 spawns, `7` settlements, `22` Arcade across all `20/20` genres, `8` Safety Critic -> **`75/75` PASS, `100.0%`, `0.9985` mean reward**).
+- **304-Trace `v320` RLVR Corpus & Suite 35 (`scripts/generate_rlvr_traces.mjs`, `docs/SDK_QUICKSTART.md`, `docs/PASSPORT_PROTOCOL_V1.md`, `test/run_tests.mjs`):**
+  - Crossed **`304` verified RLVR traces** (`283` ChatML SFT / `21` DPO / `254` GRPO, `0` replay errors), synced `SDK_QUICKSTART.md` & `PASSPORT_PROTOCOL_V1.md`, rebuilt `site/`, and added **Suite 35** (**`35/35` suites PASS**, exact `304 -> 304` zero trace leak).
+
 ## `v3.1.0` — Transactional Compound Prompts (`multi_step`), Dynamic Learned-Skill Routing, 9-Stage Godot 4 WS E2E & Live CDP `+ Teach Skill` + `storybook_hamlet` Proofs
 - **Compound Multi-Step Prompts & Dynamic Voyager Skill Routing (`src/brain/brain_adapter.mjs`, `src/protocol/passport_runtime.mjs`, `src/rlvr/grpo_reward.mjs`, `types/index.d.ts`):**
   - Added `action: "multi_step"` planning, schema sanitization, sequential DoubtKitGuard GRPO scoring, and transactional pre-mutation atomic SHA-256 backup + auto-rollback (`pre_multi_backup_id`) so compound prompts like `"Build a bamboo pavilion 10 blocks west, then spawn a giant panda 6 blocks east"` either succeed cleanly together or roll back to exact initial Zobrist hash (without affecting mansion multi-animal prompts or `patch_blueprint` follow-ups).
