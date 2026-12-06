@@ -30,6 +30,7 @@ export {
   planRaceStrategyLocal,
   sanitizeBuildIntent,
   sanitizeRaceStrategy,
+  resolveSpatialDirection,
 } from './brain/brain_adapter.mjs';
 
 export { validatePassportHook, decideHookAction } from './dual_loop/arcade_hook_driver.mjs';

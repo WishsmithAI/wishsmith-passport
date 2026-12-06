@@ -1,5 +1,11 @@
 # Changelog
 
+## `v2.4.0` — 50-Task RLVR Model Benchmark + `--compare` Scorecard, `BrainAdapter` `--model`/`--endpoint` Wiring, Cardinal Directions & Filtered `/api/pantry`
+- Upgraded [`bin/passport-eval.mjs`](./bin/passport-eval.mjs) from 40 to **50 canonical tasks** across 4 tracks (`world_builder`: 25 incl. all 5 wildlife sanctuaries + directional cues, `village_composer`: 5 incl. `enchanted_sanctuary`, `arcade_dual_loop`: 12 across 10 genres, `safety_critic`: 8 incl. `DK-OVERHANG-01` & `DK-ENTITY-GROUND-01`), adding `--out <file.json>` and `compareEvalReports()` (`--compare base.json cand.json --markdown`) for head-to-head `Wishsmith-GameCoder` A/B grading.
+- Fixed `BrainAdapter` (`src/brain/brain_adapter.mjs`) so `model` & `endpoint` options cleanly configure Ollama, OpenAI-compat, and Claude backends (verified against an in-process mock Ollama server in Suite 27) and exported `resolveSpatialDirection()` (`north`, `south`, `east`, `west`, `behind`, `to the left`, `to the right`) with player-safe bounds clamping.
+- Upgraded `PantryResolver.searchAssets()` (`src/core/pantry_resolver.mjs`, `types/index.d.ts`) and `GET /api/pantry` (`bin/passport-server.mjs`) with `license` (`MIT`/`CC0-1.0`), `category`, and `limit` query filtering (`{ ok, count, total_catalog, assets }`).
+- Expanded `test/run_tests.mjs` to **`27/27` suites PASS** and verified 100% export parity in `types/index.d.ts`.
+
 ## `v2.3.0` — Resilient Godot 4 & Unity Adapters, 7-Stage Godot 4.4.1 `compose_village` E2E, `passport-init --ci`, `wishsmith-passport info` & `enchanted_sanctuary` CDP Proof
 - Upgraded `adapters/godot4/PassportClient.gd` (synced byte-identically to both `demos/godot4-voxel-sandbox` & `demos/godot4-kart-racer`) with opt-in `auto_reconnect`, `reconnect_interval_sec`, `request_state()`, and `state_received` signal; added `PatchBlueprintAsync` & `RequestStateAsync` to `adapters/unity/PassportClient.cs`.
 - Upgraded `test/e2e_godot4_ws.mjs` to a **7-Stage Live Headless Godot 4.4.1 WS E2E** verifying live `compose_village("enchanted_sanctuary")` (`4` plots, `464` blocks, `11` streamed entities) and atomic rollback to `0000000000000000`.

@@ -187,7 +187,7 @@ export declare class PantryResolver {
   hasGlbRoots(extraRoots?: string | string[]): boolean;
   resolveGlbFilePath(assetId: string, fallbackRoots?: string | string[]): { ok: boolean; absPath?: string; root?: string; asset?: Record<string, unknown>; error?: string };
   getAsset(assetId: string): Record<string, unknown> | null;
-  searchAssets(query?: string, opts?: { category?: string; limit?: number }): Array<Record<string, unknown>>;
+  searchAssets(query?: string, opts?: { category?: string; license?: string; limit?: number }): Array<Record<string, unknown>>;
   resolvePlacement(assetId: string, pos: Vec3, opts?: { yaw?: number }): EntitySpec;
 }
 
@@ -281,8 +281,9 @@ export declare function planSpatialIntentLocal(promptText: string, worldContext?
 export declare function planRaceStrategyLocal(telemetry?: Record<string, unknown>): Record<string, unknown>;
 export declare function sanitizeBuildIntent(raw: unknown, validSkillNames?: string[]): Record<string, unknown> | null;
 export declare function sanitizeRaceStrategy(raw: unknown): Record<string, unknown> | null;
+export declare function resolveSpatialDirection(promptOrLow: string, lookDir?: Vec3): Vec3;
 export declare class BrainAdapter {
-  constructor(opts?: { mode?: string; model?: string; endpoint?: string });
+  constructor(opts?: { mode?: string; model?: string | null; endpoint?: string | null; ollamaUrl?: string; ollamaModel?: string; openaiBaseUrl?: string | null; openaiModel?: string });
   planBuildIntent(promptText: string, worldContext?: Record<string, unknown>, skillsList?: unknown[]): Promise<Record<string, unknown>>;
   planRaceStrategy(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
 }

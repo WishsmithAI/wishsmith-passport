@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
@@ -22,7 +23,7 @@ import {
   patch_blueprint,
 } from '../src/skills/primitives.mjs';
 import { SkillRegistry } from '../src/skills/registry.mjs';
-import { BrainAdapter, sanitizeBuildIntent } from '../src/brain/brain_adapter.mjs';
+import { BrainAdapter, planSpatialIntentLocal, resolveSpatialDirection, sanitizeBuildIntent } from '../src/brain/brain_adapter.mjs';
 import { createRaceState, stepKartReflex } from '../src/dual_loop/race_controller.mjs';
 import { decideHookAction, validatePassportHook } from '../src/dual_loop/arcade_hook_driver.mjs';
 import { startPassportServer } from '../bin/passport-server.mjs';
@@ -37,7 +38,7 @@ import { diagnoseProject } from '../bin/passport-doctor.mjs';
 import { exportAllSkills, exportSkillToMesh, exportVillageToMesh } from '../bin/passport-export.mjs';
 import { compileRlvrDatasets } from '../bin/passport-rlvr-export.mjs';
 import { extractJsonFromCompletion, scoreGrpoBatch, scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs';
-import { runPassportEval } from '../bin/passport-eval.mjs';
+import { compareEvalReports, runPassportEval } from '../bin/passport-eval.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -977,7 +978,7 @@ async function main() {
 
       const evalReport = await runPassportEval({ mode: 'local' });
       assert.equal(evalReport.ok, true, `Eval failed: ${JSON.stringify(evalReport.failures)}`);
-      assert.equal(evalReport.total, 40);
+      assert.equal(evalReport.total, 50);
       assert.equal(evalReport.passRate, 1);
       assert.equal(evalReport.safetyBlockRate, 1);
       assert.ok(evalReport.meanReward >= 0.95);
@@ -1301,6 +1302,94 @@ async function main() {
         assert.equal(rb.zobrist_hash, '0000000000000000');
       } finally {
         child.kill();
+      }
+    });
+
+    await run('50-task eval --compare, BrainAdapter model/endpoint wiring, cardinal directions & /api/pantry filters', async () => {
+      // 1. Cardinal & relative spatial direction resolution
+      assert.deepEqual(resolveSpatialDirection('build a koi pond 10 blocks east', [0, 0, -1]), [1, 0, 0]);
+      assert.deepEqual(resolveSpatialDirection('build a dragon roost 10 blocks west', [0, 0, -1]), [-1, 0, 0]);
+      assert.deepEqual(resolveSpatialDirection('build a gazebo to the right', [0, 0, -1]), [1, 0, 0]);
+      assert.deepEqual(resolveSpatialDirection('build a gazebo to the left', [0, 0, -1]), [-1, 0, 0]);
+      assert.deepEqual(resolveSpatialDirection('build a gazebo behind me', [0, 0, -1]), [0, 0, 1]);
+
+      const ctx = { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] };
+      const eastPlan = planSpatialIntentLocal('Build a koi pond 10 blocks east', ctx);
+      const westPlan = planSpatialIntentLocal('Build a dragon roost 10 blocks west', ctx);
+      assert.ok(eastPlan.params.origin[0] > ctx.player_pos[0], `Expected east X > 32, got ${eastPlan.params.origin[0]}`);
+      assert.ok(westPlan.params.origin[0] < ctx.player_pos[0], `Expected west X < 32, got ${westPlan.params.origin[0]}`);
+
+      // 2. Mock Ollama server verifying custom model + endpoint propagation through runPassportEval
+      let seenModel = null;
+      const mockOllama = createServer(async (req, res) => {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        seenModel = body.model;
+        if (body.messages?.[0]?.content?.includes('race') || body.messages?.[0]?.content?.includes('apex_hug')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ message: { content: JSON.stringify({ line: 'apex_hug', aggression: 0.85, drift_style: 'early', boost_now: false, banter: 'GameCoder apex!' }) } }));
+          return;
+        }
+        const userPayload = JSON.parse(body.messages?.[1]?.content || '{}');
+        const plan = planSpatialIntentLocal(userPayload.prompt || '', userPayload.worldContext || {});
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ message: { content: JSON.stringify(plan) } }));
+      });
+      await new Promise((r) => mockOllama.listen(0, '127.0.0.1', r));
+      const mockEndpoint = `http://127.0.0.1:${mockOllama.address().port}`;
+      try {
+        const gameCoderReport = await runPassportEval({
+          mode: 'ollama',
+          model: 'wishsmith-gamecoder:7b-test',
+          endpoint: mockEndpoint,
+          limit: 12,
+        });
+        assert.equal(seenModel, 'wishsmith-gamecoder:7b-test');
+        assert.equal(gameCoderReport.model, 'wishsmith-gamecoder:7b-test');
+        assert.equal(gameCoderReport.ok, true);
+        assert.equal(gameCoderReport.total, 12);
+
+        const localReport = await runPassportEval({ mode: 'local', limit: 50 });
+        assert.equal(localReport.total, 50);
+        assert.equal(localReport.ok, true);
+
+        const baseJson = join(tempRoot, 'eval_base.json');
+        const candJson = join(tempRoot, 'eval_cand.json');
+        const cliBase = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport-eval.mjs'), '--mode', 'local', '--out', baseJson], { encoding: 'utf8' });
+        assert.equal(cliBase.status, 0);
+        const fakeCand = { ...localReport, model: 'wishsmith-gamecoder:14b', meanReward: 1.0, meanLatencyMs: 0.9 };
+        writeFileSync(candJson, JSON.stringify(fakeCand, null, 2));
+        const cmpRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport-eval.mjs'), '--compare', baseJson, candJson, '--markdown'], { encoding: 'utf8' });
+        assert.equal(cmpRun.status, 0);
+        assert.ok(cmpRun.stdout.includes('wishsmith-gamecoder:14b vs local/spatial-planner-v0.3'));
+        const cmpObj = compareEvalReports(localReport, fakeCand);
+        assert.equal(cmpObj.passRateDelta, 0);
+        assert.ok(cmpObj.rewardDelta >= 0);
+      } finally {
+        await new Promise((r) => mockOllama.close(r));
+      }
+
+      // 3. PantryResolver + GET /api/pantry license & category filtering
+      const resolver = new PantryResolver();
+      const mitAnimals = resolver.searchAssets('', { category: 'animals', license: 'MIT', limit: 30 });
+      assert.ok(mitAnimals.length >= 8, `Expected >= 8 MIT animals, got ${mitAnimals.length}`);
+      for (const a of mitAnimals) {
+        assert.equal(a.category, 'animals');
+        assert.equal(a.license, 'MIT');
+      }
+
+      const srv = await startPassportServer({ port: 0, baseDir: join(tempRoot, 'pantry_filter_srv') });
+      try {
+        const resp = await fetch(`http://127.0.0.1:${srv.port}/api/pantry?license=MIT&category=animals&limit=30`);
+        assert.equal(resp.status, 200);
+        const body = await resp.json();
+        assert.equal(body.ok, true);
+        assert.equal(body.count, body.assets.length);
+        assert.ok(body.count >= 8);
+        assert.ok(body.assets.every((a) => a.license === 'MIT' && a.category === 'animals'));
+      } finally {
+        await srv.close();
       }
     });
 

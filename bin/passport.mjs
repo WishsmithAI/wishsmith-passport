@@ -42,7 +42,7 @@ Commands:
   doctor   [--dir <dir>] [--strict]     Validate hooks, adapters & Godot 4 GLBs
   export   (--skill S | --theme T)      Export Voyager skill/settlement to .GLB or .OBJ
   rlvr     (--format all | --verify-all) Compile Unsloth SFT/DPO/GRPO datasets
-  eval     [--mode local|ollama]        Run 40-task RLVR model evaluation harness
+  eval     [--mode local|ollama]        Run 50-task RLVR model eval & --compare
   replay   [--in traces.jsonl]          Audit & deterministically replay RLVR traces
   score    [--self-test | --in file]    Run deterministic GRPO verifiable reward oracle
   --version                             Print CLI version

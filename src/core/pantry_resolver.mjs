@@ -320,17 +320,21 @@ export class PantryResolver {
     return matches[0] || null;
   }
 
-  searchAssets(query = '', { category = null, limit = 10 } = {}) {
+  searchAssets(query = '', { category = null, license = null, limit = 10 } = {}) {
     const q = String(query || '').toLowerCase().trim();
+    const catFilter = category ? String(category).toLowerCase().trim() : null;
+    const licFilter = license ? String(license).toLowerCase().trim() : null;
+    const maxResults = Math.max(1, Math.min(200, Number(limit) || 10));
     const tokens = q.split(/[\s,_-]+/).filter(Boolean);
     const results = [];
     for (const asset of this.assets.values()) {
-      if (category && asset.category !== category) continue;
+      if (catFilter && String(asset.category || '').toLowerCase() !== catFilter) continue;
+      if (licFilter && !String(asset.license || '').toLowerCase().includes(licFilter)) continue;
       if (tokens.length === 0) {
         results.push({ score: 1, asset });
         continue;
       }
-      const haystack = [asset.id, asset.category, ...(asset.tags || [])].join(' ').toLowerCase();
+      const haystack = [asset.id, asset.category, asset.license, ...(asset.tags || [])].join(' ').toLowerCase();
       let score = 0;
       if (asset.id.toLowerCase() === q) score += 10;
       for (const tok of tokens) {
@@ -339,6 +343,6 @@ export class PantryResolver {
       if (score > 0) results.push({ score, asset });
     }
     results.sort((a, b) => b.score - a.score || a.asset.id.localeCompare(b.asset.id));
-    return results.slice(0, limit).map((r) => r.asset);
+    return results.slice(0, maxResults).map((r) => r.asset);
   }
 }

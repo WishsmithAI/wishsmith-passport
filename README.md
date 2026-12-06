@@ -117,7 +117,8 @@ node ./bin/passport-export.mjs --skill build_mansion --out ./mansion.glb
 node ./bin/passport-export.mjs --theme enchanted_sanctuary --out ./sanctuary_village.glb
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets
 node ./bin/passport.mjs score --self-test
-node ./bin/passport.mjs eval --mode local --markdown
+node ./bin/passport.mjs eval --mode local --out ./base.json
+node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown
 ```
 
 Auto-detects the engine, installs the matching `PassportClient` adapter, writes a valid `wishsmith.passport_hook/1` `passport.json` sidecar, validates Godot 4.4.1 `.glb` compatibility (rejecting Draco/quantization), and configures `.mcp.json` with the 6-tool `wishsmith-passport` stdio MCP server. Demo 1 also exports any co-built voxel scene directly to centered/grounded binary `.glb` or face-culled Wavefront `.obj` / `.mtl` via **Export .GLB**, **Export .OBJ**, `GET /api/export-glb`, or `GET /api/export-obj`.

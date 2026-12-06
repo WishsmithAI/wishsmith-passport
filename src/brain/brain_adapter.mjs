@@ -110,6 +110,21 @@ function parseCount(token) {
   return Number.isFinite(n) ? Math.max(1, Math.min(6, n)) : 1;
 }
 
+export function resolveSpatialDirection(promptOrLow, lookDir = [0, 0, -1]) {
+  const low = String(promptOrLow || '').toLowerCase();
+  const cleanZero = (n) => (n === 0 ? 0 : n);
+  const lx = cleanZero(Number(lookDir?.[0] ?? 0));
+  const lz = cleanZero(Number(lookDir?.[2] ?? -1));
+  if (/\bnorth\b/.test(low)) return [0, 0, -1];
+  if (/\bsouth\b/.test(low)) return [0, 0, 1];
+  if (/\beast\b/.test(low)) return [1, 0, 0];
+  if (/\bwest\b/.test(low)) return [-1, 0, 0];
+  if (/\bbehind\b/.test(low)) return [cleanZero(-lx), 0, cleanZero(-lz)];
+  if (/\b(?:to\s+the|on\s+(?:my|the))\s+left\b/.test(low)) return [cleanZero(lz), 0, cleanZero(-lx)];
+  if (/\b(?:to\s+the|on\s+(?:my|the))\s+right\b/.test(low)) return [cleanZero(-lz), 0, cleanZero(lx)];
+  return [lx, 0, lz];
+}
+
 function vectorToCardinalFacing(dx, dz) {
   if (Math.abs(dz) >= Math.abs(dx)) {
     return dz >= 0 ? 'south' : 'north';
@@ -243,12 +258,16 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     if (rx.test(low)) {
       const distMatch = /(\d+)\s*(?:blocks?|meters?|m)\b/i.exec(low);
       const dist = distMatch ? Math.max(4, Math.min(24, Number.parseInt(distMatch[1], 10))) : 10;
-      const tx = Math.round(playerPos[0] + lookDir[0] * dist) - 3;
-      const tz = Math.round(playerPos[2] + lookDir[2] * dist) - 5;
+      const dir = resolveSpatialDirection(low, lookDir);
+      let tx = Math.max(2, Math.min(44, Math.round(playerPos[0] + dir[0] * dist) - 3));
+      let tz = Math.max(2, Math.min(46, Math.round(playerPos[2] + dir[2] * dist) - 5));
+      if (tx <= playerPos[0] + 2 && tx + 13 >= playerPos[0] - 2 && tz <= playerPos[2] + 2 && tz + 9 >= playerPos[2] - 2) {
+        tz = Math.max(2, playerPos[2] - 12);
+      }
       return {
         action: 'execute_skill',
         skill,
-        params: { origin: [Math.max(2, tx), 0, Math.max(2, tz)] },
+        params: { origin: [tx, 0, tz] },
         model_id: 'local/spatial-planner-v0.2',
       };
     }
@@ -265,13 +284,14 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
   const yard = /\b(yard|fence|fenced|pasture|paddock)\b/i.test(low);
   const animals = parseAnimalList(low);
 
+  const dir = resolveSpatialDirection(low, lookDir);
   const width = 10;
   const depth = 8;
-  const targetX = Math.round(playerPos[0] + lookDir[0] * dist);
-  const targetZ = Math.round(playerPos[2] + lookDir[2] * dist);
+  const targetX = Math.round(playerPos[0] + dir[0] * dist);
+  const targetZ = Math.round(playerPos[2] + dir[2] * dist);
 
   // Place mansion so its front porch/facade sits around target point facing the player
-  const facing = vectorToCardinalFacing(-lookDir[0], -lookDir[2]);
+  const facing = vectorToCardinalFacing(-dir[0], -dir[2]);
   let ox = targetX - Math.floor(width / 2);
   let oz = targetZ - depth;
   if (facing === 'north') {
@@ -286,6 +306,9 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
 
   ox = Math.max(2, Math.min(40, ox));
   oz = Math.max(2, Math.min(48, oz));
+  if (ox <= playerPos[0] + 2 && ox + width + 11 >= playerPos[0] - 2 && oz <= playerPos[2] + 2 && oz + depth + 2 >= playerPos[2] - 2) {
+    oz = Math.max(2, playerPos[2] - depth - 4);
+  }
 
   return {
     action: 'execute_skill',
@@ -310,16 +333,23 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
 export class BrainAdapter {
   constructor({
     mode = process.env.PASSPORT_BRAIN || 'auto',
-    ollamaUrl = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434',
-    ollamaModel = process.env.PASSPORT_OLLAMA_MODEL || 'qwen2.5-coder:7b',
+    model = null,
+    endpoint = null,
+    ollamaUrl = endpoint || process.env.OLLAMA_HOST || 'http://127.0.0.1:11434',
+    ollamaModel = model || process.env.PASSPORT_OLLAMA_MODEL || 'qwen2.5-coder:7b',
     claudeBin = process.env.PASSPORT_CLAUDE_BIN || 'claude',
-    claudeModel = process.env.PASSPORT_CLAUDE_MODEL || 'opus',
+    claudeModel = model || process.env.PASSPORT_CLAUDE_MODEL || 'opus',
+    openaiBaseUrl = endpoint || process.env.PASSPORT_LLM_BASE_URL || null,
+    openaiModel = model || process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini',
   } = {}) {
     this.mode = mode;
     this.ollamaUrl = ollamaUrl;
     this.ollamaModel = ollamaModel;
     this.claudeBin = claudeBin;
     this.claudeModel = claudeModel;
+    this.openaiBaseUrl = openaiBaseUrl;
+    this.openaiModel = openaiModel;
+    this.model = model || (mode === 'ollama' ? ollamaModel : mode === 'openai' ? openaiModel : mode === 'claude' ? claudeModel : null);
     this.claudeDisabledReason = null;
     this._ollamaSkipUntil = 0;
   }
@@ -357,7 +387,7 @@ export class BrainAdapter {
       const criticCue = Array.isArray(worldContext?.doubt_kit_findings) && worldContext.doubt_kit_findings.length > 0
         ? ' Your prior proposal failed Doubt Kit grounding/safety checks in worldContext.doubt_kit_findings; fix the coordinates/params cleanly.'
         : '';
-      const sys = `You are Wishsmith Agent Passport Layer 3 Brain. Return strictly JSON with {"action":"execute_skill"|"patch_blueprint"|"rollback","skill":string,"blueprint_id":string,"params":object,"patch":object}. Available skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`;
+      const sys = `You are Wishsmith Agent Passport Layer 3 Brain. Return strictly JSON with {"action":"execute_skill"|"patch_blueprint"|"rollback"|"compose_village","skill":string,"theme":string,"blueprint_id":string,"params":object,"patch":object}. Available skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`;
       const resp = await fetch(`${this.ollamaUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -433,7 +463,8 @@ export class BrainAdapter {
 
   async _tryOpenAiCompat(promptText, worldContext, skills, validSkillNames = []) {
     const apiKey = process.env.PASSPORT_LLM_API_KEY;
-    const baseUrl = process.env.PASSPORT_LLM_BASE_URL;
+    const baseUrl = this.openaiBaseUrl || process.env.PASSPORT_LLM_BASE_URL;
+    const modelName = this.openaiModel || process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini';
     if (!apiKey || !baseUrl) return null;
     try {
       const criticCue = Array.isArray(worldContext?.doubt_kit_findings) && worldContext.doubt_kit_findings.length > 0
@@ -446,7 +477,7 @@ export class BrainAdapter {
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini',
+          model: modelName,
           response_format: { type: 'json_object' },
           messages: [
             {
@@ -462,7 +493,7 @@ export class BrainAdapter {
       const text = data?.choices?.[0]?.message?.content;
       if (!text) return null;
       const clean = sanitizeBuildIntent(JSON.parse(text), validSkillNames);
-      return clean ? { ...clean, model_id: `openai/${process.env.PASSPORT_LLM_MODEL || 'compat'}` } : null;
+      return clean ? { ...clean, model_id: `openai/${modelName || 'compat'}` } : null;
     } catch {
       return null;
     }
@@ -525,7 +556,8 @@ export class BrainAdapter {
 
   async _tryOpenAiRace(telemetry) {
     const apiKey = process.env.PASSPORT_LLM_API_KEY;
-    const baseUrl = process.env.PASSPORT_LLM_BASE_URL;
+    const baseUrl = this.openaiBaseUrl || process.env.PASSPORT_LLM_BASE_URL;
+    const modelName = this.openaiModel || process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini';
     if (!apiKey || !baseUrl) return null;
     try {
       const controller = new AbortController();
@@ -538,7 +570,7 @@ export class BrainAdapter {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini',
+          model: modelName,
           response_format: { type: 'json_object' },
           messages: [
             {
@@ -556,7 +588,7 @@ export class BrainAdapter {
       const text = data?.choices?.[0]?.message?.content;
       if (!text) return null;
       const clean = sanitizeRaceStrategy(JSON.parse(text));
-      return clean ? { ...clean, model_id: `openai/${process.env.PASSPORT_LLM_MODEL || 'compat'}` } : null;
+      return clean ? { ...clean, model_id: `openai/${modelName || 'compat'}` } : null;
     } catch {
       return null;
     }

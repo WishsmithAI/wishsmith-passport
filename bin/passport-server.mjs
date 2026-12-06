@@ -184,8 +184,13 @@ export async function startPassportServer(options = {}) {
         return sendJson(200, { ok: true, from_backup_id: loaded.id, ...diff });
       }
       if (req.method === 'GET' && cleanUrl === '/api/pantry') {
-        const q = new URL(req.url, 'http://127.0.0.1').searchParams.get('q') || '';
-        return sendJson(200, { assets: runtime.pantry.searchAssets(q, { limit: 20 }) });
+        const sp = new URL(req.url, 'http://127.0.0.1').searchParams;
+        const q = sp.get('q') || '';
+        const category = sp.get('category') || null;
+        const license = sp.get('license') || null;
+        const limit = Math.max(1, Math.min(100, Number(sp.get('limit') || 20)));
+        const assets = runtime.pantry.searchAssets(q, { category, license, limit });
+        return sendJson(200, { ok: true, count: assets.length, total_catalog: runtime.pantry.assets.size, assets });
       }
       if (req.method === 'GET' && cleanUrl.startsWith('/api/pantry-glb/')) {
         if (!runtime.pantry.hasGlbRoots(pantryRoots)) {
