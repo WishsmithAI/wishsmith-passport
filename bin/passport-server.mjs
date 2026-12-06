@@ -107,6 +107,7 @@ export async function startPassportServer(options = {}) {
             'wishsmith.passport/1',
             'wishsmith.passport_hook/1',
             'wishsmith.passport_trace/1',
+            'wishsmith.passport_snapshot/1',
             'wishsmith.pantry_catalog/1',
           ],
           rest_endpoints: [
@@ -121,12 +122,14 @@ export async function startPassportServer(options = {}) {
             'GET /api/export-obj',
             'GET /api/export-mtl',
             'GET /api/export-glb',
+            'GET /api/snapshot',
             'GET /api/diff',
             'POST /api/prompt',
             'POST /api/preview-skill',
             'POST /api/execute-skill',
             'POST /api/patch-blueprint',
             'POST /api/rollback',
+            'POST /api/import-snapshot',
             'POST /api/save-skill',
             'POST /api/register-hook',
             'POST /api/race-telemetry',
@@ -153,6 +156,8 @@ export async function startPassportServer(options = {}) {
             'compose_village',
             'save_skill',
             'skill_saved',
+            'import_snapshot',
+            'snapshot_imported',
           ],
           guard_codes: [
             'DK-NAN-01',
@@ -287,6 +292,22 @@ export async function startPassportServer(options = {}) {
         res.end(exported.glbBuffer);
         return;
       }
+      if (req.method === 'GET' && cleanUrl === '/api/snapshot') {
+        const snap = runtime.exportSnapshot();
+        const urlObj = new URL(req.url, 'http://127.0.0.1');
+        if (urlObj.searchParams.get('download') === '1') {
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="passport_snapshot.json"',
+            'X-Passport-Zobrist': String(snap.zobrist_hash || ''),
+            'X-Passport-Sha256': String(snap.canonical_sha256 || ''),
+            'Cache-Control': 'no-store',
+          });
+          res.end(JSON.stringify(snap, null, 2));
+          return;
+        }
+        return sendJson(200, snap);
+      }
       if (req.method === 'POST' && cleanUrl === '/api/prompt') {
         const body = await readJsonBody(req);
         const result = await runtime.handlePrompt(body.prompt || '', {
@@ -357,6 +378,11 @@ export async function startPassportServer(options = {}) {
       if (req.method === 'POST' && cleanUrl === '/api/rollback') {
         const body = await readJsonBody(req);
         const result = runtime.rollback(body.backup_id || 'latest');
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/import-snapshot') {
+        const body = await readJsonBody(req);
+        const result = runtime.importSnapshot(body?.snapshot || body);
         return sendJson(result.ok ? 200 : 400, result);
       }
       if (req.method === 'POST' && cleanUrl === '/api/save-skill') {
@@ -485,6 +511,9 @@ export async function startPassportServer(options = {}) {
         } else if (msg.type === 'rollback') {
           const result = runtime.rollback(msg.backup_id || 'latest');
           wsHub.sendJson(socket, { type: 'rollback_result', request_id: msg.request_id || null, ...result });
+        } else if (msg.type === 'import_snapshot') {
+          const result = runtime.importSnapshot(msg.snapshot || msg);
+          wsHub.sendJson(socket, { type: 'import_snapshot_result', request_id: msg.request_id || null, ...result });
         } else if (msg.type === 'save_skill') {
           const spec = msg.spec || msg.skill_spec || msg;
           const result = runtime.skills.saveCommunitySkill(spec);

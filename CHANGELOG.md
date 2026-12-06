@@ -1,5 +1,13 @@
 # Changelog
 
+## `v3.3.0` — Tamper-Proof Portable World Snapshots (`wishsmith.passport_snapshot/1`), Snapshot-to-GLB/OBJ CLI & 3-Engine Live Sync
+- **Portable Snapshot Runtime & Security Verification (`src/protocol/passport_runtime.mjs`, `types/index.d.ts`):**
+  - Added `PassportRuntime.exportSnapshot()` and `PassportRuntime.importSnapshot()` implementing `wishsmith.passport_snapshot/1` with dual `canonical_sha256` (`SNAPSHOT_CHECKSUM_MISMATCH`) and `zobrist_hash` (`SNAPSHOT_ZOBRIST_MISMATCH`) tamper checks, `DoubtKitGuard` grounding verification (`DOUBT_KIT_BLOCKED` on floating geometry), mandatory pre-import SHA-256 atomic backup (`reason: 'pre_import'`), and live `snapshot_imported` event emission.
+- **Server Endpoints, Snapshot-to-GLB/OBJ CLI & 3-Engine Adapters (`bin/passport-server.mjs`, `bin/passport-export.mjs`, `adapters/`):**
+  - Added `GET /api/snapshot` (incl. `?download=1`), `POST /api/import-snapshot`, WS `import_snapshot` / `snapshot_imported` broadcast, `exportSnapshotToMesh` + `--from-snapshot <path>` on `passport-export.mjs`, Demo 1 `Save Snapshot` / `Load Snapshot` UI (`demos/voxel-sandbox/`), `PassportClient.importSnapshot()` (Web/TS), `PassportClient.gd` (`snapshot_imported` + `import_snapshot`, wired into Godot 4 Demo 1 `_on_snapshot_imported`), and `PassportClient.cs` (`ImportSnapshotAsync`).
+- **Docs, Showcase Hub & Suite 36 (`docs/`, `scripts/build_site.mjs`, `test/run_tests.mjs`):**
+  - Synced `PASSPORT_PROTOCOL_V1.md`, `SDK_QUICKSTART.md`, `README.md`, rebuilt `site/`, and added **Suite 36** (**`36/36` suites PASS**, exact `304 -> 304` zero trace leak).
+
 ## `v3.2.0` — 100% 20/20 Forge Batch 2 Pre-Staging, 75-Task Compound Eval, 304-Trace `v320` RLVR Drop & MCP `multi_step` Support
 - **100% 20/20 Forge Batch 2 Wildlife & Hero Props Pre-Staged (`src/core/pantry_resolver.mjs`, `src/brain/brain_adapter.mjs`, `demos/`):**
   - Pre-staged the remaining 11 Batch 2 items (`animal_sloth`, `animal_squirrel`, `animal_ladybug`, `animal_butterfly`, `animal_dolphin`, `animal_whale_baby`, `animal_unicorn_baby`, `prop_treehouse_cozy`, `prop_lighthouse_coastal`, `prop_pirate_ship`, `prop_hot_air_balloon`) with `y=0` grounding, NL routing (preserving `build_treehouse` & `build_lighthouse` skill routing), WebGL procedural fallbacks, and Godot 4 `CRITTER_PALETTE` entries (`545` total Pantry assets).

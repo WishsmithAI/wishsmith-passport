@@ -327,6 +327,8 @@ export declare class PassportRuntime {
   executeRawOps(ops: VoxelOp[], entities?: EntitySpec[], opts?: Record<string, unknown>): Record<string, unknown>;
   patchBlueprint(blueprintId: string, patch?: Record<string, unknown>, opts?: Record<string, unknown>): Record<string, unknown>;
   rollback(backupId?: string): Record<string, unknown>;
+  exportSnapshot(): Record<string, unknown>;
+  importSnapshot(snapshot: Record<string, unknown>): Record<string, unknown>;
   handlePrompt(promptText: string, opts?: { playerPos?: Vec3 | null; lookDir?: Vec3 | null }): Promise<Record<string, unknown>>;
   registerHook(hookJson: Record<string, unknown>): Record<string, unknown>;
   handleRaceTelemetry(telemetry?: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -348,6 +350,7 @@ export declare class PassportClient {
   executeSkill(skill: string, params?: Record<string, unknown>, opts?: { blueprint_id?: string; user_prompt?: string }): Promise<Record<string, unknown>>;
   patchBlueprint(blueprint_id: string, patch?: Record<string, unknown>, user_prompt?: string): Promise<Record<string, unknown>>;
   rollback(backup_id?: string): Promise<Record<string, unknown>>;
+  importSnapshot(snapshot: Record<string, unknown>): Promise<Record<string, unknown>>;
   saveSkill(spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   getState(): Promise<Record<string, unknown>>;
   registerHook(hook: Record<string, unknown>): Promise<Record<string, unknown>>;

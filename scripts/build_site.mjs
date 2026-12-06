@@ -219,7 +219,7 @@ export function buildSite() {
         <tr><td>Pantry CC0 &amp; MIT Forge 3D Catalog Compatibility</td><td><strong>523 / 523 Pantry v1.3.0 (503 CC0 + 20 MIT WebP PBR GLB, 0 Draco, y=0)</strong></td></tr>
         <tr><td>RLVR Training Trajectory Corpus (wishsmith.passport_trace/1)</td><td><strong>${traceLines} verified PASS + BLOCK traces</strong></td></tr>
         <tr><td>Adversarial Chaos Stress Suite &amp; Scoped MCP Budget</td><td><strong>10 / 10 chaos PASS · 6 MCP tools (&lt;= 24 KB valid-JSON cap)</strong></td></tr>
-        <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + <code>passport-doctor</code> CLI</strong></td></tr>
+        <tr><td>3D Asset Portability &amp; Integration Diagnostics</td><td><strong>Grounded binary glTF 2.0 (.GLB) + .OBJ/.MTL exporters (${builtinSkills.length + communitySkills.length}/${builtinSkills.length + communitySkills.length} skills Godot 4 ready) + tamper-proof <code>wishsmith.passport_snapshot/1</code> (<code>--from-snapshot</code>) + <code>passport-doctor</code> CLI</strong></td></tr>
         <tr><td>Transactional Multi-Agent Settlement Composer</td><td><strong><code>composeVillage</code> across 6 themes (<code>cozy_meadow</code>, <code>medieval_keep</code>, <code>harbor_town</code>, <code>enchanted_sanctuary</code>, <code>wildwood_frontier</code>, <code>storybook_hamlet</code>) with atomic rollback</strong></td></tr>
         <tr><td>RLVR Training Dataset Compiler &amp; TypeScript SDK</td><td><strong><code>passport-rlvr-export</code> (ChatML SFT / DPO / GRPO JSONL) + GRPO Reward Oracle + 100% <code>types/index.d.ts</code> parity</strong></td></tr>
         <tr><td>75-Task RLVR Model Evaluation Benchmark (4 Tracks · 20/20 Genres)</td><td><strong><code>wishsmith-passport eval</code> (75 / 75 PASS · 38 Voyager + compound <code>multi_step</code>, 7 Villages, 22 Arcade across ALL 20 genres, 8 Safety Critic)</strong></td></tr>
@@ -232,6 +232,7 @@ node ./bin/passport-init.mjs /path/to/your-game-repo --ci    # Godot 4.4+ / HTML
 node ./bin/passport-doctor.mjs /path/to/your-game-repo       # Verify hook, dispatch, adapter &amp; GLBs
 node ./bin/passport-export.mjs --all-skills --out ./glbs # Compile 50/50 Voyager skills to Godot 4 .GLB
 node ./bin/passport-export.mjs --theme medieval_keep --out ./medieval.glb # Export 4-building village GLB
+node ./bin/passport-export.mjs --from-snapshot ./snap.json --out ./snap.glb # Verify SHA-256 & export snapshot GLB
 node ./bin/passport-rlvr-export.mjs --format all --out ./datasets      # Compile Unsloth SFT/DPO/GRPO JSONL
 node ./bin/passport.mjs score --self-test                            # Run deterministic GRPO reward oracle
 node ./bin/passport.mjs eval --mode local --out ./base.json       # Run 75-task 20-genre RLVR benchmark

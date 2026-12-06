@@ -55,7 +55,13 @@ console.log(`Added ${diff.addedCount} blocks, entities:`, diff.entitiesAdded);
 const { glbBuffer, stats } = exportWorldToGlb(rt.world, { objectName: 'player_mansion' });
 console.log(`GLB ready: ${stats.triangles} tris, ${stats.bytes} bytes`);
 
-// 4. Transactional 4-plot settlement + byte-identical undo
+// 4. Tamper-proof portable snapshot (`wishsmith.passport_snapshot/1`) + verified import
+const snapshot = rt.exportSnapshot(); // includes zobrist_hash + canonical_sha256
+const imp = rt.importSnapshot(snapshot); // DoubtKitGuard + SHA-256 verify + pre-import backup
+// Or compile any saved snapshot directly via CLI:
+// node ./bin/passport.mjs export --from-snapshot ./passport_snapshot.json --format glb --out ./world.glb
+
+// 5. Transactional 4-plot settlement + byte-identical undo
 // Themes: 'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary' | 'wildwood_frontier' | 'storybook_hamlet'
 const village = rt.coop.composeVillage({ theme: 'storybook_hamlet' });
 rt.rollback(village.pre_village_backup_id);

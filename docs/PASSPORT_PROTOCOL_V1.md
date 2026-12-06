@@ -43,12 +43,14 @@ Default bind: `http://127.0.0.1:47812/` (`PASSPORT_PORT` configurable).
 | `GET` | `/api/export-obj` | Export the current world as a face-culled, grounded Wavefront `.obj` mesh (`0.75m` voxel scale; optional `?format=json`) |
 | `GET` | `/api/export-mtl` | Export the Wavefront `.mtl` material palette (`mat_1_stone`..`mat_12_slate_roof`) |
 | `GET` | `/api/export-glb` | Export the current world as a centered (`X/Z=0`), grounded (`minY=0.0`), uncompressed binary glTF 2.0 `.glb` ready for Godot 4.4+ / Three.js |
+| `GET` | `/api/snapshot` | Export a tamper-proof portable `wishsmith.passport_snapshot/1` JSON with `zobrist_hash` + `canonical_sha256` (`?download=1` triggers download) |
 | `GET` | `/api/diff` | Compute read-only deterministic block + entity delta (`?from=<backup_id\|latest\|empty>`) without mutating backup manifest |
 | `POST` | `/api/prompt` | Plan (Layer 3 + Critic retry) and execute/patch/rollback from natural language |
 | `POST` | `/api/preview-skill` | Dry-run compile & `DoubtKitGuard` check (`dry_run: true`, zero world/backup mutation) |
 | `POST` | `/api/execute-skill` | Execute a named Voyager skill with mandatory SHA-256 backup |
 | `POST` | `/api/patch-blueprint` | Minimal-diff in-place edit on an existing `blueprint_id` |
 | `POST` | `/api/rollback` | Restore byte-identically to `"latest"` or a named verified backup |
+| `POST` | `/api/import-snapshot` | Verify checksum + Zobrist + DoubtKitGuard on a portable snapshot, create pre-import SHA-256 backup, and broadcast `snapshot_imported` |
 | `POST` | `/api/save-skill` | Validate and persist a new declarative `wishsmith.passport_skill/1` JSON and broadcast `skill_saved` over WS |
 | `POST` | `/api/register-hook` | Register a game's `wishsmith.passport_hook/1` sidecar (`allowed_actions` sandbox) |
 | `POST` | `/api/race-telemetry` | Asynchronous Layer 3 decision constrained to registered `allowed_actions` |
@@ -79,17 +81,19 @@ Every request message may include `"request_id"` for correlated async promises (
 - `coop_list` `{}`
 - `compose_village` `{ theme?, plots? }`
 - `save_skill` `{ spec }`
+- `import_snapshot` `{ snapshot }`
 
 ### Server -> Client Events & Replies
 - On connect: `hello` `{ schema: "wishsmith.passport/1", pantry_glb_enabled, skills, state }`
-- Request replies: `prompt_result`, `preview_result`, `skill_result`, `patch_result`, `rollback_result`, `save_skill_result`, `state`, `hook_result`, `race_strategy`, `coop_result`, `error`
-- Live world broadcasts: `build_started`, `block_batch` (chunks of `<= 64` R6-ordered ops for 60 FPS avatar placement), `entity_spawned`, `build_completed`, `rollback_completed`, `skill_saved`, `guard_blocked`
+- Request replies: `prompt_result`, `preview_result`, `skill_result`, `patch_result`, `rollback_result`, `import_snapshot_result`, `save_skill_result`, `state`, `hook_result`, `race_strategy`, `coop_result`, `error`
+- Live world broadcasts: `build_started`, `block_batch` (chunks of `<= 64` R6-ordered ops for 60 FPS avatar placement), `entity_spawned`, `build_completed`, `rollback_completed`, `snapshot_imported`, `skill_saved`, `guard_blocked`
 
 ---
 
 ## 4. Ecosystem Data Contracts & Guard Codes
 
 - **`wishsmith.passport_hook/1`:** Sidecar `passport.json` placed in any Web/Godot/Unity game root (`game_id`, `genre`, `mode`, `ws_port_default`, `allowed_actions[]`, `rollback_supported`). Layer 3 responses outside `allowed_actions` are rejected and safely clamped.
+- **`wishsmith.passport_snapshot/1`:** Portable verified world snapshot (`schema`, `exported_at`, `zobrist_hash`, `canonical_sha256`, `block_count`, `entity_count`, `world`). Rejected with `SNAPSHOT_CHECKSUM_MISMATCH`, `SNAPSHOT_ZOBRIST_MISMATCH`, or `DOUBT_KIT_BLOCKED` on tamper/floating structures.
 - **`wishsmith.passport_trace/1`:** RLVR JSONL trajectory line emitted to `traces/passport_traces.jsonl` (`mode`, `model_id`, `user_prompt`, `world_context`, `actions`, `backup_verified`, `doubt_kit_verdict`, `doubt_kit_score`, `rollback_tested`, `zobrist_before`, `zobrist_after`).
 - **`wishsmith.pantry_catalog/1`:** Verified CC0-1.0 glTF 2.0 catalog entries (`id`, `category`, `glb_path`/`file`, `bbox_m`, `pivot_grounded_y: 0.0`, zero Draco, zero mesh quantization).
 - **Deterministic Safety & Guard Codes:** `DK-NAN-01`, `DK-R1-BOUNDS`, `DK-R5-MATERIAL`, `DK-R6-UNSUPPORTED`, `DK-R7-PLAYER-COLUMN`, `DK-R8-SPAWN-PAD`, `DK-FLOAT-01`, `DK-OVERHANG-01`, `DK-ENTITY-GROUND-01`, `COOP-R2-YARD-VIOLATION`.

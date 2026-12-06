@@ -314,6 +314,7 @@ func _setup_passport() -> void:
 	passport_client.guard_blocked.connect(_on_guard_blocked)
 	passport_client.state_received.connect(_on_state_received)
 	passport_client.skill_saved.connect(_on_skill_saved)
+	passport_client.snapshot_imported.connect(_on_snapshot_imported)
 	add_child(passport_client)
 	var env_ws := OS.get_environment("PASSPORT_WS_URL")
 	if env_ws != "":
@@ -412,6 +413,13 @@ func _on_guard_blocked(findings: Array) -> void:
 
 func _on_skill_saved(info: Dictionary) -> void:
 	status_banner = "Voyager Skill Learned: %s" % str(info.get("skill", "skill"))
+	_update_hud()
+
+func _on_snapshot_imported(info: Dictionary) -> void:
+	var st: Variant = info.get("state", {})
+	if typeof(st) == TYPE_DICTIONARY and st.size() > 0:
+		_apply_full_snapshot(st)
+	status_banner = "Snapshot Loaded (%s)" % last_zobrist
 	_update_hud()
 
 func _unhandled_input(event: InputEvent) -> void:

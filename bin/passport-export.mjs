@@ -6,7 +6,7 @@
  * Godot 4.4.1 GLB compatibility via inspectGlbBuffer().
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -198,10 +198,84 @@ export function exportVillageToMesh(theme = 'cozy_meadow', options = {}) {
   }
 }
 
+export function exportSnapshotToMesh(snapshotOrPath, options = {}) {
+  const format = String(options.format || 'glb').toLowerCase();
+  if (format !== 'glb' && format !== 'obj') {
+    throw new Error(`Unsupported format '${format}' (expected glb or obj)`);
+  }
+  let rawSnapshot = snapshotOrPath;
+  if (typeof snapshotOrPath === 'string') {
+    const absIn = resolve(snapshotOrPath);
+    if (!existsSync(absIn)) {
+      return { ok: false, format, code: 'SNAPSHOT_NOT_FOUND', error: `Snapshot file not found: ${snapshotOrPath}` };
+    }
+    rawSnapshot = JSON.parse(readFileSync(absIn, 'utf8'));
+  }
+  const workDir = mkdtempSync(join(tmpdir(), 'passport-export-snap-'));
+  try {
+    const rt = new PassportRuntime({ baseDir: workDir, brainMode: 'local' });
+    const imp = rt.importSnapshot(rawSnapshot);
+    if (!imp.ok) {
+      return { ok: false, format, code: imp.code || 'SNAPSHOT_INVALID', error: imp.error, expected: imp.expected, actual: imp.actual };
+    }
+    if (format === 'glb') {
+      const res = exportWorldToGlb(rt.world, {
+        objectName: 'passport_snapshot',
+        centerXZ: options.centerXZ !== false,
+        groundToZero: options.groundToZero !== false,
+      });
+      const inspector = inspectGlbBuffer(res.glbBuffer);
+      const ok = Boolean(inspector.ok && inspector.godot4_compatible && inspector.grounded_y0);
+      if (options.outPath) {
+        const absOut = resolve(options.outPath);
+        mkdirSync(dirname(absOut), { recursive: true });
+        writeFileSync(absOut, res.glbBuffer);
+      }
+      return {
+        ok,
+        format: 'glb',
+        zobrist_hash: imp.zobrist_hash,
+        canonical_sha256: imp.canonical_sha256,
+        outPath: options.outPath ? resolve(options.outPath) : null,
+        stats: res.stats,
+        inspector,
+        glbBuffer: options.keepBuffer ? res.glbBuffer : undefined,
+      };
+    }
+
+    const outAbs = options.outPath ? resolve(options.outPath) : null;
+    const mtlName = outAbs ? `${outAbs.replace(/\.obj$/i, '')}.mtl` : 'passport_snapshot.mtl';
+    const mtlBasename = mtlName.split(/[\\/]/).pop();
+    const objRes = exportWorldToObj(rt.world, {
+      mtllib: mtlBasename,
+      objectName: 'passport_snapshot',
+      centerXZ: options.centerXZ === true,
+      groundToZero: options.groundToZero !== false,
+    });
+    if (outAbs) {
+      mkdirSync(dirname(outAbs), { recursive: true });
+      writeFileSync(outAbs, objRes.objText, 'utf8');
+      writeFileSync(mtlName, objRes.mtlText, 'utf8');
+    }
+    return {
+      ok: true,
+      format: 'obj',
+      zobrist_hash: imp.zobrist_hash,
+      canonical_sha256: imp.canonical_sha256,
+      outPath: outAbs,
+      mtlPath: outAbs ? mtlName : null,
+      stats: objRes.stats,
+    };
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
 function parseArgs(argv) {
   const out = {
     skill: null,
     theme: null,
+    fromSnapshot: null,
     allSkills: false,
     verifyAll: false,
     format: 'glb',
@@ -213,6 +287,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--skill' && argv[i + 1]) out.skill = argv[++i];
     else if (a === '--theme' && argv[i + 1]) out.theme = argv[++i];
+    else if (a === '--from-snapshot' && argv[i + 1]) out.fromSnapshot = argv[++i];
     else if (a === '--all-skills') out.allSkills = true;
     else if (a === '--verify-all') out.verifyAll = true;
     else if (a === '--format' && argv[i + 1]) out.format = argv[++i].toLowerCase();
@@ -226,7 +301,7 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: wishsmith-passport-export (--skill <name> | --theme <theme> | --all-skills | --verify-all) [--format glb|obj] [--out <path>] [--json]');
+    console.log('Usage: wishsmith-passport-export (--skill <name> | --theme <theme> | --from-snapshot <path> | --all-skills | --verify-all) [--format glb|obj] [--out <path>] [--json]');
     process.exit(0);
   }
   if (args.verifyAll || args.allSkills) {
@@ -259,6 +334,15 @@ async function main() {
       )
     );
     if (!overallOk) process.exit(1);
+    return;
+  }
+
+  if (args.fromSnapshot) {
+    const ext = args.format === 'obj' ? '.obj' : '.glb';
+    const outPath = args.outPath || `./passport_snapshot${ext}`;
+    const res = exportSnapshotToMesh(args.fromSnapshot, { format: args.format, outPath });
+    console.log(JSON.stringify(res));
+    if (!res.ok) process.exit(1);
     return;
   }
 

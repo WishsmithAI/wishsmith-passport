@@ -35,6 +35,9 @@
   const worldDiffBox = document.getElementById('world-diff-box');
   const btnRefreshDiff = document.getElementById('btn-refresh-diff');
   const btnWorldUndo = document.getElementById('btn-world-undo');
+  const btnSaveSnapshot = document.getElementById('btn-save-snapshot');
+  const btnLoadSnapshot = document.getElementById('btn-load-snapshot');
+  const snapshotFileInput = document.getElementById('snapshot-file-input');
   const blueprintsList = document.getElementById('blueprints-list');
   const btnToggleTeach = document.getElementById('btn-toggle-teach');
   const teachPanel = document.getElementById('teach-panel');
@@ -1208,6 +1211,11 @@
       } else if (msg.type === 'rollback_completed' || msg.type === 'rollback_result') {
         applyWorldSnapshot(msg.state || msg);
         setToast(`Undo complete · Zobrist ${state.zobrist}`);
+      } else if (msg.type === 'snapshot_imported') {
+        applyWorldSnapshot(msg.state || msg);
+        setToast(`Snapshot loaded · Zobrist ${state.zobrist} · ${state.blocks.size} blocks`);
+      } else if (msg.type === 'import_snapshot_result' && !msg.ok) {
+        setToast(`Snapshot BLOCKED: ${msg.error || msg.code || 'invalid snapshot'}`);
       } else if (msg.type === 'preview_result') {
         state.previewBox = {
           skill: msg.skill,
@@ -1583,6 +1591,90 @@
   }
   if (btnWorldUndo) {
     btnWorldUndo.addEventListener('click', triggerUndo);
+  }
+  async function exportSnapshot({ download = true } = {}) {
+    let snap;
+    if (isLiveMode) {
+      const resp = await fetch('/api/snapshot');
+      snap = await resp.json();
+    } else {
+      snap = {
+        ok: true,
+        schema: 'wishsmith.passport_snapshot/1',
+        exported_at: new Date().toISOString(),
+        zobrist_hash: state.zobrist,
+        block_count: state.blocks.size,
+        entity_count: state.entities.length,
+        world: {
+          schema: 'wishsmith.voxel_world/1',
+          blocks: [...state.blocks.values()].map((b) => [b.x, b.y, b.z, b.kind]),
+          entities: state.entities,
+          blueprints: state.blueprints,
+        },
+      };
+    }
+    if (download && snap?.ok && typeof Blob !== 'undefined') {
+      const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `passport_snapshot_${snap.zobrist_hash || 'world'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setToast(`Snapshot exported (${snap?.block_count ?? state.blocks.size} blocks · ${snap?.zobrist_hash || state.zobrist})`);
+    return snap;
+  }
+
+  async function importSnapshot(snapshot) {
+    if (isLiveMode) {
+      const resp = await fetch('/api/import-snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(snapshot),
+      });
+      const res = await resp.json();
+      if (!res.ok) {
+        setToast(`Snapshot BLOCKED: ${res.error || res.code || 'invalid snapshot'}`);
+        return res;
+      }
+      applyWorldSnapshot(res.state || res);
+      setToast(`Snapshot loaded · Zobrist ${state.zobrist} · ${state.blocks.size} blocks`);
+      return res;
+    }
+    const worldData = snapshot?.world || snapshot;
+    if (!worldData || !Array.isArray(worldData.blocks)) {
+      setToast('Snapshot BLOCKED: missing blocks array');
+      return { ok: false, code: 'SNAPSHOT_INVALID', error: 'Snapshot missing blocks array' };
+    }
+    applyWorldSnapshot({
+      blocks: worldData.blocks,
+      entities: worldData.entities || [],
+      blueprints: worldData.blueprints || [],
+      zobrist_hash: snapshot.zobrist_hash || state.zobrist,
+    });
+    setToast(`Snapshot loaded · ${state.blocks.size} blocks`);
+    return { ok: true, block_count: state.blocks.size, entity_count: state.entities.length };
+  }
+
+  if (btnSaveSnapshot) {
+    btnSaveSnapshot.addEventListener('click', () => exportSnapshot({ download: true }));
+  }
+  if (btnLoadSnapshot && snapshotFileInput) {
+    btnLoadSnapshot.addEventListener('click', () => {
+      snapshotFileInput.value = '';
+      snapshotFileInput.click();
+    });
+    snapshotFileInput.addEventListener('change', async () => {
+      const file = snapshotFileInput.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        await importSnapshot(parsed);
+      } catch (err) {
+        setToast(`Snapshot error: ${err.message}`);
+      }
+    });
   }
   if (pantryFilter) {
     pantryFilter.addEventListener('input', () => searchPantry(pantryFilter.value));
@@ -2163,6 +2255,8 @@
     composeVillage,
     exportBuildObj,
     exportBuildGlb,
+    exportSnapshot,
+    importSnapshot,
     getWorldDiff: async (fromId = null) => {
       if (isLiveMode) {
         try {

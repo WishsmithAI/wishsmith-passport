@@ -17,6 +17,7 @@ signal preview_received(result: Dictionary)
 signal coop_result_received(result: Dictionary)
 signal state_received(state: Dictionary)
 signal skill_saved(info: Dictionary)
+signal snapshot_imported(info: Dictionary)
 
 @export var ws_url: String = "ws://127.0.0.1:47812/"
 @export var auto_connect: bool = false
@@ -97,6 +98,8 @@ func _handle_packet(raw: String) -> void:
 			state_received.emit(msg.get("state", msg))
 		"skill_saved":
 			skill_saved.emit(msg)
+		"snapshot_imported":
+			snapshot_imported.emit(msg)
 
 func preview_skill(skill: String, params: Dictionary = {}) -> void:
 	_send_json({
@@ -175,6 +178,12 @@ func request_rollback(backup_id: String = "latest") -> void:
 	_send_json({
 		"type": "rollback",
 		"backup_id": backup_id,
+	})
+
+func import_snapshot(snapshot: Dictionary) -> void:
+	_send_json({
+		"type": "import_snapshot",
+		"snapshot": snapshot,
 	})
 
 func send_telemetry(telemetry: Dictionary) -> void:

@@ -214,6 +214,12 @@ namespace Wishsmith.Passport
             return SendJsonAsync($"{{\"type\":\"save_skill\",\"spec\":{body}}}");
         }
 
+        public Task ImportSnapshotAsync(string snapshotJson)
+        {
+            var body = string.IsNullOrWhiteSpace(snapshotJson) ? "{}" : snapshotJson;
+            return SendJsonAsync($"{{\"type\":\"import_snapshot\",\"snapshot\":{body}}}");
+        }
+
         private void OnDestroy()
         {
             _cts?.Cancel();

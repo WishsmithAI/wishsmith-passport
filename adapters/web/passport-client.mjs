@@ -109,6 +109,10 @@ export class PassportClient {
     return this._request({ type: 'rollback', backup_id });
   }
 
+  importSnapshot(snapshot) {
+    return this._request({ type: 'import_snapshot', snapshot });
+  }
+
   saveSkill(spec) {
     return this._request({ type: 'save_skill', spec });
   }

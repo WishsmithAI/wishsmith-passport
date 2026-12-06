@@ -357,6 +357,99 @@ export class PassportRuntime {
     return payload;
   }
 
+  exportSnapshot() {
+    return {
+      ok: true,
+      schema: 'wishsmith.passport_snapshot/1',
+      exported_at: new Date().toISOString(),
+      zobrist_hash: this.world.zobristHex(),
+      canonical_sha256: this.world.canonicalStateSha256(),
+      block_count: this.world.blockCount(),
+      entity_count: this.world.entities.size,
+      world: this.world.serialize(),
+    };
+  }
+
+  importSnapshot(rawSnapshot) {
+    if (!rawSnapshot || typeof rawSnapshot !== 'object') {
+      return { ok: false, code: 'SNAPSHOT_INVALID', error: 'Snapshot must be a JSON object' };
+    }
+    if (rawSnapshot.schema && rawSnapshot.schema !== 'wishsmith.passport_snapshot/1') {
+      return {
+        ok: false,
+        code: 'SNAPSHOT_SCHEMA_INVALID',
+        error: `Unsupported snapshot schema: ${rawSnapshot.schema}`,
+      };
+    }
+    const worldData = rawSnapshot.world || (Array.isArray(rawSnapshot.blocks) ? rawSnapshot : null);
+    if (!worldData || typeof worldData !== 'object') {
+      return { ok: false, code: 'SNAPSHOT_INVALID', error: 'Snapshot missing world payload' };
+    }
+
+    let candidate;
+    try {
+      candidate = VoxelWorld.deserialize(worldData);
+    } catch (err) {
+      return { ok: false, code: 'SNAPSHOT_INVALID', error: err.message };
+    }
+
+    const actualSha = candidate.canonicalStateSha256();
+    const actualZobrist = candidate.zobristHex();
+    if (rawSnapshot.canonical_sha256 && rawSnapshot.canonical_sha256 !== actualSha) {
+      return {
+        ok: false,
+        code: 'SNAPSHOT_CHECKSUM_MISMATCH',
+        expected: rawSnapshot.canonical_sha256,
+        actual: actualSha,
+        error: 'Snapshot canonical SHA-256 checksum mismatch',
+      };
+    }
+    if (rawSnapshot.zobrist_hash && rawSnapshot.zobrist_hash !== actualZobrist) {
+      return {
+        ok: false,
+        code: 'SNAPSHOT_ZOBRIST_MISMATCH',
+        expected: rawSnapshot.zobrist_hash,
+        actual: actualZobrist,
+        error: 'Snapshot Zobrist hash mismatch',
+      };
+    }
+
+    const checkWorld = new VoxelWorld({
+      plotMin: candidate.plotMin,
+      plotMax: candidate.plotMax,
+      playerPos: candidate.player?.pos || [0, 0, -4],
+    });
+    const ops = candidate
+      .getNonAirBlocks()
+      .map(([x, y, z, kind]) => ({ action: 'set_block', x, y, z, kind }));
+    const entities = [...candidate.entities.values()];
+    const guard = validateBuildPlan(checkWorld, ops, entities);
+    if (guard.verdict !== 'PASS') {
+      return {
+        ok: false,
+        code: 'DOUBT_KIT_BLOCKED',
+        error: guard.findings?.[0]?.detail || guard.findings?.[0]?.message || 'Snapshot blocked by Doubt Kit grounding guard',
+        doubt_kit: guard,
+      };
+    }
+
+    const backup = this.backups.createBackup(this.world, { reason: 'pre_import', label: 'import_snapshot' });
+    this.world = candidate;
+
+    const payload = {
+      ok: true,
+      type: 'snapshot_imported',
+      backup_id: backup.id,
+      zobrist_hash: actualZobrist,
+      canonical_sha256: actualSha,
+      block_count: candidate.blockCount(),
+      entity_count: candidate.entities.size,
+      state: this.getState(),
+    };
+    this.emit(payload);
+    return payload;
+  }
+
   async handlePrompt(promptText, { playerPos = null, lookDir = null } = {}) {
     if (playerPos || lookDir) {
       this.setPlayerState({ pos: playerPos, lookDir });

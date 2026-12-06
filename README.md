@@ -169,8 +169,8 @@ When `PASSPORT_PANTRY_CATALOG` / `PASSPORT_PANTRY_ROOT` and/or `PASSPORT_FORGE_C
 
 ## Drop-In Engine Adapters & Protocol Specs
 
-- **Developer Quickstart & Unified CLI:** [`docs/SDK_QUICKSTART.md`](./docs/SDK_QUICKSTART.md) · `node ./bin/passport.mjs <serve|mcp|init|doctor|export|rlvr|score|replay>`
-- **Formal Protocol Spec (`v1.0.0`):** [`docs/PASSPORT_PROTOCOL_V1.md`](./docs/PASSPORT_PROTOCOL_V1.md)
+- **Developer Quickstart & Unified CLI:** [`docs/SDK_QUICKSTART.md`](./docs/SDK_QUICKSTART.md) · `node ./bin/passport.mjs <serve|mcp|init|doctor|export|rlvr|score|replay|eval>`
+- **Formal Protocol Spec (`v1.0.0`):** [`docs/PASSPORT_PROTOCOL_V1.md`](./docs/PASSPORT_PROTOCOL_V1.md) · `GET /api/snapshot` + `POST /api/import-snapshot` (`wishsmith.passport_snapshot/1`, SHA-256 & DoubtKitGuard verified, `--from-snapshot` GLB/OBJ export)
 - **Web / Node / TypeScript (`src/index.mjs` + `types/index.d.ts`):** [`adapters/web/passport-client.mjs`](./adapters/web/passport-client.mjs) · `GET /api/diff` (`diffWorldStates`) · `wishsmith-passport-rlvr` Unsloth SFT/DPO/GRPO dataset compiler
 - **Godot 4.4+:** [`adapters/godot4/PassportClient.gd`](./adapters/godot4/PassportClient.gd) + [`docs/GODOT4_PROTOCOL31_BRIDGE.md`](./docs/GODOT4_PROTOCOL31_BRIDGE.md) (9-stage live Godot 4.4.1 headless WS E2E via `node ./test/e2e_godot4_ws.mjs` incl. `save_skill` -> `skill_saved` -> NL execution + live Dual-Loop Kart Racer WS E2E via `node ./test/e2e_godot4_racer_ws.mjs`, plus full snapshot/rollback/coop/hotkey parity in both native Godot 4.4.1 demos; supports transactional compound `multi_step` prompts)
 - **Unity:** [`adapters/unity/PassportClient.cs`](./adapters/unity/PassportClient.cs)

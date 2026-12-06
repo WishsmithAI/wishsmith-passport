@@ -33,6 +33,7 @@ import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { CoopCoordinator, VILLAGE_THEMES } from '../src/protocol/coop_coordinator.mjs';
 import { generateRlvrTraces } from '../scripts/generate_rlvr_traces.mjs';
 import { auditTraceFile } from '../bin/passport-replay.mjs';
+import { exportSnapshotToMesh } from '../bin/passport-export.mjs';
 import { exportWorldToObj, exportWorldToMtl, exportWorldToGlb } from '../src/core/mesh_exporter.mjs';
 import { diagnoseProject } from '../bin/passport-doctor.mjs';
 import { exportAllSkills, exportSkillToMesh, exportVillageToMesh } from '../bin/passport-export.mjs';
@@ -2131,6 +2132,172 @@ async function main() {
       for (const tok of ['animal_unicorn_baby', 'animal_dolphin', 'prop_pirate_ship', 'prop_hot_air_balloon']) {
         assert.ok(gdMain.includes(tok), `demos/godot4-voxel-sandbox/scripts/main.gd missing '${tok}'`);
       }
+    });
+
+    await run('36. Portable Snapshot v1 (SHA-256 Tamper Guard, DoubtKit, WS Sync, CLI Export & 3-Engine Parity)', async () => {
+      const snapBase = join(tempRoot, 'snap-test');
+      const srv = await startPassportServer({ port: 0, host: '127.0.0.1', baseDir: snapBase });
+      try {
+        // 1. Build grounded structure + critter and record first backup ID
+        const buildResp = await fetch(`http://127.0.0.1:${srv.port}/api/execute-skill`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ skill: 'build_cottage', params: { origin: [20, 0, 20] } }),
+        });
+        const buildData = await buildResp.json();
+        assert.equal(buildData.ok, true);
+        const firstBackupId = buildData.backup_id;
+
+        const petResp = await fetch(`http://127.0.0.1:${srv.port}/api/execute-skill`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ skill: 'spawn_pantry_asset', params: { asset_id: 'animal_panda_giant', pos: [30, 0, 22], yaw: 0 } }),
+        });
+        const petData = await petResp.json();
+        assert.equal(petData.ok, true);
+
+        const stateBefore = await (await fetch(`http://127.0.0.1:${srv.port}/api/state`)).json();
+        const expectedZobrist = stateBefore.zobrist_hash;
+        const expectedBlocks = stateBefore.blocks.length;
+        const expectedEntities = stateBefore.entities.length;
+        assert.ok(expectedBlocks > 50);
+        assert.ok(expectedEntities >= 1);
+
+        // 2. GET /api/snapshot & ?download=1 headers
+        const snapResp = await fetch(`http://127.0.0.1:${srv.port}/api/snapshot`);
+        assert.equal(snapResp.status, 200);
+        const snap = await snapResp.json();
+        assert.equal(snap.ok, true);
+        assert.equal(snap.schema, 'wishsmith.passport_snapshot/1');
+        assert.equal(snap.zobrist_hash, expectedZobrist);
+        assert.equal(snap.block_count, expectedBlocks);
+        assert.equal(snap.entity_count, expectedEntities);
+        assert.match(snap.canonical_sha256, /^[0-9a-f]{64}$/);
+
+        const dlResp = await fetch(`http://127.0.0.1:${srv.port}/api/snapshot?download=1`);
+        assert.equal(dlResp.status, 200);
+        assert.ok((dlResp.headers.get('content-disposition') || '').includes('passport_snapshot.json'));
+        assert.equal(dlResp.headers.get('x-passport-sha256'), snap.canonical_sha256);
+
+        // 3. Reject tampered SHA-256, tampered Zobrist, and floating DoubtKit snapshot
+        const tamperedSha = structuredClone(snap);
+        tamperedSha.world.blocks[0][3] = tamperedSha.world.blocks[0][3] === 1 ? 2 : 1;
+        const badShaResp = await fetch(`http://127.0.0.1:${srv.port}/api/import-snapshot`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(tamperedSha),
+        });
+        assert.equal(badShaResp.status, 400);
+        const badShaJson = await badShaResp.json();
+        assert.equal(badShaJson.ok, false);
+        assert.equal(badShaJson.code, 'SNAPSHOT_CHECKSUM_MISMATCH');
+
+        const tamperedZob = structuredClone(snap);
+        delete tamperedZob.canonical_sha256;
+        tamperedZob.zobrist_hash = '00000000deadbeef';
+        const badZobJson = await (await fetch(`http://127.0.0.1:${srv.port}/api/import-snapshot`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(tamperedZob),
+        })).json();
+        assert.equal(badZobJson.ok, false);
+        assert.equal(badZobJson.code, 'SNAPSHOT_ZOBRIST_MISMATCH');
+
+        const floatWorld = new VoxelWorld();
+        floatWorld.setBlock(18, 7, 18, 4);
+        const floatSnap = {
+          schema: 'wishsmith.passport_snapshot/1',
+          zobrist_hash: floatWorld.zobristHex(),
+          canonical_sha256: floatWorld.canonicalStateSha256(),
+          world: floatWorld.serialize(),
+        };
+        const floatJson = await (await fetch(`http://127.0.0.1:${srv.port}/api/import-snapshot`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(floatSnap),
+        })).json();
+        assert.equal(floatJson.ok, false);
+        assert.equal(floatJson.code, 'DOUBT_KIT_BLOCKED');
+
+        // 4. exportSnapshotToMesh & passport-export.mjs --from-snapshot GLB + OBJ + tamper rejection
+        const snapPath = join(snapBase, 'cottage_panda.snapshot.json');
+        const badPath = join(snapBase, 'tampered.snapshot.json');
+        const glbOut = join(snapBase, 'snapshot_world.glb');
+        const objOut = join(snapBase, 'snapshot_world.obj');
+        writeFileSync(snapPath, JSON.stringify(snap), 'utf8');
+        writeFileSync(badPath, JSON.stringify(tamperedSha), 'utf8');
+
+        const glbExport = exportSnapshotToMesh(snapPath, { format: 'glb', outPath: glbOut });
+        assert.equal(glbExport.ok, true);
+        assert.equal(glbExport.inspector?.godot4_compatible, true);
+        assert.equal(glbExport.inspector?.grounded_y0, true);
+        assert.equal(glbExport.zobrist_hash, expectedZobrist);
+        assert.equal(existsSync(glbOut), true);
+
+        const badExport = exportSnapshotToMesh(badPath, { format: 'glb' });
+        assert.equal(badExport.ok, false);
+        assert.equal(badExport.code, 'SNAPSHOT_CHECKSUM_MISMATCH');
+
+        const cliObj = spawnSync(
+          process.execPath,
+          [join(ROOT, 'bin', 'passport-export.mjs'), '--from-snapshot', snapPath, '--format', 'obj', '--out', objOut, '--json'],
+          { encoding: 'utf8', cwd: ROOT }
+        );
+        assert.equal(cliObj.status, 0, cliObj.stderr);
+        const cliObjParsed = JSON.parse(cliObj.stdout.trim());
+        assert.equal(cliObjParsed.ok, true);
+        assert.equal(cliObjParsed.format, 'obj');
+        assert.equal(existsSync(objOut), true);
+        assert.equal(existsSync(objOut.replace(/\.obj$/, '.mtl')), true);
+
+        // 5. 2-client WS importSnapshot + snapshot_imported broadcast + pre-import rollback
+        const c1 = new PassportClient(srv.wsUrl);
+        const c2 = new PassportClient(srv.wsUrl);
+        await c1.connect();
+        await c2.connect();
+        try {
+          const resetRes = await c1.rollback(firstBackupId);
+          assert.equal(resetRes.ok, true);
+          assert.equal(resetRes.zobrist_hash, '0000000000000000');
+
+          const broadcastPromise = new Promise((resolveBroadcast, rejectBroadcast) => {
+            const timer = setTimeout(() => rejectBroadcast(new Error('Timed out waiting for snapshot_imported')), 4000);
+            c2.on('snapshot_imported', (msg) => {
+              clearTimeout(timer);
+              resolveBroadcast(msg);
+            });
+          });
+
+          const impRes = await c1.importSnapshot(snap);
+          assert.equal(impRes.ok, true);
+          assert.equal(impRes.zobrist_hash, expectedZobrist);
+          assert.equal(impRes.block_count, expectedBlocks);
+
+          const evt = await broadcastPromise;
+          assert.equal(evt.zobrist_hash, expectedZobrist);
+          assert.equal(evt.block_count, expectedBlocks);
+
+          const undoImp = await c1.rollback(impRes.backup_id);
+          assert.equal(undoImp.ok, true);
+          assert.equal(undoImp.zobrist_hash, '0000000000000000');
+        } finally {
+          c1.close();
+          c2.close();
+        }
+      } finally {
+        await srv.close();
+      }
+
+      // 6. 3-engine adapter & Demo 1 UI parity check
+      const gdClient = readFileSync(join(ROOT, 'adapters', 'godot4', 'PassportClient.gd'), 'utf8');
+      assert.ok(gdClient.includes('signal snapshot_imported'));
+      assert.ok(gdClient.includes('func import_snapshot'));
+      const gdMain = readFileSync(join(ROOT, 'demos', 'godot4-voxel-sandbox', 'scripts', 'main.gd'), 'utf8');
+      assert.ok(gdMain.includes('_on_snapshot_imported'));
+      const unityCs = readFileSync(join(ROOT, 'adapters', 'unity', 'PassportClient.cs'), 'utf8');
+      assert.ok(unityCs.includes('ImportSnapshotAsync'));
+      const sbHtml = readFileSync(join(ROOT, 'demos', 'voxel-sandbox', 'index.html'), 'utf8');
+      assert.ok(sbHtml.includes('id="btn-save-snapshot"') && sbHtml.includes('id="btn-load-snapshot"'));
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
