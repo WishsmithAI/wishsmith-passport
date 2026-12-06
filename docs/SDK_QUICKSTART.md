@@ -18,6 +18,8 @@ node ./bin/passport.mjs rlvr --format all --out ./datasets
 node ./bin/passport.mjs score --self-test
 node ./bin/passport.mjs eval --mode local --out ./base.json
 node ./bin/passport.mjs eval --compare ./base.json ./cand.json --markdown
+node ./bin/passport.mjs bench
+node ./bin/passport.mjs site
 node ./bin/passport.mjs replay
 ```
 
@@ -52,8 +54,8 @@ const { glbBuffer, stats } = exportWorldToGlb(rt.world, { objectName: 'player_ma
 console.log(`GLB ready: ${stats.triangles} tris, ${stats.bytes} bytes`);
 
 // 4. Transactional 4-plot settlement + byte-identical undo
-// Themes: 'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary'
-const village = rt.coop.composeVillage({ theme: 'enchanted_sanctuary' });
+// Themes: 'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary' | 'wildwood_frontier'
+const village = rt.coop.composeVillage({ theme: 'wildwood_frontier' });
 rt.rollback(village.pre_village_backup_id);
 ```
 

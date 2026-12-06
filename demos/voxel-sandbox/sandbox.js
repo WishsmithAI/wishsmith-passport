@@ -93,6 +93,11 @@
     { name: 'build_koi_pond', kind: 'community', description: '7x7 tranquil garden koi pond with plank footbridge, axolotl & rain frog.' },
     { name: 'build_beehive_apiary', kind: 'community', description: '7x6 fenced garden apiary meadow with golden hives, bee & fox.' },
     { name: 'build_ice_igloo', kind: 'community', description: '7x7 polar igloo shelter with stepped slate dome & two arctic penguins.' },
+    { name: 'build_reef_cove', kind: 'community', description: '7x7 coastal tidal reef cove with plank jetty, octopus & penguin.' },
+    { name: 'build_woodland_lodge', kind: 'community', description: '9x7 woodland ranger lodge with stone plinth, deer & owl.' },
+    { name: 'build_owl_roost', kind: 'community', description: '5x5 elevated timber owl roost perch with owl & fox.' },
+    { name: 'build_spider_grotto', kind: 'community', description: '7x7 basalt forest spider grotto archway with spider & earthworm.' },
+    { name: 'build_compost_garden', kind: 'community', description: '7x6 fenced botany compost garden with earthworm, bee & chicken.' },
   ];
 
   const DEFAULT_PANTRY_ASSETS = [
@@ -815,6 +820,11 @@
   }
 
   const COMMUNITY_MATCHERS = [
+    [/\b(?:reef\s*cove|tidal\s*cove)\b/i, 'build_reef_cove'],
+    [/\b(?:woodland\s*lodge|ranger\s*lodge)\b/i, 'build_woodland_lodge'],
+    [/\bowl\s*(?:roost|tower)\b/i, 'build_owl_roost'],
+    [/\b(?:spider|forest)\s*grotto\b/i, 'build_spider_grotto'],
+    [/\b(?:compost|botanical)\s*garden\b/i, 'build_compost_garden'],
     [/\b(?:animal\s*)?sanctuary\b/i, 'build_animal_sanctuary'],
     [/\bdragon\s*roost\b/i, 'build_dragon_roost'],
     [/\bkoi\s*pond\b|\bgarden\s*pond\b/i, 'build_koi_pond'],
@@ -1275,6 +1285,12 @@
         { skill: 'build_koi_pond', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
         { skill: 'build_beehive_apiary', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
       ],
+      wildwood_frontier: [
+        { skill: 'build_reef_cove', origin: [6, 0, 8], yard: [2, 4, 20, 22] },
+        { skill: 'build_woodland_lodge', origin: [27, 0, 8], yard: [24, 4, 42, 22] },
+        { skill: 'build_spider_grotto', origin: [48, 0, 8], yard: [44, 4, 61, 22] },
+        { skill: 'build_compost_garden', origin: [6, 0, 28], yard: [2, 24, 20, 40] },
+      ],
     };
     const plots = THEMES[theme] || THEMES.medieval_keep;
     state.previewBox = null;
@@ -1380,8 +1396,8 @@
     btnCoopVillage.addEventListener('click', runCoopVillage);
   }
   if (btnVillageTheme) {
-    const themeOrder = ['medieval_keep', 'harbor_town', 'cozy_meadow', 'enchanted_sanctuary'];
-    const labels = { medieval_keep: 'Medieval', harbor_town: 'Harbor', cozy_meadow: 'Meadow', enchanted_sanctuary: 'Sanctuary' };
+    const themeOrder = ['medieval_keep', 'harbor_town', 'cozy_meadow', 'enchanted_sanctuary', 'wildwood_frontier'];
+    const labels = { medieval_keep: 'Medieval', harbor_town: 'Harbor', cozy_meadow: 'Meadow', enchanted_sanctuary: 'Sanctuary', wildwood_frontier: 'Wildwood' };
     let tIdx = 0;
     btnVillageTheme.addEventListener('click', () => {
       const theme = themeOrder[tIdx];

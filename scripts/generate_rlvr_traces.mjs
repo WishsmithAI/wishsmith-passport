@@ -3,7 +3,7 @@
  * RLVR Trajectory Factory (wishsmith.passport_trace/1)
  * Generates a balanced, deterministic trace corpus for Session 2's Wishsmith-GameCoder
  * SFT/DPO/GRPO pipeline & Mistake Museum across:
- *   - 40 Voyager spatial skills, 4 settlement themes, directional cues & standalone asset spawns + rollbacks
+ *   - 45 Voyager spatial skills, 5 settlement themes, directional cues & standalone asset spawns + rollbacks
  *   - Hard-negative world_builder BLOCK traces covering all Doubt Kit guard rules
  *   - Dual-loop & turn-based tactical trajectories across all 20 Arcade genres
  */
@@ -62,8 +62,13 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       'Build an animal sanctuary 10 blocks ahead',
       'Build a dragon roost 10 blocks ahead',
       'Build a koi pond 10 blocks ahead',
-      'Build a beehive apiary 10 blocks ahead',
+      'Build a beehive apiary 10 blocks north',
       'Build an ice igloo 10 blocks ahead',
+      'Build a reef cove 10 blocks ahead',
+      'Build a woodland lodge 10 blocks ahead',
+      'Build an owl roost 10 blocks ahead',
+      'Build a spider grotto 10 blocks ahead',
+      'Build a compost garden 10 blocks ahead',
       'Build a koi pond 10 blocks east',
       'Build a dragon roost 10 blocks west',
       'Build a beehive apiary 10 blocks north',
@@ -134,6 +139,11 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
       ['build_koi_pond', { origin: [14, 0, 18] }],
       ['build_beehive_apiary', { origin: [14, 0, 18] }],
       ['build_ice_igloo', { origin: [14, 0, 18] }],
+      ['build_reef_cove', { origin: [14, 0, 18] }],
+      ['build_woodland_lodge', { origin: [14, 0, 18] }],
+      ['build_owl_roost', { origin: [14, 0, 18] }],
+      ['build_spider_grotto', { origin: [14, 0, 18] }],
+      ['build_compost_garden', { origin: [14, 0, 18] }],
     ];
 
     for (const [skill, params] of directSkills) {
@@ -170,8 +180,8 @@ export async function generateRlvrTraces(outFile = join(ROOT, 'traces', 'passpor
     rt.executeSkill('build_cottage', { origin: [10, 0, 10] }, { userPrompt: 'critic-repaired cottage safe distance from player', modelId: 'voyager-critic/repaired-2' });
     rt.rollback('latest');
 
-    // Curated 4-building transactional settlement compositions across all 4 themes
-    for (const theme of ['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary']) {
+    // Curated 4-building transactional settlement compositions across all 5 themes
+    for (const theme of ['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary', 'wildwood_frontier']) {
       rt.world = new rt.world.constructor();
       const vRes = rt.coop.composeVillage({ theme });
       if (vRes.ok && vRes.pre_village_backup_id) {

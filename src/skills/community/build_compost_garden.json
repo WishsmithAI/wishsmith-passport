@@ -1,0 +1,19 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_compost_garden",
+  "description": "7x6 fenced botany compost garden with plank footpath, glass cold-frame, lanterns, earthworm, bee, and chicken.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "fence_pasture", "args": { "offset": [0, 0, 0], "w": 7, "d": 6, "gate_side": "south" } },
+    { "box": { "offset": [3, 0, 2], "size": [1, 1, 4], "kind": 9 } },
+    { "box": { "offset": [1, 1, 1], "size": [2, 1, 2], "kind": 2 } },
+    { "box": { "offset": [4, 1, 1], "size": [2, 1, 2], "kind": 5 } },
+    { "box": { "offset": [1, 2, 5], "size": [1, 1, 1], "kind": 11 } },
+    { "box": { "offset": [4, 2, 5], "size": [1, 1, 1], "kind": 11 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_earthworm", "offset": [1, 1, 4], "yaw": 0.4 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_bee", "offset": [5, 1, 4], "yaw": -0.2 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_chicken", "offset": [3, 1, 4], "yaw": 0.0 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

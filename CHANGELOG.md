@@ -1,5 +1,14 @@
 # Changelog
 
+## `v2.8.0` — 45/45 Voyager Skills (All 17 Forge Animals Paired!), `wildwood_frontier` 5th Theme, Live Godot 4.4.1 Racer WS E2E & CLI `bench`/`site`
+- **45/45 Verified Voyager Spatial Skills (`src/skills/community/`, `demos/voxel-sandbox/`):**
+  - Added 5 grounded Forge-animal habitat skills (`build_reef_cove` with octopus & penguin, `build_woodland_lodge` with deer & owl, `build_owl_roost` with owl & fox, `build_spider_grotto` with spider & earthworm, and `build_compost_garden` with earthworm, bee & chicken -> **`45/45` skills `100/100` DoubtKitGuard PASS** and uncompressed Godot 4 `.glb` verified).
+  - Updated `demos/voxel-sandbox/offline_skills.js` (`38` community skills, `73,339` bytes), `DEFAULT_SKILLS`, `COMMUNITY_MATCHERS`, and `scripts/generate_rlvr_traces.mjs` (`278` canonical traces -> `257` ChatML SFT, `21` DPO, `230` GRPO).
+- **5th Settlement Theme `wildwood_frontier` (`src/protocol/coop_coordinator.mjs`, `src/brain/brain_adapter.mjs`, `types/index.d.ts`, Demo 1):**
+  - Added `wildwood_frontier` (`build_reef_cove`, `build_woodland_lodge`, `build_spider_grotto`, `build_compost_garden`) across coordinator, NL prompts (`"Compose a wildwood frontier village"`), TypeScript definitions, and Demo 1 theme cycle (`5/5` village themes `.glb` certified).
+- **Live Headless Godot 4.4.1 Dual-Loop Racer WS E2E & CLI Umbrella Expansion (`test/e2e_godot4_racer_ws.mjs`, `bin/passport.mjs`, `test/run_tests.mjs` Suite 31):**
+  - Added `test/e2e_godot4_racer_ws.mjs` instantiating the real `demos/godot4-kart-racer/scripts/main.gd` + `PassportClient.gd` over live WebSockets (`0.09 ms` reflex tick, `ws_connected: true`, `strategy_updates: 4`, `apex_hug`), wired `bench` and `site` into `bin/passport.mjs`, and expanded `test/run_tests.mjs` to **`31/31` suites PASS** (`278 -> 278` zero trace leak).
+
 ## `v2.7.0` — Richer 6-Tool Scoped MCP (`dry_run`, Pantry Filters, `diff_from`), Cross-Engine Adapter & Unity Telemetry Fix, XSS-Safe RLVR Explorer
 - **6-Tool Scoped MCP Upgrades (`bin/passport-mcp.mjs`, strict `6`-tool budget, `<= 24 KB`):**
   - Added optional `diff_from` (`"empty"`, `"latest"`, or backup ID) to `passport_world_state` attaching compact `diffWorldStates()` deltas without sample bloat.

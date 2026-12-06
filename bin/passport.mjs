@@ -27,6 +27,8 @@ const SUBCOMMANDS = {
   export: join(__dirname, 'passport-export.mjs'),
   rlvr: join(__dirname, 'passport-rlvr-export.mjs'),
   eval: join(__dirname, 'passport-eval.mjs'),
+  bench: join(ROOT, 'scripts', 'bench_passport.mjs'),
+  site: join(ROOT, 'scripts', 'build_site.mjs'),
 };
 
 function printHelp() {
@@ -44,6 +46,8 @@ Commands:
   rlvr     (--format all | --verify-all) Compile Unsloth SFT/DPO/GRPO datasets
   eval     [--mode local|ollama]        Run 50-task RLVR model eval & --compare
   replay   [--in traces.jsonl]          Audit & deterministically replay RLVR traces
+  bench                                 Run Layer 1-3 latency benchmark suite
+  site                                  Build zero-CDN GitHub Pages showcase in site/
   score    [--self-test | --in file]    Run deterministic GRPO verifiable reward oracle
   --version                             Print CLI version
   --help                                Show this help message`);

@@ -1,6 +1,6 @@
 {
   "name": "wishsmith-passport",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Universal wishsmith.passport/1 runtime: Voyager executable spatial skill library with atomic SHA-256 backup/rollback and 60 Hz real-time AI co-play.",
   "type": "module",
   "main": "./src/index.mjs",
@@ -37,6 +37,7 @@
     "e2e:coop": "node ./test/e2e_coop_village_cdp.mjs",
     "e2e:explorer": "node ./test/e2e_explorer_cdp.mjs",
     "e2e:godot4-ws": "node ./test/e2e_godot4_ws.mjs",
+    "e2e:godot4-racer-ws": "node ./test/e2e_godot4_racer_ws.mjs",
     "gen:offline-skills": "node ./scripts/generate_offline_skills.mjs",
     "gen:traces": "node ./scripts/generate_rlvr_traces.mjs",
     "audit:traces": "node ./bin/passport-replay.mjs",

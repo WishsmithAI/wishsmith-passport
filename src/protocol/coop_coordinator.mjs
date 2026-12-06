@@ -31,6 +31,12 @@ export const VILLAGE_THEMES = {
     { agent_id: 'pond_gardener', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_koi_pond', params: { origin: [48, 0, 8] } },
     { agent_id: 'apiary_keeper', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_beehive_apiary', params: { origin: [6, 0, 28] } },
   ],
+  wildwood_frontier: [
+    { agent_id: 'reef_keeper', yard_bounds: { min: [2, 4], max: [20, 22] }, skill: 'build_reef_cove', params: { origin: [6, 0, 8] } },
+    { agent_id: 'forest_ranger', yard_bounds: { min: [24, 4], max: [42, 22] }, skill: 'build_woodland_lodge', params: { origin: [27, 0, 8] } },
+    { agent_id: 'grotto_warden', yard_bounds: { min: [44, 4], max: [61, 22] }, skill: 'build_spider_grotto', params: { origin: [48, 0, 8] } },
+    { agent_id: 'garden_botanist', yard_bounds: { min: [2, 24], max: [20, 40] }, skill: 'build_compost_garden', params: { origin: [6, 0, 28] } },
+  ],
 };
 
 export class CoopCoordinator {

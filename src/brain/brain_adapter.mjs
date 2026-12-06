@@ -50,7 +50,7 @@ function parseFirstProp(text) {
 }
 
 const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);
-const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary']);
+const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary', 'wildwood_frontier']);
 const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
 const VALID_DRIFT_STYLES = new Set(['early', 'late', 'smooth', 'tight']);
 
@@ -219,13 +219,18 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
   }
 
   // Multi-building settlement / themed village composition cues
-  if (/\b(?:compose|build|create|make)\b.*\b(?:village|settlement|town)\b/i.test(low) || /\b(?:cozy\s*meadow|medieval\s*keep\s*village|harbor\s*town|enchanted\s*sanctuary(?:\s*village)?)\b/i.test(low)) {
+  if (
+    /\b(?:compose|build|create|make)\b.*\b(?:village|settlement|town)\b/i.test(low) ||
+    /\b(?:cozy\s*meadow|medieval\s*keep\s*village|harbor\s*town|enchanted\s*sanctuary(?:\s*village)?|wildwood\s*frontier(?:\s*village)?)\b/i.test(low)
+  ) {
     const theme = /\b(medieval|keep|fortress|castle|dungeon|wizard)\b/i.test(low)
       ? 'medieval_keep'
       : /\b(harbor|port|coastal|dock|boat|lighthouse)\b/i.test(low)
       ? 'harbor_town'
       : /\b(sanctuary|enchanted|wildlife|creature|critter)\b/i.test(low)
       ? 'enchanted_sanctuary'
+      : /\b(wildwood|frontier|woodland|grotto|reef)\b/i.test(low)
+      ? 'wildwood_frontier'
       : 'cozy_meadow';
     return {
       action: 'compose_village',
@@ -234,8 +239,13 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
     };
   }
 
-  // Community skill requests (40 total Voyager skills)
+  // Community skill requests (45 total Voyager skills)
   for (const [rx, skill] of [
+    [/\b(?:reef\s*cove|tidal\s*cove)\b/i, 'build_reef_cove'],
+    [/\b(?:woodland\s*lodge|ranger\s*lodge)\b/i, 'build_woodland_lodge'],
+    [/\bowl\s*(?:roost|tower)\b/i, 'build_owl_roost'],
+    [/\b(?:spider|forest)\s*grotto\b/i, 'build_spider_grotto'],
+    [/\b(?:compost|botanical)\s*garden\b/i, 'build_compost_garden'],
     [/\b(?:animal\s*)?sanctuary\b/i, 'build_animal_sanctuary'],
     [/\bdragon\s*roost\b/i, 'build_dragon_roost'],
     [/\bkoi\s*pond\b|\bgarden\s*pond\b/i, 'build_koi_pond'],

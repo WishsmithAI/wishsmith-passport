@@ -303,6 +303,11 @@ async function main() {
         'build_koi_pond',
         'build_beehive_apiary',
         'build_ice_igloo',
+        'build_reef_cove',
+        'build_woodland_lodge',
+        'build_owl_roost',
+        'build_spider_grotto',
+        'build_compost_garden',
       ];
       for (const skillName of communitySkills) {
         const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
@@ -1219,8 +1224,8 @@ async function main() {
       assert.equal(infoRun.status, 0, `passport info failed: ${infoRun.stderr}`);
       const info = JSON.parse(infoRun.stdout);
       assert.equal(info.ok, true);
-      assert.equal(info.skills_count, 40);
-      assert.equal(info.village_themes_count, 4);
+      assert.ok(info.skills_count >= 45, `Expected >=45 skills, got ${info.skills_count}`);
+      assert.ok(info.village_themes_count >= 5, `Expected >=5 themes, got ${info.village_themes_count}`);
       assert.equal(info.mcp_tools, 6);
 
       // 3. Godot 4 & Unity adapter parity + exact byte-sync across demos
@@ -1692,6 +1697,63 @@ async function main() {
       for (const token of ['btn-download-filtered', 'btn-copy-trace', 'getFilteredJsonl']) {
         assert.ok(buildSiteSrc.includes(token), `Missing '${token}' in scripts/build_site.mjs`);
       }
+    });
+
+    await run('45/45 Voyager Skills, wildwood_frontier 5th Theme, & Umbrella CLI bench/site', async () => {
+      const reg = new SkillRegistry({ resolver: new PantryResolver() });
+      const skills = reg.listSkills();
+      assert.equal(skills.length, 45, `Expected 45 total skills, got ${skills.length}`);
+
+      const newSkills = [
+        ['build_reef_cove', 'Build a reef cove 10 blocks ahead'],
+        ['build_woodland_lodge', 'Build a woodland lodge 10 blocks ahead'],
+        ['build_owl_roost', 'Build an owl roost 10 blocks ahead'],
+        ['build_spider_grotto', 'Build a spider grotto 10 blocks ahead'],
+        ['build_compost_garden', 'Build a compost garden 10 blocks ahead'],
+      ];
+      for (const [skillName, prompt] of newSkills) {
+        const world = new VoxelWorld();
+        const compiled = reg.executeSkill(skillName, { origin: [14, 0, 14] });
+        const guard = validateBuildPlan(world, compiled.blocks || [], compiled.entities || []);
+        assert.equal(guard.verdict, 'PASS', `${skillName} failed DoubtKitGuard: ${JSON.stringify(guard.findings)}`);
+        assert.equal(guard.score, 100);
+        const exported = exportSkillToMesh(skillName, { format: 'glb', keepBuffer: true, registry: reg });
+        assert.equal(exported.ok, true, `${skillName} GLB export failed`);
+        assert.equal(exported.inspector.godot4_compatible, true);
+        assert.equal(exported.inspector.grounded_y0, true);
+        const intent = planSpatialIntentLocal(prompt, { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] });
+        assert.equal(intent.skill, skillName, `NL prompt '${prompt}' did not route to ${skillName}`);
+      }
+
+      // 5th settlement theme: wildwood_frontier
+      const nlWild = planSpatialIntentLocal('Compose a wildwood frontier village');
+      assert.deepEqual(nlWild, { action: 'compose_village', theme: 'wildwood_frontier', model_id: 'local/spatial-planner-v0.3' });
+
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'rt_wildwood'), brainMode: 'local' });
+      const vRes = rt.coop.composeVillage({ theme: 'wildwood_frontier' });
+      assert.equal(vRes.ok, true, `wildwood_frontier compose failed: ${JSON.stringify(vRes)}`);
+      assert.equal(vRes.plots_built, 4);
+      assert.ok(vRes.total_blocks > 350, `Expected >350 wildwood blocks, got ${vRes.total_blocks}`);
+      const vGlb = exportWorldToGlb(rt.world, { objectName: 'village_wildwood_frontier' });
+      const vCheck = inspectGlbBuffer(vGlb.glbBuffer);
+      assert.equal(vCheck.ok, true);
+      assert.equal(vCheck.godot4_compatible, true);
+      const rb = rt.rollback(vRes.pre_village_backup_id);
+      assert.equal(rb.ok, true);
+      assert.equal(rt.world.zobristHex(), '0000000000000000');
+
+      // Umbrella CLI info + help (bench & site)
+      const infoRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), 'info'], { encoding: 'utf8' });
+      assert.equal(infoRun.status, 0);
+      const info = JSON.parse(infoRun.stdout);
+      assert.equal(info.skills_count, 45);
+      assert.equal(info.village_themes_count, 5);
+      assert.ok(info.village_themes.includes('wildwood_frontier'));
+
+      const helpRun = spawnSync(process.execPath, [join(ROOT, 'bin', 'passport.mjs'), '--help'], { encoding: 'utf8' });
+      assert.equal(helpRun.status, 0);
+      assert.ok(helpRun.stdout.includes('bench'));
+      assert.ok(helpRun.stdout.includes('site'));
     });
 
     console.log(`\nAll ${passed} unit & integration test suites passed.`);

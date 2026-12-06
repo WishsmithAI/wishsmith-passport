@@ -1,0 +1,22 @@
+{
+  "schema": "wishsmith.passport_skill/1",
+  "name": "build_owl_roost",
+  "description": "5x5 elevated timber owl watch-perch on garden turf with cedar peak roof, lantern, owl, and fox.",
+  "defaults": { "origin": [14, 0, 18] },
+  "steps": [
+    { "primitive": "lay_foundation", "args": { "offset": [0, 0, 0], "w": 5, "d": 5, "mat": "garden_turf" } },
+    { "box": { "offset": [1, 0, 1], "size": [3, 1, 3], "kind": 1 } },
+    { "box": { "offset": [1, 1, 1], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [3, 1, 1], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [1, 1, 3], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [3, 1, 3], "size": [1, 4, 1], "kind": 3 } },
+    { "box": { "offset": [1, 5, 1], "size": [3, 1, 3], "kind": 9 } },
+    { "box": { "offset": [1, 6, 1], "size": [3, 1, 3], "kind": 4 } },
+    { "box": { "offset": [2, 7, 2], "size": [1, 1, 1], "kind": 4 } },
+    { "box": { "offset": [2, 1, 0], "size": [1, 1, 1], "kind": 11 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_owl", "offset": [0, 1, 4], "yaw": 0.5 } },
+    { "primitive": "spawn_pantry_asset", "args": { "asset_id": "animal_fox", "offset": [4, 1, 4], "yaw": -0.5 } }
+  ],
+  "doubt_kit_verified": true,
+  "doubt_kit_score": 100
+}

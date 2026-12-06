@@ -244,7 +244,10 @@ export interface VillagePlotSpec {
   skill: string;
   params: Record<string, unknown>;
 }
-export declare const VILLAGE_THEMES: Record<'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary', VillagePlotSpec[]>;
+export declare const VILLAGE_THEMES: Record<
+  'cozy_meadow' | 'medieval_keep' | 'harbor_town' | 'enchanted_sanctuary' | 'wildwood_frontier',
+  VillagePlotSpec[]
+>;
 
 export interface SkillCompileResult {
   skill?: string;
