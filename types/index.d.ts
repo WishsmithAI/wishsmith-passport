@@ -177,7 +177,7 @@ export declare function validateBuildPlan(
   orderedAddOps: VoxelOp[];
 };
 
-export declare const BUILTIN_PANTRY_ASSETS: Record<string, Record<string, unknown>>;
+export declare const BUILTIN_PANTRY_ASSETS: Array<Record<string, unknown>>;
 export declare function splitCatalogPaths(input?: string | string[] | null): string[];
 export declare class PantryResolver {
   constructor(opts?: { catalogPath?: string | string[] | null; extraCatalogs?: string | string[] | null; customAssets?: Record<string, Record<string, unknown>> });

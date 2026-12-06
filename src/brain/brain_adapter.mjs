@@ -34,6 +34,21 @@ const ANIMAL_PATTERNS = [
   { rx: /\b(?:(\d+|a|an|one|two|three|four)\s+)?spiders?\b/i, id: 'animal_spider' },
 ];
 
+const PROP_PATTERNS = [
+  { rx: /\blanterns?\b/i, id: 'prop_lantern' },
+  { rx: /\boak\s*trees?\b|\btrees?\b/i, id: 'prop_oak_tree' },
+  { rx: /\bgolf\s*windmills?\b/i, id: 'prop_golf_windmill' },
+  { rx: /\bcozy\s*mansions?\b/i, id: 'prop_cozy_mansion' },
+  { rx: /\bkart\s*racers?\b|\bkarts?\b/i, id: 'vehicle_kart_racer' },
+];
+
+function parseFirstProp(text) {
+  for (const pat of PROP_PATTERNS) {
+    if (pat.rx.test(text)) return pat.id;
+  }
+  return null;
+}
+
 const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);
 const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary']);
 const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
@@ -269,6 +284,35 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
         skill,
         params: { origin: [tx, 0, tz] },
         model_id: 'local/spatial-planner-v0.2',
+      };
+    }
+  }
+
+  // Standalone Pantry / Forge asset spawning ("spawn a red panda 6 blocks east", "drop an oak tree 6 blocks west")
+  if (
+    /\b(spawn|place|summon|drop|put)\b/i.test(low) &&
+    !/\b(mansion|house|home|villa|cabin|building|story|stories|porch|yard|fence|fenced|pasture|paddock)\b/i.test(low)
+  ) {
+    const matchedAssetId = parseAnimalList(low)[0] || parseFirstProp(low);
+    if (matchedAssetId) {
+      const distMatch = /(\d+)\s*(?:blocks?|meters?|m)\b/i.exec(low);
+      const dist = distMatch ? Math.max(3, Math.min(20, Number.parseInt(distMatch[1], 10))) : 5;
+      const dir = resolveSpatialDirection(low, lookDir);
+      let sx = Math.max(2, Math.min(61, Math.round(playerPos[0] + dir[0] * dist)));
+      let sz = Math.max(2, Math.min(61, Math.round(playerPos[2] + dir[2] * dist)));
+      const inPlayerCol = Math.abs(sx - playerPos[0]) <= 2 && Math.abs(sz - playerPos[2]) <= 2;
+      const onSpawnPad = Math.hypot(sx - 32, sz - 44) <= 2.5;
+      if (inPlayerCol || onSpawnPad) {
+        sz = Math.max(2, Math.round(playerPos[2] - 6));
+        if (Math.hypot(sx - 32, sz - 44) <= 2.5) {
+          sx = Math.min(61, sx + 4);
+        }
+      }
+      return {
+        action: 'execute_skill',
+        skill: 'spawn_pantry_asset',
+        params: { asset_id: matchedAssetId, pos: [sx, 0, sz], yaw: 0 },
+        model_id: 'local/spatial-planner-v0.3',
       };
     }
   }

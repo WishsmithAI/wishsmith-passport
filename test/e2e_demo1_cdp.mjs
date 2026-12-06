@@ -239,7 +239,47 @@ async function main() {
     assert.equal(stUndo2.entityCount, 0);
     await capturePng(join(imgDir, 'demo1_04_rollback.png'));
 
-    // Stage 5: Record one hard-negative BLOCK trace for Session 2 RLVR dataset
+    // Stage 5: Live Pantry & Forge Quick-Spawner UI -> search red_panda -> click to spawn -> Undo clean
+    await evalJs(`(() => {
+      document.getElementById('btn-skills').click();
+      document.getElementById('tab-pantry').click();
+      const pf = document.getElementById('pantry-filter');
+      pf.value = 'red_panda';
+      pf.dispatchEvent(new Event('input', { bubbles: true }));
+      return document.getElementById('pane-pantry').style.display;
+    })()`);
+    for (let i = 0; i < 30; i++) {
+      const hasPanda = await evalJs(`(document.querySelector('#pantry-list .skill-row')?.textContent || '').includes('animal_red_panda')`);
+      if (hasPanda) break;
+      await sleep(100);
+    }
+    const clickedPanda = await evalJs(`(() => {
+      const rows = [...document.querySelectorAll('#pantry-list .skill-row')];
+      const row = rows.find((r) => r.textContent.includes('animal_red_panda'));
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`);
+    assert.equal(clickedPanda, true, 'Expected clickable animal_red_panda card in Pantry Quick-Spawner');
+    let stSpawned = null;
+    for (let i = 0; i < 40; i++) {
+      const st = await evalJs('window.__PASSPORT_SANDBOX__.getState()');
+      if (st && st.entityCount === 1 && !st.building) {
+        stSpawned = st;
+        break;
+      }
+      await sleep(100);
+    }
+    assert.ok(stSpawned && stSpawned.entities?.[0]?.asset_id === 'animal_red_panda', `Expected animal_red_panda spawned, got ${JSON.stringify(stSpawned?.entities)}`);
+    assert.equal(stSpawned.entities[0].pos[1], 0);
+    await evalJs(`document.getElementById('btn-undo').click()`);
+    await sleep(300);
+    const stAfterSpawnUndo = await waitIdle();
+    assert.equal(stAfterSpawnUndo.entityCount, 0);
+    assert.equal(stAfterSpawnUndo.zobrist, initialZobrist);
+    await evalJs(`document.getElementById('btn-skills').click()`);
+
+    // Stage 6: Record one hard-negative BLOCK trace for Session 2 RLVR dataset
     const blocked = srv.runtime.executeRawOps(
       [
         { x: 18, y: 7, z: 18, kind: 4 },

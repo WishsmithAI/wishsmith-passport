@@ -1393,6 +1393,87 @@ async function main() {
       }
     });
 
+    await run('28. .d.ts Export Parity Gate, Standalone Asset Spawn Planning, & Godot 4 Parity', async () => {
+      // 1. Bidirectional parity between src/index.mjs exports and types/index.d.ts declarations
+      const sdk = await import('../src/index.mjs');
+      const dtsText = readFileSync(join(ROOT, 'types', 'index.d.ts'), 'utf8');
+      const declared = new Set();
+      for (const m of dtsText.matchAll(/^export\s+declare\s+(?:const|let|var|function|class)\s+([A-Za-z0-9_]+)/gm)) {
+        declared.add(m[1]);
+      }
+      const runtimeExports = Object.keys(sdk).sort();
+      const missingInDts = runtimeExports.filter((name) => !declared.has(name));
+      const extraInDts = [...declared].filter((name) => !(name in sdk));
+      assert.deepEqual(missingInDts, [], `Missing exports in types/index.d.ts: ${missingInDts.join(', ')}`);
+      assert.deepEqual(extraInDts, [], `Extra stale exports in types/index.d.ts: ${extraInDts.join(', ')}`);
+      assert.equal(Array.isArray(sdk.BUILTIN_PANTRY_ASSETS), true);
+
+      // 2. Standalone natural-language spawn_pantry_asset planning & execution + patch regression guard
+      const ctx = { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] };
+      const pandaPlan = planSpatialIntentLocal('spawn a red panda 6 blocks east', ctx);
+      assert.equal(pandaPlan.action, 'execute_skill');
+      assert.equal(pandaPlan.skill, 'spawn_pantry_asset');
+      assert.equal(pandaPlan.params.asset_id, 'animal_red_panda');
+      assert.ok(pandaPlan.params.pos[0] > 32, `Expected east X > 32, got ${pandaPlan.params.pos[0]}`);
+      assert.equal(pandaPlan.params.pos[1], 0);
+
+      const capyPlan = planSpatialIntentLocal('place a capybara 5 blocks north', ctx);
+      assert.equal(capyPlan.skill, 'spawn_pantry_asset');
+      assert.equal(capyPlan.params.asset_id, 'animal_capybara');
+      assert.ok(capyPlan.params.pos[2] < 44);
+
+      const treePlan = planSpatialIntentLocal('drop an oak tree 6 blocks west', ctx);
+      assert.equal(treePlan.skill, 'spawn_pantry_asset');
+      assert.equal(treePlan.params.asset_id, 'prop_oak_tree');
+      assert.ok(treePlan.params.pos[0] < 32);
+
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'spawn_plan_rt') });
+      const builtSpawn = await rt.handlePrompt('spawn a red panda 6 blocks east', {
+        playerPos: [32, 0, 44],
+        lookDir: [0, 0, -1],
+      });
+      assert.equal(builtSpawn.ok, true);
+      assert.equal(builtSpawn.skill, 'spawn_pantry_asset');
+      assert.equal(builtSpawn.entities_spawned, 1);
+      assert.equal(builtSpawn.doubt_kit_verdict, 'PASS');
+      assert.ok(builtSpawn.backup_id);
+      const rolled = rt.rollback('latest');
+      assert.equal(rolled.ok, true);
+      assert.equal(rolled.zobrist_hash, '0000000000000000');
+      assert.equal(rolled.entity_count, 0);
+
+      // Existing mansion + follow-up edit must NOT be shadowed by standalone asset spawner
+      const mansionRes = await rt.handlePrompt('Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard', {
+        playerPos: [32, 0, 44],
+        lookDir: [0, 0, -1],
+      });
+      assert.equal(mansionRes.ok, true);
+      const followCtx = {
+        player_pos: [32, 0, 44],
+        look_dir: [0, 0, -1],
+        blueprints: mansionRes.state.blueprints,
+      };
+      const patchPlan = planSpatialIntentLocal('Make the roof taller and add a rain frog by the porch', followCtx);
+      assert.equal(patchPlan.action, 'patch_blueprint');
+
+      // 3. Godot 4.4.1 demo signal/snapshot parity + adapter byte-sync check
+      const gdMain = readFileSync(join(ROOT, 'demos', 'godot4-voxel-sandbox', 'scripts', 'main.gd'), 'utf8');
+      for (const sig of ['rollback_requested', 'state_received', 'coop_result_received', 'guard_blocked', 'build_completed', 'PASSPORT_WS_URL', '_apply_full_snapshot']) {
+        assert.ok(gdMain.includes(sig), `Expected ${sig} in demos/godot4-voxel-sandbox/scripts/main.gd`);
+      }
+      const canonicalAdapter = readFileSync(join(ROOT, 'adapters', 'godot4', 'PassportClient.gd'), 'utf8');
+      assert.equal(
+        readFileSync(join(ROOT, 'demos', 'godot4-voxel-sandbox', 'scripts', 'PassportClient.gd'), 'utf8'),
+        canonicalAdapter,
+        'Voxel demo PassportClient.gd must match adapters/godot4/PassportClient.gd'
+      );
+      assert.equal(
+        readFileSync(join(ROOT, 'demos', 'godot4-kart-racer', 'scripts', 'PassportClient.gd'), 'utf8'),
+        canonicalAdapter,
+        'Kart demo PassportClient.gd must match adapters/godot4/PassportClient.gd'
+      );
+    });
+
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

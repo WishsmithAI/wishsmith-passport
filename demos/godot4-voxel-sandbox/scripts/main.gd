@@ -19,6 +19,24 @@ const MAT_COLORS := {
 	12: Color("#525e66"), # slate_roof
 }
 
+const CRITTER_PALETTE := {
+	"animal_cow": { "color": Color("#f5f3ef"), "dims": Vector3(0.75, 0.75, 1.1) },
+	"animal_koala": { "color": Color("#9ca3af"), "dims": Vector3(0.45, 0.55, 0.45) },
+	"animal_rain_frog": { "color": Color("#84cc16"), "dims": Vector3(0.38, 0.30, 0.38) },
+	"animal_red_panda": { "color": Color("#e05a2b"), "dims": Vector3(0.46, 0.54, 0.72) },
+	"animal_axolotl": { "color": Color("#f472b6"), "dims": Vector3(0.36, 0.28, 0.56) },
+	"animal_dragon_baby": { "color": Color("#f97316"), "dims": Vector3(0.60, 0.75, 0.65) },
+	"animal_penguin": { "color": Color("#1e293b"), "dims": Vector3(0.40, 0.68, 0.40) },
+	"animal_capybara": { "color": Color("#a16207"), "dims": Vector3(0.55, 0.58, 0.85) },
+	"animal_fox": { "color": Color("#ea580c"), "dims": Vector3(0.42, 0.58, 0.72) },
+	"animal_bee": { "color": Color("#facc15"), "dims": Vector3(0.30, 0.28, 0.28) },
+	"animal_owl": { "color": Color("#78350f"), "dims": Vector3(0.38, 0.52, 0.38) },
+	"animal_sheep": { "color": Color("#f8fafc"), "dims": Vector3(0.62, 0.72, 0.86) },
+	"animal_chicken": { "color": Color("#fef08a"), "dims": Vector3(0.34, 0.42, 0.44) },
+	"prop_lantern": { "color": Color("#fde047"), "dims": Vector3(0.35, 0.55, 0.35) },
+	"prop_oak_tree": { "color": Color("#166534"), "dims": Vector3(1.10, 2.20, 1.10) },
+}
+
 var player: CharacterBody3D
 var cam: Camera3D
 var agent_avatar: Node3D
@@ -29,6 +47,8 @@ var hud_bottom: Label
 var passport_client: PassportClient
 var voxel_nodes: Dictionary = {}
 var _materials: Dictionary = {}
+var last_zobrist: String = "showcase"
+var status_banner: String = "Offline Showcase (press C to connect)"
 
 func _ready() -> void:
 	_setup_env()
@@ -264,9 +284,60 @@ func _spawn_critter(asset_id: String, pos: Vector3, col: Color, dims: Vector3) -
 func _setup_passport() -> void:
 	passport_client = PassportClient.new()
 	passport_client.auto_connect = false
+	passport_client.passport_connected.connect(_on_connected)
+	passport_client.passport_disconnected.connect(_on_disconnected)
 	passport_client.block_batch_received.connect(_on_block_batch)
 	passport_client.entity_spawned.connect(_on_entity_spawned)
+	passport_client.build_completed.connect(_on_build_completed)
+	passport_client.rollback_requested.connect(_on_rollback)
+	passport_client.coop_result_received.connect(_on_coop_result)
+	passport_client.guard_blocked.connect(_on_guard_blocked)
+	passport_client.state_received.connect(_on_state_received)
 	add_child(passport_client)
+	var env_ws := OS.get_environment("PASSPORT_WS_URL")
+	if env_ws != "":
+		passport_client.ws_url = env_ws
+		passport_client.auto_reconnect = true
+		status_banner = "Connecting..."
+		passport_client.connect_passport(env_ws)
+
+func _clear_world() -> void:
+	for k in voxel_nodes.keys():
+		var n: Node = voxel_nodes[k]
+		if is_instance_valid(n):
+			n.queue_free()
+	voxel_nodes.clear()
+	for child in entity_root.get_children():
+		child.queue_free()
+
+func _apply_full_snapshot(snap: Dictionary) -> void:
+	_clear_world()
+	var blks: Variant = snap.get("blocks", [])
+	if typeof(blks) == TYPE_ARRAY:
+		for b in blks:
+			if typeof(b) == TYPE_ARRAY and b.size() >= 4:
+				_set_voxel(int(b[0]), int(b[1]), int(b[2]), int(b[3]))
+	var ents: Variant = snap.get("entities", [])
+	if typeof(ents) == TYPE_ARRAY:
+		for ent in ents:
+			if typeof(ent) == TYPE_DICTIONARY:
+				_on_entity_spawned(ent)
+	var z := str(snap.get("zobrist_hash", ""))
+	if z != "":
+		last_zobrist = z
+	_update_hud()
+
+func _on_connected(server_info: Dictionary) -> void:
+	status_banner = "Connected (wishsmith.passport/1)"
+	var st: Variant = server_info.get("state", {})
+	if typeof(st) == TYPE_DICTIONARY and st.size() > 0:
+		_apply_full_snapshot(st)
+	else:
+		_update_hud()
+
+func _on_disconnected() -> void:
+	status_banner = "Disconnected (auto-reconnect active)"
+	_update_hud()
 
 func _on_block_batch(ops: Array, _bp_id: String) -> void:
 	for op in ops:
@@ -275,8 +346,66 @@ func _on_block_batch(ops: Array, _bp_id: String) -> void:
 	_update_hud()
 
 func _on_entity_spawned(ent: Dictionary) -> void:
-	var p: Array = ent.get("pos", [0, 0, 0])
-	_spawn_critter(str(ent.get("asset_id", "pantry_prop")), Vector3((float(p[0]) - 32) * VOXEL_SIZE, 0.0, (float(p[2]) - 32) * VOXEL_SIZE), Color("#eab308"), Vector3(0.5, 0.5, 0.5))
+	var asset_id := str(ent.get("asset_id", "pantry_prop"))
+	var style: Dictionary = CRITTER_PALETTE.get(asset_id, { "color": Color("#eab308"), "dims": Vector3(0.5, 0.5, 0.5) })
+	var p: Variant = ent.get("pos", [0, 0, 0])
+	var px := float(p[0]) if typeof(p) == TYPE_ARRAY and p.size() >= 1 else 0.0
+	var pz := float(p[2]) if typeof(p) == TYPE_ARRAY and p.size() >= 3 else 0.0
+	_spawn_critter(asset_id, Vector3((px - 32.0) * VOXEL_SIZE, 0.0, (pz - 32.0) * VOXEL_SIZE), style["color"], style["dims"])
+
+func _on_build_completed(result: Dictionary) -> void:
+	var z := str(result.get("zobrist_after", ""))
+	if z != "":
+		last_zobrist = z
+	status_banner = "Build PASS (%s · %s blocks)" % [str(result.get("skill", "skill")), str(result.get("blocks_changed", 0))]
+	_update_hud()
+
+func _on_rollback(snapshot: Dictionary) -> void:
+	var st: Variant = snapshot.get("state", snapshot)
+	if typeof(st) == TYPE_DICTIONARY:
+		_apply_full_snapshot(st)
+	status_banner = "Undo Restored (%s)" % last_zobrist
+	_update_hud()
+
+func _on_state_received(st: Dictionary) -> void:
+	_apply_full_snapshot(st)
+	status_banner = "State Synced (%s)" % last_zobrist
+	_update_hud()
+
+func _on_coop_result(result: Dictionary) -> void:
+	if bool(result.get("ok", false)):
+		var st: Variant = result.get("state", {})
+		if typeof(st) == TYPE_DICTIONARY and st.size() > 0:
+			_apply_full_snapshot(st)
+		status_banner = "Co-Op %s OK" % str(result.get("action", "done"))
+	else:
+		status_banner = "Co-Op Blocked: %s" % str(result.get("code", "error"))
+	_update_hud()
+
+func _on_guard_blocked(findings: Array) -> void:
+	var code := "GUARD_BLOCKED"
+	if findings.size() > 0 and typeof(findings[0]) == TYPE_DICTIONARY:
+		code = str(findings[0].get("code", code))
+	status_banner = "Doubt Kit Blocked: %s" % code
+	_update_hud()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var ke := event as InputEventKey
+	match ke.keycode:
+		KEY_1:
+			passport_client.send_prompt("Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard", Vector3(32, 0, 44), Vector3(0, 0, -1))
+		KEY_2:
+			passport_client.compose_village("enchanted_sanctuary")
+		KEY_3:
+			passport_client.execute_skill("spawn_pantry_asset", {"asset_id": "animal_red_panda", "pos": [30, 0, 38], "yaw": 0})
+		KEY_U:
+			passport_client.request_rollback("latest")
+		KEY_R:
+			passport_client.request_state()
+		KEY_C:
+			passport_client.connect_passport()
 
 func _build_hud() -> void:
 	var cl := CanvasLayer.new()
@@ -287,13 +416,13 @@ func _build_hud() -> void:
 
 	hud_bottom = Label.new()
 	hud_bottom.position = Vector2(18, 680)
-	hud_bottom.text = "WASD/Arrows: Walk | Space: Jump | Protocol: wishsmith.passport/1 (PassportClient.gd)"
+	hud_bottom.text = "WASD: Walk | Space: Jump | 1: Mansion | 2: Sanctuary | 3: Spawn Panda | U: Undo | R: Sync | C: Connect"
 	cl.add_child(hud_bottom)
 	_update_hud()
 
 func _update_hud() -> void:
 	if hud_top:
-		hud_top.text = "Wishsmith Passport Godot 4.4.1 Sandbox | Voxels: %d | Critters: %d" % [voxel_nodes.size(), entity_root.get_child_count()]
+		hud_top.text = "Wishsmith Passport Godot 4.4.1 | Voxels: %d | Critters: %d | Zobrist: %s | %s" % [voxel_nodes.size(), entity_root.get_child_count(), last_zobrist, status_banner]
 
 func _physics_process(delta: float) -> void:
 	var ix := Input.get_axis("move_left", "move_right")

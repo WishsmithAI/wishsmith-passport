@@ -133,6 +133,41 @@
       color: #7dd3fc;
       margin-bottom: 8px;
     }
+    .drawer-tabs,
+    .pantry-pills {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .drawer-tabs button,
+    .pantry-pills button {
+      flex: 1;
+      font-size: 12px;
+      padding: 5px 8px;
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(30, 41, 59, 0.85);
+    }
+    .drawer-tabs button.active,
+    .pantry-pills button.active {
+      border-color: #34d399;
+      background: rgba(6, 95, 70, 0.92);
+      color: #ecfdf5;
+    }
+    .pantry-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      vertical-align: middle;
+    }
+    .pantry-badge.mit {
+      background: rgba(52, 211, 153, 0.22);
+      color: #6ee7b7;
+    }
     .skill-row {
       padding: 7px 8px;
       border-radius: 8px;
@@ -157,7 +192,8 @@
       border-color: #fbbf24;
       background: rgba(146, 64, 14, 0.9);
     }
-    #skill-filter {
+    #skill-filter,
+    #pantry-filter {
       width: 100%;
       height: 30px;
       padding: 4px 10px;
@@ -185,17 +221,31 @@
   </div>
 
   <div id="skills-drawer">
-    <h3>Voyager Spatial Skill Library</h3>
-    <div class="drawer-actions">
-      <button id="btn-preview-mode" type="button">Preview: OFF</button>
-      <button id="btn-coop-village" type="button">2-Agent Co-Op</button>
-      <button id="btn-export-obj" type="button">Export .OBJ</button>
-      <button id="btn-export-glb" type="button">Export .GLB</button>
-      <button id="btn-village-theme" type="button">Compose: Medieval</button>
-      <button id="btn-world-diff" type="button">World Diff</button>
+    <div class="drawer-tabs">
+      <button id="tab-skills" class="active" type="button">Skills (40)</button>
+      <button id="tab-pantry" type="button">Pantry &amp; Forge</button>
     </div>
-    <input id="skill-filter" type="text" placeholder="Filter 40 skills (e.g. koi, sanctuary, tavern)..." />
-    <div id="skills-list"></div>
+    <div id="pane-skills">
+      <div class="drawer-actions">
+        <button id="btn-preview-mode" type="button">Preview: OFF</button>
+        <button id="btn-coop-village" type="button">2-Agent Co-Op</button>
+        <button id="btn-export-obj" type="button">Export .OBJ</button>
+        <button id="btn-export-glb" type="button">Export .GLB</button>
+        <button id="btn-village-theme" type="button">Compose: Medieval</button>
+        <button id="btn-world-diff" type="button">World Diff</button>
+      </div>
+      <input id="skill-filter" type="text" placeholder="Filter 40 skills (e.g. koi, sanctuary, tavern)..." />
+      <div id="skills-list"></div>
+    </div>
+    <div id="pane-pantry" style="display:none">
+      <div class="pantry-pills">
+        <button id="pantry-filter-all" class="active" type="button">All</button>
+        <button id="pantry-filter-mit" type="button">MIT Forge</button>
+        <button id="pantry-filter-animals" type="button">Animals</button>
+      </div>
+      <input id="pantry-filter" type="text" placeholder="Search Pantry & MIT Forge assets (e.g. panda, cow, frog)..." />
+      <div id="pantry-list"></div>
+    </div>
   </div>
 
   <div class="bar-bottom">

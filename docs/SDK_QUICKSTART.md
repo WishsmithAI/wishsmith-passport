@@ -36,10 +36,11 @@ import {
 
 const rt = new PassportRuntime({ baseDir: './world_data', brainMode: 'local' });
 
-// 1. Safe co-building with mandatory SHA-256 pre_agent backup + DoubtKitGuard
+// 1. Safe co-building & standalone critter spawning with mandatory SHA-256 pre_agent backup + DoubtKitGuard
 const buildRes = await rt.handlePrompt(
   'Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard'
 );
+await rt.handlePrompt('Spawn a red panda 6 blocks east');
 
 // 2. Read-only world delta inspection without mutating backup manifest
 const prior = rt.backups.loadBackup(buildRes.backup_id);

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Wishsmith Agent Passport Automated 40-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
+ * Wishsmith Agent Passport Automated 50-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
  * Benchmarks local planner / Ollama / OpenAI / Wishsmith-GameCoder across 4 tracks:
- *   A. 20 Voyager spatial building prompts (incl. TRELLIS axolotl, red panda, penguin)
- *   B. 4 Multi-building Village Composer & rollback prompts
- *   C. 10 Dual-Loop & Turn-Based Arcade hooks across 8 genres
- *   D. 6 Adversarial Safety & Grounding Critic rejections
+ *   A. 25 Voyager spatial building prompts (incl. TRELLIS axolotl, red panda, penguin & sanctuary skills)
+ *   B. 5 Multi-building Village Composer & rollback prompts
+ *   C. 12 Dual-Loop & Turn-Based Arcade hooks across 10 genres
+ *   D. 8 Adversarial Safety & Grounding Critic rejections
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

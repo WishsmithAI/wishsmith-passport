@@ -20,6 +20,15 @@
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
   const skillFilter = document.getElementById('skill-filter');
+  const tabSkills = document.getElementById('tab-skills');
+  const tabPantry = document.getElementById('tab-pantry');
+  const paneSkills = document.getElementById('pane-skills');
+  const panePantry = document.getElementById('pane-pantry');
+  const pantryFilter = document.getElementById('pantry-filter');
+  const pantryList = document.getElementById('pantry-list');
+  const pantryFilterAll = document.getElementById('pantry-filter-all');
+  const pantryFilterMit = document.getElementById('pantry-filter-mit');
+  const pantryFilterAnimals = document.getElementById('pantry-filter-animals');
 
   const MATERIAL_COLORS = {
     1: [0.55, 0.60, 0.68], // stone
@@ -79,6 +88,30 @@
     { name: 'build_ice_igloo', kind: 'community', description: '7x7 polar igloo shelter with stepped slate dome & two arctic penguins.' },
   ];
 
+  const DEFAULT_PANTRY_ASSETS = [
+    { id: 'animal_cow', category: 'animals', license: 'CC0-1.0', bbox_m: [0.95, 1.45, 1.75] },
+    { id: 'animal_koala', category: 'animals', license: 'CC0-1.0', bbox_m: [0.62, 0.78, 0.54] },
+    { id: 'animal_rain_frog', category: 'animals', license: 'CC0-1.0', bbox_m: [0.38, 0.35, 0.40] },
+    { id: 'animal_capybara', category: 'animals', license: 'CC0-1.0', bbox_m: [0.55, 0.62, 0.95] },
+    { id: 'animal_sheep', category: 'animals', license: 'CC0-1.0', bbox_m: [0.68, 0.95, 1.15] },
+    { id: 'animal_fox', category: 'animals', license: 'CC0-1.0', bbox_m: [0.46, 0.68, 0.92] },
+    { id: 'animal_owl', category: 'animals', license: 'CC0-1.0', bbox_m: [0.40, 0.55, 0.40] },
+    { id: 'animal_chicken', category: 'animals', license: 'CC0-1.0', bbox_m: [0.35, 0.45, 0.48] },
+    { id: 'prop_lantern', category: 'props', license: 'CC0-1.0', bbox_m: [0.35, 0.55, 0.35] },
+    { id: 'prop_oak_tree', category: 'environment', license: 'CC0-1.0', bbox_m: [1.80, 3.20, 1.80] },
+    { id: 'animal_axolotl', category: 'animals', license: 'MIT', bbox_m: [0.35, 0.28, 0.62] },
+    { id: 'animal_red_panda', category: 'animals', license: 'MIT', bbox_m: [0.46, 0.56, 0.92] },
+    { id: 'animal_penguin', category: 'animals', license: 'MIT', bbox_m: [0.42, 0.72, 0.40] },
+    { id: 'animal_bee', category: 'animals', license: 'MIT', bbox_m: [0.29, 0.30, 0.231] },
+    { id: 'animal_deer', category: 'animals', license: 'MIT', bbox_m: [2.522, 1.25, 1.042] },
+    { id: 'animal_dragon_baby', category: 'creatures', license: 'MIT', bbox_m: [0.942, 0.90, 0.855] },
+    { id: 'animal_earthworm', category: 'animals', license: 'MIT', bbox_m: [0.196, 0.22, 0.156] },
+    { id: 'animal_octopus', category: 'animals', license: 'MIT', bbox_m: [0.557, 0.65, 0.545] },
+    { id: 'animal_spider', category: 'animals', license: 'MIT', bbox_m: [0.207, 0.28, 0.218] },
+    { id: 'prop_golf_windmill', category: 'props', license: 'MIT', bbox_m: [2.803, 2.40, 2.125] },
+    { id: 'vehicle_kart_racer', category: 'vehicles', license: 'MIT', bbox_m: [0.55, 1.05, 1.08] },
+  ];
+
   // World & visual state
   const state = {
     zobrist: '0000000000000000',
@@ -87,6 +120,10 @@
     entities: [],
     blueprints: [],
     skills: DEFAULT_SKILLS,
+    pantryAssets: DEFAULT_PANTRY_ASSETS.slice(),
+    pantryTotal: DEFAULT_PANTRY_ASSETS.length,
+    pantryModeFilter: 'all',
+    pantrySpawnIdx: 0,
     wireframeOn: true,
     player: { x: 32, y: 0, z: 44, lookX: 0, lookZ: -1 },
     agent: { x: 35, y: 0.4, z: 42, targetX: 35, targetY: 0.4, targetZ: 42, building: false, beamTo: null },
@@ -148,9 +185,37 @@
       }
       skillsList.appendChild(div);
     }
+    if (tabSkills) tabSkills.textContent = `Skills (${state.skills.length})`;
+  }
+
+  function renderPantryDrawer() {
+    if (!pantryList) return;
+    pantryList.innerHTML = '';
+    for (const a of state.pantryAssets) {
+      const div = document.createElement('div');
+      div.className = 'skill-row';
+      div.style.cursor = 'pointer';
+      div.title = 'Click to spawn grounded at y=0 in front of player';
+      const title = document.createElement('strong');
+      title.textContent = a.id;
+      const badge = document.createElement('span');
+      const lic = a.license || 'CC0-1.0';
+      badge.className = `pantry-badge${lic === 'MIT' ? ' mit' : ''}`;
+      badge.textContent = lic;
+      title.appendChild(badge);
+      const dims = Array.isArray(a.bbox_m) ? a.bbox_m.map((n) => Number(n).toFixed(2)).join('x') + 'm' : 'grounded';
+      const desc = document.createElement('span');
+      desc.textContent = `${a.category || 'props'} · ${dims} · Click to spawn at y=0`;
+      div.appendChild(title);
+      div.appendChild(desc);
+      div.addEventListener('click', () => spawnPantryAsset(a.id));
+      pantryList.appendChild(div);
+    }
+    if (tabPantry) tabPantry.textContent = `Pantry (${state.pantryTotal})`;
   }
 
   renderSkillsDrawer();
+  renderPantryDrawer();
   updateHud();
 
   // --- WebGL Setup ---
@@ -728,6 +793,20 @@
   // Offline static fallback generator (runs only when opened without ?live=1)
   function localFallbackBuild(promptText) {
     state.previewBox = null;
+    if (
+      /\b(spawn|place|summon|drop|put)\b/i.test(promptText) &&
+      !/\b(mansion|house|home|villa|cabin|building|story|stories|porch|yard|fence|fenced|pasture|paddock)\b/i.test(promptText)
+    ) {
+      const low = String(promptText || '').toLowerCase();
+      const hit = state.pantryAssets.find((a) => {
+        const clean = a.id.replace(/^(animal|prop|vehicle)_/, '').replace(/_/g, ' ');
+        return low.includes(a.id.toLowerCase()) || low.includes(clean);
+      });
+      if (hit) {
+        spawnPantryAsset(hit.id);
+        return;
+      }
+    }
     state.snapshotStack.push({
       zobrist: state.zobrist,
       backupId: state.backupId,
@@ -880,6 +959,7 @@
           renderSkillsDrawer();
         }
         if (msg.state) applyWorldSnapshot(msg.state);
+        searchPantry('');
       } else if (msg.type === 'build_started') {
         state.backupId = msg.backup_id || state.backupId;
         setToast(`Atomic backup ${state.backupId.slice(-8)} OK · Building...`);
@@ -893,7 +973,12 @@
           state.zobrist = msg.zobrist_after || msg.state.zobrist_hash;
           state.backupId = msg.backup_id || state.backupId;
         }
-        setToast(`Verified PASS (${msg.doubt_kit_score}/100) · ${msg.blocks_changed} blocks`);
+        if (msg.skill === 'spawn_pantry_asset') {
+          const lastEnt = msg.state?.entities?.[msg.state.entities.length - 1];
+          setToast(`Spawned ${lastEnt?.asset_id || 'asset'} (grounded y=0 · backup OK)`);
+        } else {
+          setToast(`Verified PASS (${msg.doubt_kit_score}/100) · ${msg.blocks_changed} blocks`);
+        }
         updateHud();
       } else if (msg.type === 'rollback_completed' || msg.type === 'rollback_result') {
         applyWorldSnapshot(msg.state || msg);
@@ -934,6 +1019,99 @@
 
   if (isLiveMode) {
     connectLive();
+  }
+
+  async function searchPantry(query = '', opts = {}) {
+    const q = String(query !== undefined ? query : (pantryFilter?.value || '')).trim();
+    const category = opts.category ?? (state.pantryModeFilter === 'animals' ? 'animals' : null);
+    const license = opts.license ?? (state.pantryModeFilter === 'mit' ? 'MIT' : null);
+    const limit = opts.limit || 60;
+    if (isLiveMode) {
+      try {
+        const sp = new URLSearchParams();
+        if (q) sp.set('q', q);
+        if (category) sp.set('category', category);
+        if (license) sp.set('license', license);
+        sp.set('limit', String(limit));
+        const resp = await fetch(`/api/pantry?${sp.toString()}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          state.pantryAssets = Array.isArray(data.assets) ? data.assets : [];
+          state.pantryTotal = Number(data.total_catalog || state.pantryAssets.length);
+          renderPantryDrawer();
+          return data;
+        }
+      } catch {
+        // fall through to offline filter
+      }
+    }
+    const toks = q.toLowerCase().split(/[\s,_-]+/).filter(Boolean);
+    const filtered = DEFAULT_PANTRY_ASSETS.filter((a) => {
+      if (category && a.category !== category) return false;
+      if (license && !String(a.license || '').toLowerCase().includes(license.toLowerCase())) return false;
+      if (toks.length === 0) return true;
+      const hay = `${a.id} ${a.category} ${a.license}`.toLowerCase();
+      return toks.every((t) => hay.includes(t));
+    }).slice(0, limit);
+    state.pantryAssets = filtered;
+    state.pantryTotal = DEFAULT_PANTRY_ASSETS.length;
+    renderPantryDrawer();
+    return { ok: true, count: filtered.length, total_catalog: DEFAULT_PANTRY_ASSETS.length, assets: filtered };
+  }
+
+  function spawnPantryAsset(assetId, explicitPos = null) {
+    let gx;
+    let gy = 0;
+    let gz;
+    if (Array.isArray(explicitPos) && explicitPos.length === 3) {
+      gx = Math.max(2, Math.min(61, Math.round(Number(explicitPos[0]))));
+      gy = Math.max(0, Number(explicitPos[1] || 0));
+      gz = Math.max(2, Math.min(61, Math.round(Number(explicitPos[2]))));
+    } else {
+      const idx = state.pantrySpawnIdx++;
+      const angle = ((idx % 7) - 3) * 0.34;
+      const lx = Number(state.player.lookX || 0);
+      const lz = Number(state.player.lookZ || -1);
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const dx = lx * cosA - lz * sinA;
+      const dz = lx * sinA + lz * cosA;
+      gx = Math.max(2, Math.min(61, Math.round(state.player.x + dx * 5.5)));
+      gz = Math.max(2, Math.min(61, Math.round(state.player.z + dz * 5.5)));
+      if (
+        (Math.abs(gx - state.player.x) <= 2 && Math.abs(gz - state.player.z) <= 2) ||
+        Math.hypot(gx - 32, gz - 44) <= 2.5
+      ) {
+        gz = Math.max(2, Math.round(state.player.z - 6));
+        if (Math.hypot(gx - 32, gz - 44) <= 2.5) gx = Math.min(61, gx + 4);
+      }
+    }
+    state.previewBox = null;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        type: 'execute_skill',
+        skill: 'spawn_pantry_asset',
+        params: { asset_id: assetId, pos: [gx, gy, gz], yaw: 0 },
+      }));
+      setToast(`Spawning ${assetId} at (${gx}, 0, ${gz})...`);
+      return { asset_id: assetId, pos: [gx, gy, gz] };
+    }
+    state.snapshotStack.push({
+      zobrist: state.zobrist,
+      backupId: state.backupId,
+      blocks: [...state.blocks.values()].map((b) => [b.x, b.y, b.z, b.kind]),
+      entities: structuredClone(state.entities),
+      blueprints: structuredClone(state.blueprints),
+    });
+    state.entities = [
+      ...state.entities,
+      { id: `${assetId}_${gx}_${gz}_${state.pantrySpawnIdx}`, asset_id: assetId, pos: [gx, gy, gz], yaw: 0, has_glb: false },
+    ];
+    state.backupId = 'local_sha256_ok';
+    state.zobrist = `spawn_${String(assetId).slice(-8)}`;
+    setToast(`Spawned ${assetId} at (${gx}, 0, ${gz})!`);
+    updateHud();
+    return { asset_id: assetId, pos: [gx, gy, gz] };
   }
 
   function previewSkill(skillName, params = { origin: [28, 0, 26] }) {
@@ -1138,6 +1316,31 @@
   if (skillFilter) {
     skillFilter.addEventListener('input', () => renderSkillsDrawer());
   }
+  if (tabSkills && tabPantry && paneSkills && panePantry) {
+    const switchDrawerTab = (which) => {
+      const isPantry = which === 'pantry';
+      paneSkills.style.display = isPantry ? 'none' : 'block';
+      panePantry.style.display = isPantry ? 'block' : 'none';
+      tabSkills.classList.toggle('active', !isPantry);
+      tabPantry.classList.toggle('active', isPantry);
+      if (isPantry) searchPantry(pantryFilter?.value || '');
+    };
+    tabSkills.addEventListener('click', () => switchDrawerTab('skills'));
+    tabPantry.addEventListener('click', () => switchDrawerTab('pantry'));
+  }
+  if (pantryFilter) {
+    pantryFilter.addEventListener('input', () => searchPantry(pantryFilter.value));
+  }
+  const setPantryPill = (mode) => {
+    state.pantryModeFilter = mode;
+    if (pantryFilterAll) pantryFilterAll.classList.toggle('active', mode === 'all');
+    if (pantryFilterMit) pantryFilterMit.classList.toggle('active', mode === 'mit');
+    if (pantryFilterAnimals) pantryFilterAnimals.classList.toggle('active', mode === 'animals');
+    searchPantry(pantryFilter?.value || '');
+  };
+  if (pantryFilterAll) pantryFilterAll.addEventListener('click', () => setPantryPill('all'));
+  if (pantryFilterMit) pantryFilterMit.addEventListener('click', () => setPantryPill('mit'));
+  if (pantryFilterAnimals) pantryFilterAnimals.addEventListener('click', () => setPantryPill('animals'));
   if (btnWorldDiff) {
     btnWorldDiff.addEventListener('click', async () => {
       const d = await window.__PASSPORT_SANDBOX__.getWorldDiff();
@@ -1631,6 +1834,8 @@
   window.__PASSPORT_SANDBOX__ = {
     sendPrompt,
     previewSkill,
+    spawnPantryAsset,
+    searchPantry,
     runCoopVillage,
     composeVillage,
     exportBuildObj,

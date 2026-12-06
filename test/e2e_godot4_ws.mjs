@@ -59,6 +59,9 @@ var coop_guard_code: String = ""
 var village_plots: int = 0
 var village_blocks: int = 0
 var village_rollback_zobrist: String = ""
+var state_entity_count: int = -1
+var state_first_asset: String = ""
+var final_rollback_zobrist: String = ""
 
 func _initialize() -> void:
 	start_ms = Time.get_ticks_msec()
@@ -73,6 +76,7 @@ func _initialize() -> void:
 	client.rollback_requested.connect(_on_rollback)
 	client.coop_result_received.connect(_on_coop)
 	client.race_strategy_received.connect(_on_race)
+	client.state_received.connect(_on_state)
 	get_root().add_child(client)
 	client.connect_passport("${wsUrl}")
 
@@ -99,6 +103,9 @@ func _on_built(res: Dictionary) -> void:
 	if stage == 2:
 		stage = 3
 		client.request_rollback("latest")
+	elif stage == 9:
+		stage = 10
+		client.request_state()
 
 func _on_rollback(snap: Dictionary) -> void:
 	var z: String = str(snap.get("zobrist_hash", ""))
@@ -108,7 +115,20 @@ func _on_rollback(snap: Dictionary) -> void:
 		client.coop_register("gd_mason", {"min": [4, 4], "max": [24, 24]})
 	elif stage == 8:
 		village_rollback_zobrist = z
+		stage = 9
+		client.execute_skill("spawn_pantry_asset", {"asset_id": "animal_red_panda", "pos": [20, 0, 20], "yaw": 0})
+	elif stage == 11:
+		final_rollback_zobrist = z
 		_finish(true, "")
+
+func _on_state(st: Dictionary) -> void:
+	if stage == 10:
+		state_entity_count = int(st.get("entity_count", -1))
+		var ents: Array = st.get("entities", [])
+		if ents.size() > 0 and typeof(ents[0]) == TYPE_DICTIONARY:
+			state_first_asset = str(ents[0].get("asset_id", ""))
+		stage = 11
+		client.request_rollback("latest")
 
 func _on_coop(res: Dictionary) -> void:
 	var act: String = str(res.get("action", ""))
@@ -163,7 +183,10 @@ func _finish(ok: bool, err: String) -> void:
 		"race_line": race_line,
 		"village_plots": village_plots,
 		"village_blocks": village_blocks,
-		"village_rollback_zobrist": village_rollback_zobrist
+		"village_rollback_zobrist": village_rollback_zobrist,
+		"state_entity_count": state_entity_count,
+		"state_first_asset": state_first_asset,
+		"final_rollback_zobrist": final_rollback_zobrist
 	}))
 	f.close()
 	quit(0 if ok else 1)
@@ -195,14 +218,17 @@ func _finish(ok: bool, err: String) -> void:
     assert.equal(out.connected_ok, true);
     assert.equal(out.preview_ok, true);
     assert.equal(out.build_ok, true);
-    assert.ok(out.blocks_received >= 600, `Expected >= 600 blocks, got ${out.blocks_received}`);
-    assert.equal(out.entities_received, 11);
+    assert.equal(out.blocks_received >= 600, true, `Expected >= 600 blocks, got ${out.blocks_received}`);
+    assert.equal(out.entities_received, 12);
     assert.equal(out.rollback_zobrist, '0000000000000000');
     assert.equal(out.coop_guard_code, 'COOP-R2-YARD-VIOLATION');
     assert.equal(out.race_line, 'apex_hug');
     assert.equal(out.village_plots, 4);
     assert.ok(out.village_blocks > 350, `Expected >350 village blocks, got ${out.village_blocks}`);
     assert.equal(out.village_rollback_zobrist, '0000000000000000');
+    assert.equal(out.state_entity_count, 1);
+    assert.equal(out.state_first_asset, 'animal_red_panda');
+    assert.equal(out.final_rollback_zobrist, '0000000000000000');
 
     console.log(JSON.stringify(out));
   } finally {

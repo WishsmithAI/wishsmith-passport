@@ -706,9 +706,42 @@
 
 | Axis | Score | Notes |
 |---|---:|---|
-| **Safety / Rollback** | **100** | `8/8` Safety Critic eval (`DK-OVERHANG-01` & `DK-ENTITY-GROUND-01` added) + `27/27` suites + `10/10` chaos. |
+| **Safety / Rollback** | **100** | `8/8` Safety Critic benchmark (`DK-OVERHANG-01` & `DK-ENTITY-GROUND-01` added) + `27/27` suites + `10/10` chaos. |
 | **Spatial Skill Quality** | **100** | `40/40` skills + `523/523` Pantry `v1.3.0` + cardinal/relative directional placement with spawn-pad avoidance. |
 | **60 FPS Co-Play Latency** | **99** | `0.0032 ms` headless (`0.065 ms` Chrome CDP, `57 FPS`) + `1.33 ms` 50-task eval latency + Godot `4.4.1` `FLOAT_CHECK ok`. |
 | **Brain Portability** | **100** | Clean `--model`/`--endpoint` Ollama/OpenAI/Claude wiring + `50/50` `--compare` A/B benchmark scorecard ready for `Wishsmith-GameCoder`. |
 | **Fun Factor** | **100** | Place Koi Ponds east, Dragon Roosts west, or Bee Apiaries north with filtered MIT WebP critters across Web & Godot `4.4.1`! |
 | **Overall (`v2.4.0`)** | **99.8** | All axes `99–100`. Ready for Colab `Wishsmith-GameCoder` A/B benchmarking & GitHub Release `v2.4.0`! |
+
+---
+
+## `v2.5.0` — Milestone 26: Live Pantry & Forge Quick-Spawner UI, Standalone Asset Spawn Planning, Godot 4 Demo Full Parity & `.d.ts` Bidirectional Gate
+
+### Implemented & Verified
+- **Live Pantry & Forge Quick-Spawner UI in Demo 1 (`demos/voxel-sandbox/index.html`, `demos/voxel-sandbox/sandbox.js`):**
+  - Added tabbed **Skills (40) | Pantry & Forge** drawer (`#tab-skills`, `#tab-pantry`) with filter pills (`All`, `MIT Forge`, `Animals`), live search (`GET /api/pantry` live / `21` starter assets offline), MIT/CC0 badges, and 1-click grounded (`y = 0`) spawning with automatic SHA-256 backup + Undo (`spawnPantryAsset`, `searchPantry`).
+- **Standalone Natural-Language Asset Spawn Planning (`src/brain/brain_adapter.mjs`, `docs/SDK_QUICKSTART.md`):**
+  - Added `PROP_PATTERNS` (`prop_lantern`, `prop_oak_tree`, `prop_golf_windmill`, `prop_cozy_mansion`, `vehicle_kart_racer`) and standalone `spawn/place/summon/drop/put` routing in `planSpatialIntentLocal()` with cardinal/relative directional offsets and player-column/spawn-pad avoidance while preserving follow-up `patch_blueprint` edits.
+- **Native Godot 4.4.1 Demo Full Protocol Parity & 8-Stage WS E2E (`demos/godot4-voxel-sandbox/scripts/main.gd`, `test/e2e_godot4_ws.mjs`):**
+  - Connected all live `PassportClient.gd` signals (`passport_connected`, `passport_disconnected`, `build_completed`, `rollback_requested`, `coop_result_received`, `guard_blocked`, `state_received`), added `CRITTER_PALETTE` color/bounds across 15 critters/props, `_apply_full_snapshot()`, `PASSPORT_WS_URL` auto-connect, and interactive hotkeys (`1`/`2`/`3`/`U`/`R`/`C`).
+  - Extended `test/e2e_godot4_ws.mjs` to 8 stages proving live `spawn_pantry_asset("animal_red_panda")` -> `request_state()` -> `state_received` -> atomic rollback to `0000000000000000`.
+- **`.d.ts` Bidirectional Export Parity Gate & Suite 28 (`types/index.d.ts`, `test/run_tests.mjs`, `test/e2e_demo1_cdp.mjs`, `test/e2e_forge_animals_cdp.mjs`):**
+  - Corrected `BUILTIN_PANTRY_ASSETS` typing to `Array<Record<string, unknown>>`, added **Suite 28** verifying bidirectional `src/index.mjs` <-> `types/index.d.ts` parity, standalone asset spawn planning/rollback, and Godot 4 adapter byte-sync; verified Quick-Spawner live in Chrome CDP (`demo1` -> `animal_red_panda` -> Undo; `forge_animals` -> 7th live WebP PBR `animal_capybara`).
+
+### Verification Evidence (`v2.5.0`)
+- `node ./test/run_tests.mjs`: `28/28` suites PASS (`523/523` Pantry `v1.3.0` + `20/20` Forge Batch 1, `100/100` Arcade `v1.0.1`, & Suite 28 `.d.ts` parity, standalone asset spawn, Godot 4 parity).
+- `node ./bin/passport.mjs eval --mode local`: `ok: true` (`50/50` PASS, `100.0%` Pass@1, `100.0%` safety block rate, `0.9976` mean reward, `1.5587 ms` mean latency, `5.3674 ms` p95).
+- `passport.mjs info` (`version: "2.5.0"`, `40` skills, `525` Pantry assets), `passport-export --verify-all` (`40/40` skills + `4/4` themes `.glb`), `passport-rlvr-export --verify-all` (`349`/`328`/`21`/`206`), `passport-doctor` (`4/4` demos), `chaos_stress_test` (`10/10`), `e2e_brain_providers` (`5/5`), `e2e_mcp_full` (`10/10`, `9,602` B), `passport-replay` (`349` traces, `197` replayed, `0` errors), & `bench_passport` (`0.0027 ms` reflex, `9.94 ms` backup+restore, `72.84 ms` `40/40` skills): ALL PASS.
+- All 6 Chrome CDP proofs (`demo1` incl. Step 5 Quick-Spawner `animal_red_panda` -> Undo, `demo2` `0.0594 ms`/`54 FPS`, `coop_village` `464` sanctuary blocks, `explorer` `40` skills, `pantry_glb`, `forge_animals` `7/7` live WebP PBR animals incl. `animal_capybara` via Quick-Spawner): ALL PASS (`0` JS/HTTP errors).
+- `e2e_godot4_ws.mjs` (8-stage `1,111` blocks, `12` streamed entities, `state_first_asset: "animal_red_panda"` -> `0000000000000000`), `--check-only` `main.gd`, & `wishsmith check` Web + Godot `4.4.1` visual: ALL `FLOAT_CHECK ok`; cleanliness scan: `0` hits.
+
+### Honest Self-Grade (`0–100`)
+
+| Axis | Score | Notes |
+|---|---:|---|
+| **Safety / Rollback** | **100** | `28/28` suites + `8/8` Safety Critic + `10/10` chaos + `197` deterministic replays + byte-identical undo across Chrome & 8-stage Godot `4.4.1`. |
+| **Spatial Skill Quality** | **100** | `40/40` skills + `523/523` Pantry `v1.3.0` + `7/7` live MIT WebP PBR Forge animals spawned in Chrome WebGL + standalone asset planner. |
+| **60 FPS Co-Play Latency** | **99** | `0.0027 ms` headless (`0.0594 ms` Chrome CDP, `54 FPS`) + `1.56 ms` 50-task benchmark + Godot `4.4.1` `FLOAT_CHECK ok tier=visual`. |
+| **Brain Portability** | **100** | Bidirectional `.d.ts` export gate (`0` drift) + 6-tool MCP (`9,602` B) + Godot 4 demo hotkey/state/rollback signal parity. |
+| **Fun Factor** | **100** | Search & click any of `525+` Pantry / MIT Forge animals right inside Demo 1 (`Pantry` tab) or press `1`/`2`/`3`/`U` in Godot `4.4.1`! |
+| **Overall (`v2.5.0`)** | **99.8** | All axes `99–100`. Milestone 26 verified end-to-end across Node 22, Chrome WebGL, & Godot 4.4.1! |

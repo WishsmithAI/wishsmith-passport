@@ -151,6 +151,7 @@ async function main() {
       });
 
     const evalJs = async (expression) => (await cdp('Runtime.evaluate', { expression, returnByValue: true })).result?.value;
+    const evalAsync = async (expression) => (await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
 
     await cdp('Page.enable');
     await cdp('Runtime.enable');
@@ -212,14 +213,29 @@ async function main() {
       assert.ok(texturedSet.has(animalId), `Expected textured WebP GLB ready for ${animalId}, got ${JSON.stringify(finalState?.texturedGlbs)}`);
       assert.ok([...glbOkResponses].some((u) => u.includes(animalId)), `Expected HTTP 200 /api/pantry-glb/${animalId}`);
     }
+
+    // Also prove Quick-Spawner searchPantry + 7th live WebP Forge MIT spawn (animal_capybara)
+    const mitCatalogRes = await evalAsync(`window.__PASSPORT_SANDBOX__.searchPantry('', { license: 'MIT', limit: 30 })`);
+    assert.ok(mitCatalogRes?.ok && Array.isArray(mitCatalogRes.assets) && mitCatalogRes.assets.length >= 17, `Expected >=17 MIT Forge assets in searchPantry, got ${mitCatalogRes?.assets?.length}`);
+    await evalJs(`window.__PASSPORT_SANDBOX__.spawnPantryAsset('animal_capybara')`);
+    let postCapyState = null;
+    for (let i = 0; i < 80; i++) {
+      postCapyState = await evalJs('window.__PASSPORT_SANDBOX__.getState()');
+      if (Array.isArray(postCapyState?.texturedGlbs) && postCapyState.texturedGlbs.includes('animal_capybara')) {
+        break;
+      }
+      await sleep(120);
+    }
+    assert.ok(postCapyState?.texturedGlbs?.includes('animal_capybara'), `Expected 7th live WebP GLB animal_capybara, got ${JSON.stringify(postCapyState?.texturedGlbs)}`);
+
     assert.deepEqual(jsErrors, [], `Unexpected JS errors: ${jsErrors.join('; ')}`);
     assert.deepEqual(failedHttp, [], `Unexpected failed HTTP requests: ${failedHttp.join('; ')}`);
 
     console.log(JSON.stringify({
       ok: true,
-      blockCount: finalState.blockCount,
-      entityCount: finalState.entityCount,
-      texturedGlbs: finalState.texturedGlbs,
+      blockCount: postCapyState.blockCount,
+      entityCount: postCapyState.entityCount,
+      texturedGlbs: postCapyState.texturedGlbs,
       glbUrlsCount: glbOkResponses.size,
       screenshot: 'docs/images/demo1_forged_mit_animals.png',
     }));
