@@ -123,7 +123,13 @@ export function scoreGrpoCompletion(promptSpec = {}, completionText = '', option
   const mode = String(promptSpec.mode || (first.game_id ? 'dual_loop_realtime' : 'world_builder'));
 
   // 1. Arcade / Real-time action scoring (works for kart_racer, tactical games & cozy_animal_farm/voxel_builder_mini)
-  const isArcadeAction = !first.skill && !first.ops && first.action && first.action !== 'rollback' && first.action !== 'compose_village';
+  const isArcadeAction =
+    !first.skill &&
+    !first.ops &&
+    first.action &&
+    first.action !== 'rollback' &&
+    first.action !== 'compose_village' &&
+    first.action !== 'multi_step';
   if (mode === 'dual_loop_realtime' || mode === 'turn_based_tactical' || isArcadeAction) {
     const actName = String(first.action || '').trim();
     if (!actName) {
@@ -187,6 +193,56 @@ export function scoreGrpoCompletion(promptSpec = {}, completionText = '', option
 
   const resolver = options.resolver || new PantryResolver();
   const registry = options.registry || new SkillRegistry({ resolver });
+
+  if (first.action === 'multi_step') {
+    const steps = Array.isArray(first.steps) ? first.steps : [];
+    if (steps.length === 0) {
+      return {
+        ok: false,
+        reward: -0.8,
+        verdict: 'INVALID_SCHEMA',
+        findings: [{ code: 'GRPO-EMPTY-STEPS', detail: 'multi_step must include at least one step' }],
+        breakdown: { format: 0.1, schema: -0.9, guard: 0, intent: 0 },
+      };
+    }
+    const world = makeWorldFromContext(worldCtx);
+    const known = new Set(registry.listSkills().map((s) => s.name));
+    for (const st of steps) {
+      const stSkill = String(st?.skill || '').trim();
+      if (!stSkill || !known.has(stSkill)) {
+        return {
+          ok: false,
+          reward: -0.65,
+          verdict: 'BLOCK',
+          findings: [{ code: 'GRPO-UNKNOWN-SKILL', detail: `Unknown multi_step skill '${stSkill}'` }],
+          breakdown: { format: 0.1, schema: -0.75, guard: 0, intent: 0 },
+        };
+      }
+      const stParams = st.params && typeof st.params === 'object' ? st.params : {};
+      seedSupportForIncrementalPrimitive(world, stSkill, stParams);
+      const compiled = registry.executeSkill(stSkill, stParams);
+      const g = validateBuildPlan(world, compiled.blocks || [], compiled.entities || []);
+      if (g.verdict !== 'PASS') {
+        const penalty = clampReward(Math.max(-0.9, -0.35 - 0.15 * Math.min(4, g.findings.length)));
+        return {
+          ok: false,
+          reward: penalty,
+          verdict: 'BLOCK',
+          findings: g.findings,
+          breakdown: { format: 0.1, schema: 0.1, guard: clampReward(penalty - 0.2), intent: 0 },
+        };
+      }
+      for (const op of compiled.blocks || []) world.setBlock(op.x, op.y, op.z, op.kind);
+      for (const ent of compiled.entities || []) world.entities.set(ent.id, ent);
+    }
+    return {
+      ok: true,
+      reward: 1.0,
+      verdict: 'PASS',
+      findings: [],
+      breakdown: { format: 0.2, schema: 0.2, guard: 0.4, intent: 0.2 },
+    };
+  }
 
   if (first.action === 'compose_village') {
     const theme = String(first.theme || 'cozy_meadow');

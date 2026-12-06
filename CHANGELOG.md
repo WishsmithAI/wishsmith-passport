@@ -1,5 +1,14 @@
 # Changelog
 
+## `v3.1.0` — Transactional Compound Prompts (`multi_step`), Dynamic Learned-Skill Routing, 9-Stage Godot 4 WS E2E & Live CDP `+ Teach Skill` + `storybook_hamlet` Proofs
+- **Compound Multi-Step Prompts & Dynamic Voyager Skill Routing (`src/brain/brain_adapter.mjs`, `src/protocol/passport_runtime.mjs`, `src/rlvr/grpo_reward.mjs`, `types/index.d.ts`):**
+  - Added `action: "multi_step"` planning, schema sanitization, sequential DoubtKitGuard GRPO scoring, and transactional pre-mutation atomic SHA-256 backup + auto-rollback (`pre_multi_backup_id`) so compound prompts like `"Build a bamboo pavilion 10 blocks west, then spawn a giant panda 6 blocks east"` either succeed cleanly together or roll back to exact initial Zobrist hash (without affecting mansion multi-animal prompts or `patch_blueprint` follow-ups).
+  - Added dynamic NL routing in `planSpatialIntentLocal(..., skills)` so any custom Voyager skill learned at runtime via `save_skill` can immediately be invoked by natural-language name (`"Build a gd shrine 10 blocks ahead"`).
+- **9-Stage Live Headless Godot 4.4.1 WS E2E & Demo 1 Parity (`demos/godot4-voxel-sandbox/scripts/main.gd`, `test/e2e_godot4_ws.mjs`, `docs/GODOT4_PROTOCOL31_BRIDGE.md`):**
+  - Wired `skill_saved` signal handling and all 9 pre-staged Forge Batch 2 animals into `demos/godot4-voxel-sandbox/scripts/main.gd`, and upgraded `test/e2e_godot4_ws.mjs` to 9 stages proving `save_skill("build_gd_shrine")` -> `skill_saved` broadcast (`51+` skills) -> live NL execution -> byte-identical rollback to `0000000000000000`.
+- **Live Chrome CDP Proofs for `+ Teach Skill` Modal & `storybook_hamlet` (`test/e2e_demo1_cdp.mjs`, `test/e2e_coop_village_cdp.mjs`, `scripts/build_site.mjs`, `test/run_tests.mjs` Suite 34):**
+  - Extended `e2e_demo1_cdp.mjs` (Stage 5b interactive `#teach-panel` -> WS `build_cdp_obelisk` -> click build -> Undo), `e2e_coop_village_cdp.mjs` (`storybook_hamlet` screenshot + Undo), Showcase Hub card #10, and added **Suite 34** (`34/34` suites PASS, `292 -> 292` zero trace leak).
+
 ## `v3.0.0` — 50/50 Voyager Skills, Batch 2 Wildlife Pre-Staging, `storybook_hamlet` 6th Theme, Demo 1 `+ Teach Skill` Modal & 70-Task 20-Genre Eval
 - **50/50 Grounded Voyager Spatial Skills (`src/skills/community/`, `demos/voxel-sandbox/offline_skills.js`):**
   - Added 5 grounded wildlife habitat skills (`build_bamboo_pavilion`, `build_otter_dock`, `build_bunny_warren`, `build_cat_cafe`, `build_flamingo_lagoon` -> **`50/50` skills `100/100` DoubtKitGuard PASS** and uncompressed Godot 4 `.glb` certified, `43` community skills = `80,472` bytes offline).

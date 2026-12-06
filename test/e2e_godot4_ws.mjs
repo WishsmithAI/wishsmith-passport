@@ -29,7 +29,9 @@ async function main() {
 
   const srvWork = mkdtempSync(join(tmpdir(), 'passport-gd-srv-'));
   const gdProj = mkdtempSync(join(tmpdir(), 'passport-gd-proj-'));
-  const srv = await startPassportServer({ port: 0, baseDir: srvWork });
+  const skillsDir = join(srvWork, 'skills');
+  mkdirSync(skillsDir, { recursive: true });
+  const srv = await startPassportServer({ port: 0, baseDir: srvWork, skillsDir });
 
   try {
     mkdirSync(join(gdProj, 'scripts'), { recursive: true });
@@ -61,6 +63,10 @@ var village_blocks: int = 0
 var village_rollback_zobrist: String = ""
 var state_entity_count: int = -1
 var state_first_asset: String = ""
+var learned_skill: String = ""
+var learned_skills_total: int = 0
+var learned_skill_built: String = ""
+var learned_blocks: int = 0
 var final_rollback_zobrist: String = ""
 
 func _initialize() -> void:
@@ -77,6 +83,7 @@ func _initialize() -> void:
 	client.coop_result_received.connect(_on_coop)
 	client.race_strategy_received.connect(_on_race)
 	client.state_received.connect(_on_state)
+	client.skill_saved.connect(_on_skill_saved)
 	get_root().add_child(client)
 	client.connect_passport("${wsUrl}")
 
@@ -106,6 +113,11 @@ func _on_built(res: Dictionary) -> void:
 	elif stage == 9:
 		stage = 10
 		client.request_state()
+	elif stage == 13:
+		learned_skill_built = str(res.get("skill", ""))
+		learned_blocks = int(res.get("blocks_changed", 0))
+		stage = 14
+		client.request_rollback("latest")
 
 func _on_rollback(snap: Dictionary) -> void:
 	var z: String = str(snap.get("zobrist_hash", ""))
@@ -118,8 +130,29 @@ func _on_rollback(snap: Dictionary) -> void:
 		stage = 9
 		client.execute_skill("spawn_pantry_asset", {"asset_id": "animal_red_panda", "pos": [20, 0, 20], "yaw": 0})
 	elif stage == 11:
+		stage = 12
+		client.save_skill({
+			"name": "build_gd_shrine",
+			"description": "Godot invented lantern shrine",
+			"defaults": {"origin": [18, 0, 18]},
+			"steps": [
+				{"primitive": "lay_foundation", "args": {"offset": [0, 0, 0], "w": 3, "d": 3, "mat": "stone"}},
+				{"box": {"offset": [1, 1, 1], "size": [1, 2, 1], "kind": 1}},
+				{"box": {"offset": [1, 3, 1], "size": [1, 1, 1], "kind": 11}}
+			]
+		})
+	elif stage == 14:
 		final_rollback_zobrist = z
 		_finish(true, "")
+
+func _on_skill_saved(info: Dictionary) -> void:
+	if stage == 12:
+		learned_skill = str(info.get("skill", ""))
+		var skills_arr: Variant = info.get("skills", [])
+		if typeof(skills_arr) == TYPE_ARRAY:
+			learned_skills_total = skills_arr.size()
+		stage = 13
+		client.send_prompt("Build a gd shrine 10 blocks ahead", Vector3(32, 0, 44), Vector3(0, 0, -1))
 
 func _on_state(st: Dictionary) -> void:
 	if stage == 10:
@@ -186,6 +219,10 @@ func _finish(ok: bool, err: String) -> void:
 		"village_rollback_zobrist": village_rollback_zobrist,
 		"state_entity_count": state_entity_count,
 		"state_first_asset": state_first_asset,
+		"learned_skill": learned_skill,
+		"learned_skills_total": learned_skills_total,
+		"learned_skill_built": learned_skill_built,
+		"learned_blocks": learned_blocks,
 		"final_rollback_zobrist": final_rollback_zobrist
 	}))
 	f.close()
@@ -228,13 +265,18 @@ func _finish(ok: bool, err: String) -> void:
     assert.equal(out.village_rollback_zobrist, '0000000000000000');
     assert.equal(out.state_entity_count, 1);
     assert.equal(out.state_first_asset, 'animal_red_panda');
+    assert.equal(out.learned_skill, 'build_gd_shrine');
+    assert.ok(out.learned_skills_total >= 51, `Expected >=51 learned skills, got ${out.learned_skills_total}`);
+    assert.equal(out.learned_skill_built, 'build_gd_shrine');
+    assert.ok(out.learned_blocks >= 12, `Expected >=12 blocks for learned skill, got ${out.learned_blocks}`);
     assert.equal(out.final_rollback_zobrist, '0000000000000000');
 
     console.log(JSON.stringify(out));
   } finally {
     await srv.close();
-    rmSync(srvWork, { recursive: true, force: true });
-    rmSync(gdProj, { recursive: true, force: true });
+    await new Promise((r) => setTimeout(r, 150));
+    try { rmSync(srvWork, { recursive: true, force: true }); } catch {}
+    try { rmSync(gdProj, { recursive: true, force: true }); } catch {}
   }
 }
 

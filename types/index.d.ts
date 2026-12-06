@@ -280,7 +280,7 @@ export declare class SkillRegistry {
   saveCommunitySkill(spec: Record<string, unknown>, testOrigin?: Vec3): Record<string, unknown>;
 }
 
-export declare function planSpatialIntentLocal(promptText: string, worldContext?: Record<string, unknown>): Record<string, unknown>;
+export declare function planSpatialIntentLocal(promptText: string, worldContext?: Record<string, unknown>, skills?: Array<{ name: string; kind?: string }>): Record<string, unknown>;
 export declare function planRaceStrategyLocal(telemetry?: Record<string, unknown>): Record<string, unknown>;
 export declare function sanitizeBuildIntent(raw: unknown, validSkillNames?: string[]): Record<string, unknown> | null;
 export declare function sanitizeRaceStrategy(raw: unknown): Record<string, unknown> | null;

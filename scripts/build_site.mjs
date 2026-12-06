@@ -189,6 +189,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo1_coop_village.png" alt="2-Agent Co-Op Village" /><strong>7. 2-Agent Co-Op Village &amp; Preview</strong><span>Dual cyan &amp; amber embodied avatars building Cottage + Windmill in isolated yards.</span></div>
       <div class="card"><img src="./images/demo1_medieval_village.png" alt="4-Plot Medieval Keep Village" /><strong>8. 4-Plot Medieval Keep Composer</strong><span>Castle Keep, Dungeon Gate, Wizard Tower &amp; Tavern with .GLB export &amp; atomic undo.</span></div>
       <div class="card"><img src="./images/demo1_enchanted_sanctuary.png" alt="4-Plot Enchanted Sanctuary Village" /><strong>9. Enchanted Sanctuary &amp; Wildwood (${builtinSkills.length + communitySkills.length} Skills)</strong><span>Animal Sanctuary, Dragon Roost, Koi Pond &amp; Bee Apiary plus Wildwood Frontier Forge habitats.</span></div>
+      <div class="card"><img src="./images/demo1_storybook_hamlet.png" alt="4-Plot Storybook Hamlet Village" /><strong>10. Storybook Hamlet (Batch 2 · 6 Themes)</strong><span>Bamboo Pavilion, Otter Dock, Bunny Warren &amp; Cat Cafe with pandas, otters, bunnies &amp; calico cats.</span></div>
     </div>
 
     <h2>60 Hz Dual-Loop Kart Racer &amp; Native Godot 4.4.1 Demos</h2>
@@ -196,7 +197,7 @@ export function buildSite() {
       <div class="card"><img src="./images/demo2_01_start_grid.png" alt="Kart Start Grid" /><strong>WebGL Kart Racer — Start Grid</strong><span>4-kart pack under start arch with live 2 Hz tactical HUD.</span></div>
       <div class="card"><img src="./images/demo2_02_mid_race_drift.png" alt="Kart Drift" /><strong>WebGL Kart Racer — Mid-Race</strong><span>0.0023 ms 4-kart reflex steering + dynamic AI tactical lines.</span></div>
       <div class="card"><img src="./images/demo2_03_tactical_overtake.png" alt="Kart Tactical Overtake" /><strong>WebGL Kart Racer — Tactical Overtake</strong><span>Async Layer 3 inside-apex overtake &amp; boost decision without stalling 60 FPS.</span></div>
-      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 8-Stage Live WS</strong><span>Preview + 1,111 blocks + Enchanted Sanctuary + request_state() + red panda -&gt; 0000000000000000.</span></div>
+      <div class="card"><img src="./images/demo1_godot4_contact.png" alt="Godot 4 Demo 1" /><strong>Godot 4.4.1 Demo 1 + 9-Stage Live WS</strong><span>Preview + 1,111 blocks + Enchanted Sanctuary + save_skill/skill_saved + red panda -&gt; 0000000000000000.</span></div>
       <div class="card"><img src="./images/demo2_godot4_contact.png" alt="Godot 4 Demo 2" /><strong>Godot 4.4.1 Demo 2 + Live Headless WS</strong><span>72-segment spline track · 0.09 ms reflex + 4 live WS tactical updates (<code>e2e_godot4_racer_ws.mjs</code>).</span></div>
     </div>
 

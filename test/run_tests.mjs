@@ -1940,6 +1940,103 @@ async function main() {
       assert.ok(demoJs.includes('save_skill_result'));
     });
 
+    await run('Compound Multi-Step Prompts, Dynamic Learned-Skill Routing & Godot 4 Skill-Saved Parity', async () => {
+      const ctx = { player_pos: [32, 0, 44], look_dir: [0, 0, -1], blueprints: [] };
+
+      // 1. Compound multi-step prompt parsing & regression guards
+      const compoundA = planSpatialIntentLocal('Build a cottage 10 blocks west and build a koi pond 10 blocks east', ctx);
+      assert.equal(compoundA.action, 'multi_step');
+      assert.equal(compoundA.steps.length, 2);
+      assert.equal(compoundA.steps[0].skill, 'build_cottage');
+      assert.equal(compoundA.steps[1].skill, 'build_koi_pond');
+
+      const compoundB = planSpatialIntentLocal('Build a bamboo pavilion 10 blocks west, then spawn a giant panda 6 blocks east', ctx);
+      assert.equal(compoundB.action, 'multi_step');
+      assert.equal(compoundB.steps.length, 2);
+      assert.equal(compoundB.steps[0].skill, 'build_bamboo_pavilion');
+      assert.equal(compoundB.steps[1].skill, 'spawn_pantry_asset');
+      assert.equal(compoundB.steps[1].params.asset_id, 'animal_panda_giant');
+
+      // Single-mansion with animals and follow-up blueprint patches must NOT split into multi_step
+      const mansionPlan = planSpatialIntentLocal('Build me a 2-story wooden mansion 10 blocks over there with a porch and 2 cows + a koala in a fenced yard', ctx);
+      assert.equal(mansionPlan.action, 'execute_skill');
+      assert.equal(mansionPlan.skill, 'build_mansion');
+
+      const patchPlan = planSpatialIntentLocal(
+        'Make the roof taller, add a second-floor balcony facing me, and add a rain frog by the porch',
+        { ...ctx, blueprints: [{ id: 'bp_1', skill: 'build_mansion', bounds: { min: [27, 0, 26], max: [37, 13, 34] } }] }
+      );
+      assert.equal(patchPlan.action, 'patch_blueprint');
+
+      // 2. Transactional execution + full atomic rollback on multi-step
+      const rt = new PassportRuntime({ baseDir: join(tempRoot, 'multi_ok_rt'), brainMode: 'local' });
+      const resMulti = await rt.handlePrompt('Build a cottage 10 blocks west and build a koi pond 10 blocks east');
+      assert.equal(resMulti.ok, true, `Multi-step execution failed: ${JSON.stringify(resMulti)}`);
+      assert.equal(resMulti.action, 'multi_step');
+      assert.equal(resMulti.steps_completed, 2);
+      assert.equal(resMulti.state.blueprints.length, 2);
+      const rbMulti = rt.rollback(resMulti.pre_multi_backup_id);
+      assert.equal(rbMulti.ok, true);
+      assert.equal(rt.world.zobristHex(), '0000000000000000');
+      assert.equal(rt.world.blockCount(), 0);
+
+      // Step-2 safety failure must atomically roll back step-1 mutations to clean initial Zobrist
+      const rtFail = new PassportRuntime({ baseDir: join(tempRoot, 'multi_fail_rt'), brainMode: 'local' });
+      rtFail.brain.planBuildIntent = async () => ({
+        action: 'multi_step',
+        steps: [
+          { action: 'execute_skill', skill: 'build_cottage', params: { origin: [10, 0, 12] } },
+          { action: 'execute_skill', skill: 'build_cottage', params: { origin: [31, 0, 43] } },
+        ],
+      });
+      const failRes = await rtFail.handlePrompt('build safe then overlap player');
+      assert.equal(failRes.ok, false);
+      assert.equal(failRes.rolled_back, true);
+      assert.equal(failRes.failed_step, 1);
+      assert.equal(failRes.zobrist_after, '0000000000000000');
+      assert.equal(rtFail.world.blockCount(), 0);
+
+      // GRPO oracle scoring for valid & unsafe multi_step payloads
+      const grpoPass = scoreGrpoCompletion({ mode: 'world_builder', world_context: ctx }, [compoundA]);
+      assert.equal(grpoPass.ok, true);
+      assert.equal(grpoPass.reward, 1);
+      const grpoBlock = scoreGrpoCompletion({ mode: 'world_builder', world_context: ctx }, [{
+        action: 'multi_step',
+        steps: [
+          { action: 'execute_skill', skill: 'build_cottage', params: { origin: [10, 0, 12] } },
+          { action: 'execute_skill', skill: 'build_cottage', params: { origin: [31, 0, 43] } },
+        ],
+      }]);
+      assert.equal(grpoBlock.ok, false);
+      assert.ok(grpoBlock.reward < 0);
+
+      // 3. Dynamic newly-learned Voyager skill natural-language routing (isolated skillsDir)
+      const dynSkillsDir = join(tempRoot, 'dyn_skills_v310');
+      mkdirSync(dynSkillsDir, { recursive: true });
+      const rtDyn = new PassportRuntime({ baseDir: join(tempRoot, 'dyn_rt_v310'), skillsDir: dynSkillsDir, brainMode: 'local' });
+      const savedBeacon = rtDyn.skills.saveCommunitySkill({
+        name: 'build_custom_beacon',
+        description: 'Grounded 3x3 plinth with beacon column',
+        defaults: { origin: [14, 0, 14] },
+        steps: [
+          { primitive: 'lay_foundation', args: { offset: [0, 0, 0], w: 3, d: 3, mat: 1 } },
+          { box: { offset: [1, 1, 1], size: [1, 2, 1], kind: 11 } },
+        ],
+      });
+      assert.equal(savedBeacon.ok, true);
+      const builtDyn = await rtDyn.handlePrompt('Build a custom beacon 10 blocks east');
+      assert.equal(builtDyn.ok, true, `Dynamic skill NL prompt failed: ${JSON.stringify(builtDyn)}`);
+      assert.equal(builtDyn.skill, 'build_custom_beacon');
+      assert.equal(builtDyn.doubt_kit_verdict, 'PASS');
+      assert.equal(readdirSync(join(ROOT, 'src', 'skills', 'community')).filter((f) => f.endsWith('.json')).length, 43);
+
+      // 4. Godot 4 Demo 1 Batch 2 critters & skill_saved signal parity
+      const gdMain = readFileSync(join(ROOT, 'demos', 'godot4-voxel-sandbox', 'scripts', 'main.gd'), 'utf8');
+      for (const tok of ['skill_saved', '_on_skill_saved', 'animal_panda_giant', 'animal_otter', 'animal_bunny', 'animal_cat_calico']) {
+        assert.ok(gdMain.includes(tok), `demos/godot4-voxel-sandbox/scripts/main.gd missing '${tok}'`);
+      }
+    });
+
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

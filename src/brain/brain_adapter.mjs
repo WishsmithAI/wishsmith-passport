@@ -58,7 +58,7 @@ function parseFirstProp(text) {
   return null;
 }
 
-const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village']);
+const VALID_BUILD_ACTIONS = new Set(['execute_skill', 'patch_blueprint', 'rollback', 'compose_village', 'multi_step']);
 const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_town', 'enchanted_sanctuary', 'wildwood_frontier', 'storybook_hamlet']);
 const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
 const VALID_DRIFT_STYLES = new Set(['early', 'late', 'smooth', 'tight']);
@@ -103,6 +103,17 @@ export function sanitizeBuildIntent(raw, validSkillNames = []) {
     const rawTheme = String(raw.theme || 'cozy_meadow').trim();
     const theme = VALID_VILLAGE_THEMES.has(rawTheme) ? rawTheme : 'cozy_meadow';
     return { action, theme };
+  }
+
+  if (action === 'multi_step') {
+    if (!Array.isArray(raw.steps) || raw.steps.length === 0 || raw.steps.length > 6) return null;
+    const steps = [];
+    for (const st of raw.steps) {
+      const cleanStep = sanitizeBuildIntent(st, validSkillNames);
+      if (!cleanStep || cleanStep.action === 'multi_step' || cleanStep.action === 'rollback') return null;
+      steps.push(cleanStep);
+    }
+    return { action, steps };
   }
 
   return { action: 'rollback' };
@@ -168,7 +179,11 @@ function parseAnimalList(text) {
   return out;
 }
 
-export function planSpatialIntentLocal(promptText, worldContext = {}) {
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function planSpatialIntentLocal(promptText, worldContext = {}, skills = [], _opts = {}) {
   const text = String(promptText || '').trim();
   const low = text.toLowerCase();
   const playerPos = worldContext.player_pos || [32, 0, 44];
@@ -225,6 +240,24 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
       patch,
       model_id: 'local/spatial-planner-v0.1',
     };
+  }
+
+  // Compound multi-step prompts (e.g. "Build a cottage 10 blocks west and build a koi pond 10 blocks east")
+  if (!_opts.noSplit) {
+    const parts = text
+      .split(/\s*(?:,\s*then\s+|;\s*|\band\s+(?:also\s+)?(?=(?:build|make|create|compose|spawn|place|summon|drop|put)\b)|\bthen\s+(?=(?:build|make|create|compose|spawn|place|summon|drop|put)\b))/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length >= 2 && parts.length <= 4) {
+      const steps = parts.map((p) => planSpatialIntentLocal(p, worldContext, skills, { noSplit: true }));
+      if (steps.every((st) => st && (st.action === 'execute_skill' || st.action === 'compose_village'))) {
+        return {
+          action: 'multi_step',
+          steps,
+          model_id: 'local/spatial-planner-v0.4',
+        };
+      }
+    }
   }
 
   // Multi-building settlement / themed village composition cues
@@ -311,6 +344,33 @@ export function planSpatialIntentLocal(promptText, worldContext = {}) {
         params: { origin: [tx, 0, tz] },
         model_id: 'local/spatial-planner-v0.2',
       };
+    }
+  }
+
+  // Dynamic lookup for newly-learned community Voyager skills saved at runtime
+  if (Array.isArray(skills) && skills.length > 0) {
+    const dynamicSkills = skills
+      .filter((s) => s && typeof s.name === 'string' && s.kind === 'community')
+      .sort((a, b) => b.name.length - a.name.length);
+    for (const s of dynamicSkills) {
+      const human = s.name.replace(/^build_/, '').replace(/_/g, ' ');
+      const dynRx = new RegExp(`\\b(?:${escapeRegExp(s.name)}|${escapeRegExp(human).replace(/\\ /g, '\\s+')})\\b`, 'i');
+      if (dynRx.test(low)) {
+        const distMatch = /(\d+)\s*(?:blocks?|meters?|m)\b/i.exec(low);
+        const dist = distMatch ? Math.max(4, Math.min(24, Number.parseInt(distMatch[1], 10))) : 10;
+        const dir = resolveSpatialDirection(low, lookDir);
+        let tx = Math.max(2, Math.min(44, Math.round(playerPos[0] + dir[0] * dist) - 3));
+        let tz = Math.max(2, Math.min(46, Math.round(playerPos[2] + dir[2] * dist) - 5));
+        if (tx <= playerPos[0] + 2 && tx + 13 >= playerPos[0] - 2 && tz <= playerPos[2] + 2 && tz + 9 >= playerPos[2] - 2) {
+          tz = Math.max(2, playerPos[2] - 12);
+        }
+        return {
+          action: 'execute_skill',
+          skill: s.name,
+          params: { origin: [tx, 0, tz] },
+          model_id: 'local/spatial-planner-v0.4',
+        };
+      }
     }
   }
 
@@ -447,7 +507,7 @@ export class BrainAdapter {
       }
     }
 
-    return planSpatialIntentLocal(promptText, worldContext);
+    return planSpatialIntentLocal(promptText, worldContext, skills);
   }
 
   async _tryOllama(promptText, worldContext, skills, validSkillNames = []) {

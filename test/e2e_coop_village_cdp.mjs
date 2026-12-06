@@ -261,6 +261,19 @@ async function main() {
     const stSanctuaryRestored = await waitIdle('s.blockCount === 0');
     assert.equal(stSanctuaryRestored.zobrist, '0000000000000000');
 
+    // 6. Compose 6th settlement 'storybook_hamlet' (Batch 2 wildlife + 50/50 skills) & undo atomically
+    await evalJs(`window.__PASSPORT_SANDBOX__.composeVillage('storybook_hamlet')`);
+    const stStorybook = await waitIdle('s.blueprints.length === 4 && s.blockCount > 250 && s.entityCount >= 8 && s.pendingOps === 0', 12000);
+    await evalJs('window.__PASSPORT_SANDBOX__.setCameraAngle(0.42, 0.46, 48);');
+    await sleep(400);
+    const storybookShot = await cdp('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(imgDir, 'demo1_storybook_hamlet.png'), Buffer.from(storybookShot.data, 'base64'));
+
+    await evalJs(`document.getElementById('btn-undo').click()`);
+    await sleep(350);
+    const stStorybookRestored = await waitIdle('s.blockCount === 0');
+    assert.equal(stStorybookRestored.zobrist, '0000000000000000');
+
     assert.deepEqual(jsErrors, [], `Unexpected JS errors: ${jsErrors.join('; ')}`);
     assert.deepEqual(failedHttp, [], `Unexpected failed HTTP requests: ${failedHttp.join('; ')}`);
 
@@ -277,7 +290,10 @@ async function main() {
         sanctuaryBlocks: stSanctuary.blockCount,
         sanctuaryEntities: stSanctuary.entityCount,
         sanctuaryDiffAdded: sanctuaryDiff.addedCount,
-        restoredZobrist: stSanctuaryRestored.zobrist,
+        storybookPlots: stStorybook.blueprints.length,
+        storybookBlocks: stStorybook.blockCount,
+        storybookEntities: stStorybook.entityCount,
+        restoredZobrist: stStorybookRestored.zobrist,
       })
     );
   } finally {

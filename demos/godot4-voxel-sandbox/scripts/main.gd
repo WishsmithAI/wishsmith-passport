@@ -33,6 +33,15 @@ const CRITTER_PALETTE := {
 	"animal_owl": { "color": Color("#78350f"), "dims": Vector3(0.38, 0.52, 0.38) },
 	"animal_sheep": { "color": Color("#f8fafc"), "dims": Vector3(0.62, 0.72, 0.86) },
 	"animal_chicken": { "color": Color("#fef08a"), "dims": Vector3(0.34, 0.42, 0.44) },
+	"animal_otter": { "color": Color("#92400e"), "dims": Vector3(0.45, 0.65, 0.72) },
+	"animal_hedgehog": { "color": Color("#b45309"), "dims": Vector3(0.34, 0.34, 0.42) },
+	"animal_bunny": { "color": Color("#d97706"), "dims": Vector3(0.36, 0.48, 0.46) },
+	"animal_corgi": { "color": Color("#ea580c"), "dims": Vector3(0.44, 0.56, 0.78) },
+	"animal_cat_calico": { "color": Color("#f59e0b"), "dims": Vector3(0.38, 0.52, 0.64) },
+	"animal_panda_giant": { "color": Color("#f8fafc"), "dims": Vector3(0.75, 1.05, 0.85) },
+	"animal_turtle": { "color": Color("#15803d"), "dims": Vector3(0.44, 0.38, 0.52) },
+	"animal_flamingo": { "color": Color("#fb7185"), "dims": Vector3(0.46, 1.15, 0.58) },
+	"animal_duckling": { "color": Color("#fde047"), "dims": Vector3(0.30, 0.36, 0.36) },
 	"prop_lantern": { "color": Color("#fde047"), "dims": Vector3(0.35, 0.55, 0.35) },
 	"prop_oak_tree": { "color": Color("#166534"), "dims": Vector3(1.10, 2.20, 1.10) },
 }
@@ -293,6 +302,7 @@ func _setup_passport() -> void:
 	passport_client.coop_result_received.connect(_on_coop_result)
 	passport_client.guard_blocked.connect(_on_guard_blocked)
 	passport_client.state_received.connect(_on_state_received)
+	passport_client.skill_saved.connect(_on_skill_saved)
 	add_child(passport_client)
 	var env_ws := OS.get_environment("PASSPORT_WS_URL")
 	if env_ws != "":
@@ -387,6 +397,10 @@ func _on_guard_blocked(findings: Array) -> void:
 	if findings.size() > 0 and typeof(findings[0]) == TYPE_DICTIONARY:
 		code = str(findings[0].get("code", code))
 	status_banner = "Doubt Kit Blocked: %s" % code
+	_update_hud()
+
+func _on_skill_saved(info: Dictionary) -> void:
+	status_banner = "Voyager Skill Learned: %s" % str(info.get("skill", "skill"))
 	_update_hud()
 
 func _unhandled_input(event: InputEvent) -> void:

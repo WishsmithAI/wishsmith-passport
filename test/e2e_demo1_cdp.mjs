@@ -75,7 +75,9 @@ async function main() {
   mkdirSync(imgDir, { recursive: true });
   mkdirSync(join(ROOT, 'traces'), { recursive: true });
 
-  const srv = await startPassportServer({ port: 0, baseDir: workDir });
+  const skillsDir = join(workDir, 'skills');
+  mkdirSync(skillsDir, { recursive: true });
+  const srv = await startPassportServer({ port: 0, baseDir: workDir, skillsDir });
   const cdpPort = await getFreePort();
 
   const chrome = spawn(
@@ -299,6 +301,44 @@ async function main() {
     const stAfterSpawnUndo = await waitIdle();
     assert.equal(stAfterSpawnUndo.entityCount, 0);
     assert.equal(stAfterSpawnUndo.zobrist, initialZobrist);
+    await evalJs(`document.getElementById('btn-skills').click()`);
+
+    // Stage 5b: Interactive + Teach Skill Voyager modal -> WS save_skill -> skill_saved broadcast -> Build -> Undo
+    await evalJs(`(() => {
+      document.getElementById('btn-skills').click();
+      document.getElementById('tab-skills').click();
+      document.getElementById('btn-toggle-teach').click();
+      document.getElementById('teach-name').value = 'build_cdp_obelisk';
+      document.getElementById('teach-desc').value = 'CDP live invented obelisk';
+      document.getElementById('teach-template').value = 'obelisk';
+      document.getElementById('btn-save-skill').click();
+    })()`);
+    let learnedOk = false;
+    for (let i = 0; i < 40; i++) {
+      learnedOk = await evalJs(`(document.getElementById('tab-skills')?.textContent || '').includes('51')`);
+      if (learnedOk) break;
+      await sleep(100);
+    }
+    assert.equal(learnedOk, true, 'Expected Skills (51) after saving build_cdp_obelisk');
+    const builtLearned = await evalJs(`(() => {
+      const f = document.getElementById('skill-filter');
+      f.value = 'build_cdp_obelisk';
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+      const row = [...document.querySelectorAll('#skills-list .skill-row')].find((r) => r.textContent.includes('build_cdp_obelisk'));
+      if (!row) return false;
+      row.click();
+      f.value = '';
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    assert.equal(builtLearned, true, 'Expected clickable build_cdp_obelisk row in Skills drawer');
+    const stLearnedBuilt = await waitIdle(12);
+    assert.ok(stLearnedBuilt.blockCount >= 12, `Expected >= 12 blocks from learned obelisk, got ${stLearnedBuilt.blockCount}`);
+    await evalJs(`document.getElementById('btn-undo').click()`);
+    await sleep(300);
+    const stAfterLearnedUndo = await waitIdle();
+    assert.equal(stAfterLearnedUndo.blockCount, 0);
+    assert.equal(stAfterLearnedUndo.zobrist, initialZobrist);
     await evalJs(`document.getElementById('btn-skills').click()`);
 
     // Stage 6: Record one hard-negative BLOCK trace for Session 2 RLVR dataset

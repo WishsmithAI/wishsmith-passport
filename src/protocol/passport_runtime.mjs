@@ -385,6 +385,39 @@ export class PassportRuntime {
           modelId: intent.model_id,
         });
       }
+      if (intent.action === 'multi_step') {
+        const preBackup = this.backups.createBackup(this.world, { reason: 'pre_multi_step', label: 'multi_step' });
+        if (!preBackup.ok) {
+          return { ok: false, action: 'multi_step', error: preBackup.error || 'Backup failed before multi_step' };
+        }
+        const results = [];
+        for (let i = 0; i < (intent.steps || []).length; i++) {
+          const stepRes = runIntent(intent.steps[i]);
+          if (!stepRes.ok) {
+            this.rollback(preBackup.id);
+            return {
+              ok: false,
+              action: 'multi_step',
+              failed_step: i,
+              error: stepRes.error || stepRes.code || 'MULTI_STEP_FAILED',
+              findings: stepRes.findings || [],
+              rolled_back: true,
+              pre_multi_backup_id: preBackup.id,
+              zobrist_after: this.world.zobristHex(),
+            };
+          }
+          results.push(stepRes);
+        }
+        return {
+          ok: true,
+          action: 'multi_step',
+          steps_completed: results.length,
+          pre_multi_backup_id: preBackup.id,
+          results,
+          zobrist_after: this.world.zobristHex(),
+          state: this.getState(),
+        };
+      }
       return this.executeSkill(intent.skill || 'build_mansion', intent.params || {}, {
         userPrompt: promptText,
         modelId: intent.model_id,
