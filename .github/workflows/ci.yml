@@ -45,6 +45,8 @@ jobs:
         run: node ./bin/passport.mjs eval --mode local
       - name: Run live Studio <-> Passport cross-process bridge E2E
         run: node ./test/e2e_studio_bridge.mjs
+      - name: Run live v1.8.0 BYOS Vault & Guest Pass HTTP E2E
+        run: node ./test/e2e_v18_guest_pass_http.mjs
       - name: Clean-room SPDX provenance & trace isolation firewall
         run: node ./bin/passport.mjs provenance --self-test && node ./bin/passport.mjs provenance --json
       - name: Build static showcase site

@@ -57,5 +57,6 @@ export {
   sanitizePortableProfile,
   encryptByosPassportVault,
   decryptByosPassportVault,
+  verifyByosVaultEnvelope,
 } from './core/byos_vault.mjs';
 export { GuestPassManager, buildCompactQrBadgeSvg } from './protocol/guest_pass_manager.mjs';

@@ -492,6 +492,7 @@ export declare function isValidPassportId(id: unknown): boolean;
 export declare function sanitizePortableProfile(raw?: Record<string, unknown>): Record<string, unknown>;
 export declare function encryptByosPassportVault(rawProfile: Record<string, unknown>, passphrase: string): Record<string, unknown>;
 export declare function decryptByosPassportVault(envelope: Record<string, unknown>, passphrase: string): Record<string, unknown>;
+export declare function verifyByosVaultEnvelope(payload: unknown): Record<string, unknown>;
 export declare function buildCompactQrBadgeSvg(inviteFragment: string, sizePx?: number): string;
 export declare class GuestPassManager {
   constructor(opts: { backupManager: BackupManager; roomManager?: RoomManager });

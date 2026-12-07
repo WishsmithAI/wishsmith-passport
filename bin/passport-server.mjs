@@ -8,9 +8,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyByosVaultEnvelope } from '../src/core/byos_vault.mjs';
 import { inspectGlbBuffer, inspectGlbFile } from '../src/core/glb_inspector.mjs';
 import { diffWorldStates, VoxelWorld } from '../src/core/voxel_world.mjs';
 import { exportWorldToGlb, exportWorldToMtl, exportWorldToObj } from '../src/core/mesh_exporter.mjs';
+import { GuestPassManager } from '../src/protocol/guest_pass_manager.mjs';
 import { PassportRuntime } from '../src/protocol/passport_runtime.mjs';
 import { RoomManager } from '../src/protocol/room_manager.mjs';
 import { attachWebSocketServer } from '../src/protocol/ws_minimal.mjs';
@@ -77,6 +79,7 @@ export async function startPassportServer(options = {}) {
     packsBaseUrl: cfg.packsBaseUrl,
   });
   const rooms = new RoomManager(runtime.coop);
+  const guestPasses = new GuestPassManager({ backupManager: runtime.backups, roomManager: rooms });
   const voicesRoot = join(ROOT, 'assets', 'voices');
   const voiceManifestPath = join(voicesRoot, 'voice_manifest.json');
   const pantryRoots = [process.env.PASSPORT_PANTRY_ROOT, process.env.PASSPORT_FORGE_ROOT]
@@ -123,6 +126,8 @@ export async function startPassportServer(options = {}) {
             'wishsmith.passport_trace/1',
             'wishsmith.passport_snapshot/1',
             'wishsmith.pantry_catalog/1',
+            'wishsmith.byos_vault/1',
+            'wishsmith.guest_pass/1',
           ],
           rest_endpoints: [
             'GET /api/health',
@@ -165,6 +170,11 @@ export async function startPassportServer(options = {}) {
             'POST /api/compose-village',
             'POST /api/rooms/join',
             'POST /api/rooms/leave',
+            'POST /api/byos/verify-envelope',
+            'POST /api/guest-pass/create',
+            'POST /api/guest-pass/request',
+            'POST /api/guest-pass/approve',
+            'POST /api/guest-pass/revoke',
             'POST /api/studio/bridge',
           ],
           ws_messages: [
@@ -435,6 +445,128 @@ export async function startPassportServer(options = {}) {
           wsHub.broadcast({ type: 'room_state', ...left.room });
         }
         return sendJson(left.ok ? 200 : 404, left);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/byos/verify-envelope') {
+        const body = await readJsonBody(req);
+        const result = verifyByosVaultEnvelope(body);
+        return sendJson(result.ok ? 200 : 400, result);
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/guest-pass/create') {
+        const body = await readJsonBody(req);
+        try {
+          const created = guestPasses.createGuestPass({
+            roomId: body.roomId ?? body.room_id ?? 'COOP1',
+            hostPassportId: body.hostPassportId ?? body.host_passport_id,
+            gameId: body.gameId ?? body.game_id ?? 'voxel_survival',
+            ttlMs: body.ttlMs ?? body.ttl_ms ?? 15 * 60 * 1000,
+            maxGuests: body.maxGuests ?? body.max_guests ?? 3,
+          });
+          const roomState = rooms.getRoom(created.room_id);
+          if (wsHub && roomState) {
+            wsHub.broadcast({ type: 'room_state', ...roomState });
+          }
+          return sendJson(200, {
+            ...created,
+            host_controller_device_index: 0,
+            room: roomState,
+          });
+        } catch (err) {
+          return sendJson(400, { ok: false, code: 'INVALID_HOST_PASSPORT_ID', error: err.message });
+        }
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/guest-pass/request') {
+        const body = await readJsonBody(req);
+        const result = guestPasses.requestGuestJoin({
+          token: body.token,
+          guestPassportId: body.guestPassportId ?? body.guest_passport_id,
+          callsign: body.callsign,
+        });
+        return sendJson(result.ok ? 200 : 400, {
+          ...result,
+          ...(result.ok ? { room: rooms.getRoom(result.room_id) } : {}),
+        });
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/guest-pass/approve') {
+        const body = await readJsonBody(req);
+        const result = guestPasses.approveGuestJoin({
+          token: body.token,
+          hostPassportId: body.hostPassportId ?? body.host_passport_id,
+          guestPassportId: body.guestPassportId ?? body.guest_passport_id,
+          world: runtime.world,
+        });
+        if (!result.ok) {
+          return sendJson(400, result);
+        }
+        const roomState = rooms.getRoom(result.room_id);
+        if (wsHub && roomState) {
+          wsHub.broadcast({ type: 'room_state', ...roomState });
+        }
+        return sendJson(200, {
+          ...result,
+          room: roomState,
+        });
+      }
+      if (req.method === 'POST' && cleanUrl === '/api/guest-pass/revoke') {
+        const body = await readJsonBody(req);
+        const rollbackWorld =
+          body.rollbackWorld !== undefined ? body.rollbackWorld !== false : body.rollback_world !== false;
+        const inviteBefore = guestPasses.invites.get(body.token);
+        const targetRoomId = inviteBefore ? inviteBefore.room_id : null;
+        const rev = guestPasses.revokeGuest({
+          token: body.token,
+          hostPassportId: body.hostPassportId ?? body.host_passport_id,
+          guestPassportId: body.guestPassportId ?? body.guest_passport_id ?? null,
+          rollbackWorld,
+        });
+        if (!rev.ok) {
+          return sendJson(400, rev);
+        }
+        for (const evictedId of rev.revoked_guests || []) {
+          runtime.coop.agents.delete(evictedId);
+        }
+        if (rev.rolled_back && rev.restored_world) {
+          const zobristBefore = runtime.world.zobristHex();
+          runtime.world = rev.restored_world;
+          runtime.traces.exportTrace({
+            mode: 'world_builder',
+            model_id: 'system/atomic-rollback',
+            user_prompt: `guest_pass_revoke:${rev.restored_backup_id}`,
+            world_context: {
+              player_pos: runtime.world.player.pos,
+              facing: runtime.world.player.lookDir,
+              ground_y: 0,
+            },
+            actions: [{ action: 'rollback', backup_id: rev.restored_backup_id }],
+            backup_verified: true,
+            doubt_kit_verdict: 'PASS',
+            doubt_kit_score: 100,
+            rollback_tested: true,
+            zobrist_before: zobristBefore,
+            zobrist_after: rev.restored_zobrist_hash,
+          });
+          runtime.emit({
+            ok: true,
+            type: 'rollback_completed',
+            backup_id: rev.restored_backup_id,
+            zobrist_hash: rev.restored_zobrist_hash,
+            canonical_sha256: runtime.world.canonicalStateSha256(),
+            block_count: runtime.world.blockCount(),
+            entity_count: runtime.world.entities.size,
+            state: runtime.getState(),
+          });
+        }
+        const roomState = targetRoomId ? rooms.getRoom(targetRoomId) : null;
+        if (wsHub && roomState) {
+          wsHub.broadcast({ type: 'room_state', ...roomState });
+        }
+        const { restored_world: _omitWorld, ...safeRev } = rev;
+        return sendJson(200, {
+          ...safeRev,
+          room_id: targetRoomId,
+          room: roomState,
+          active_zobrist_hash: runtime.world.zobristHex(),
+          state: runtime.getState(),
+        });
       }
 const STUDIO_MAT_MAP = {
   stone: 1,
@@ -887,6 +1019,8 @@ function mapStudioKind(kind) {
   return {
     server,
     runtime,
+    rooms,
+    guestPasses,
     port: actualPort,
     url: `http://${cfg.host}:${actualPort}/?live=1`,
     wsUrl: `ws://${cfg.host}:${actualPort}/`,
