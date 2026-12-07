@@ -15,7 +15,10 @@ jobs:
         with:
           node-version: '22'
       - name: Run unit and integration tests
-        run: node ./test/run_tests.mjs
+        run: |
+          node ./test/run_tests.mjs
+          node ./src/core/byos_vault.mjs
+          node ./src/protocol/guest_pass_manager.mjs
       - name: Run 10-scenario adversarial chaos stress suite
         run: node ./test/chaos_stress_test.mjs
       - name: Run brain provider & critic self-repair E2E tests

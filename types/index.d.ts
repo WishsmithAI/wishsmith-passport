@@ -484,3 +484,19 @@ export declare function stepCoopVerbReflex(verb: string, telemetry?: Record<stri
 export declare const WAVE8_LIVE_EDIT_VERBS: string[];
 export declare function compileWave8Edit(verb: string, params?: Record<string, unknown>, resolver?: PantryResolver | null): Record<string, unknown>;
 export declare function parseLlmJson(rawText: unknown): { ok: boolean; value: Record<string, unknown> | null };
+
+export declare const BYOS_VAULT_SCHEMA: string;
+export declare const PASSPORT_ID_RE: RegExp;
+export declare function generatePassportId(): string;
+export declare function isValidPassportId(id: unknown): boolean;
+export declare function sanitizePortableProfile(raw?: Record<string, unknown>): Record<string, unknown>;
+export declare function encryptByosPassportVault(rawProfile: Record<string, unknown>, passphrase: string): Record<string, unknown>;
+export declare function decryptByosPassportVault(envelope: Record<string, unknown>, passphrase: string): Record<string, unknown>;
+export declare function buildCompactQrBadgeSvg(inviteFragment: string, sizePx?: number): string;
+export declare class GuestPassManager {
+  constructor(opts: { backupManager: BackupManager; roomManager?: RoomManager });
+  createGuestPass(opts: { roomId?: string; hostPassportId: string; gameId?: string; ttlMs?: number; maxGuests?: number }): Record<string, unknown>;
+  requestGuestJoin(opts: { token: string; guestPassportId: string; callsign?: string; nowMs?: number }): Record<string, unknown>;
+  approveGuestJoin(opts: { token: string; hostPassportId: string; guestPassportId: string; world: VoxelWorld }): Record<string, unknown>;
+  revokeGuest(opts: { token: string; hostPassportId: string; guestPassportId?: string | null; rollbackWorld?: boolean }): Record<string, unknown>;
+}

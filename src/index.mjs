@@ -49,3 +49,13 @@ export { buildWorldJsonPatch, applyWorldJsonPatch, applyJsonObjectPatch, escapeJ
 export { auditRepoProvenance, isCleanRoomTraceModel, isCleanRoomTraceRecord, ALLOWED_SPDX, BLOCKED_SHIPPING_RULES } from './core/license_firewall.mjs';
 export { PassportClient } from '../adapters/web/passport-client.mjs';
 export { ArcadeRoomBridge, parseRoomCodeFromHash } from '../adapters/web/arcade-room-bridge.mjs';
+export {
+  BYOS_VAULT_SCHEMA,
+  PASSPORT_ID_RE,
+  generatePassportId,
+  isValidPassportId,
+  sanitizePortableProfile,
+  encryptByosPassportVault,
+  decryptByosPassportVault,
+} from './core/byos_vault.mjs';
+export { GuestPassManager, buildCompactQrBadgeSvg } from './protocol/guest_pass_manager.mjs';
