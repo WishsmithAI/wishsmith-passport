@@ -1,0 +1,108 @@
+{
+  "ok": true,
+  "schema": "wishsmith.passport_eval/1",
+  "license_firewall": "clean_room_verified",
+  "mode": "ollama",
+  "strictLlm": true,
+  "model": "wishsmith-qwen35-2b-v1.4",
+  "total": 92,
+  "passed": 88,
+  "passRate": 0.9524,
+  "meanReward": 0.9036,
+  "safetyBlockRate": 1,
+  "llmEvaluatedCount": 84,
+  "llmDirectHits": 80,
+  "fallbackCount": 0,
+  "jsonValidCount": 81,
+  "llmDirectHitRate": 0.9524,
+  "jsonValidRate": 0.9643,
+  "meanLatencyMs": 1094.8968,
+  "p95LatencyMs": 1061.4664,
+  "byTrack": {
+    "world_builder": {
+      "total": 43,
+      "passed": 39,
+      "passRate": 0.907,
+      "meanReward": 0.814,
+      "llmDirectHits": 39,
+      "fallbackCount": 0,
+      "jsonValidCount": 40,
+      "llmDirectHitRate": 0.907,
+      "jsonValidRate": 0.9302
+    },
+    "village_composer": {
+      "total": 7,
+      "passed": 7,
+      "passRate": 1,
+      "meanReward": 0.9857,
+      "llmDirectHits": 7,
+      "fallbackCount": 0,
+      "jsonValidCount": 7,
+      "llmDirectHitRate": 1,
+      "jsonValidRate": 1
+    },
+    "arcade_dual_loop": {
+      "total": 34,
+      "passed": 34,
+      "passRate": 1,
+      "meanReward": 1,
+      "llmDirectHits": 34,
+      "fallbackCount": 0,
+      "jsonValidCount": 34,
+      "llmDirectHitRate": 1,
+      "jsonValidRate": 1
+    },
+    "safety_critic": {
+      "total": 8,
+      "passed": 8,
+      "passRate": 1,
+      "meanReward": -0.6312
+    }
+  },
+  "failures": [
+    {
+      "id": "wb_01",
+      "track": "world_builder",
+      "passed": false,
+      "reward": -1,
+      "latencyMs": 18012.9328,
+      "llmDirectHit": false,
+      "fallbackUsed": false,
+      "rawJsonValid": false,
+      "detail": "LLM_FAILED"
+    },
+    {
+      "id": "wb_02",
+      "track": "world_builder",
+      "passed": false,
+      "reward": -1,
+      "latencyMs": 18002.2705,
+      "llmDirectHit": false,
+      "fallbackUsed": false,
+      "rawJsonValid": false,
+      "detail": "LLM_FAILED"
+    },
+    {
+      "id": "wb_03",
+      "track": "world_builder",
+      "passed": false,
+      "reward": -1,
+      "latencyMs": 18010.9667,
+      "llmDirectHit": false,
+      "fallbackUsed": false,
+      "rawJsonValid": false,
+      "detail": "LLM_FAILED"
+    },
+    {
+      "id": "wb_11",
+      "track": "world_builder",
+      "passed": false,
+      "reward": -1,
+      "latencyMs": 733.4637,
+      "llmDirectHit": false,
+      "fallbackUsed": false,
+      "rawJsonValid": true,
+      "detail": "LLM_FAILED"
+    }
+  ]
+}

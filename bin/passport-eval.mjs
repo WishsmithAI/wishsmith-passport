@@ -121,6 +121,16 @@ export const EVAL_BENCHMARK_TASKS = [
 ];
 
 export const CLEAN_MODEL_PRESETS = {
+  '2b-v14': {
+    model: 'wishsmith-qwen35-2b-v1.4',
+    base: 'Qwen/Qwen3.5-2B',
+    spdx: 'Apache-2.0',
+  },
+  '4b-v05': {
+    model: 'wishsmith-gamecoder:4b-v05',
+    base: 'Qwen/Qwen3-4B-Instruct-2507',
+    spdx: 'Apache-2.0',
+  },
   '4b-v04': {
     model: 'wishsmith-gamecoder:4b-v04',
     base: 'Qwen/Qwen3-4B-Instruct-2507',
@@ -166,7 +176,7 @@ export async function runPassportEval({
       await fetch(`${brain.ollamaUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: brain.ollamaModel, stream: false, format: 'json', options: { num_predict: 16 }, messages: [{ role: 'user', content: 'Return {"ok":true}' }] }),
+        body: JSON.stringify({ model: brain.ollamaModel, stream: false, think: false, format: 'json', options: { num_predict: 16 }, messages: [{ role: 'user', content: 'Return {"ok":true}' }] }),
       });
     } catch {}
   }

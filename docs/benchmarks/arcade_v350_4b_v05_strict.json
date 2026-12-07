@@ -1,0 +1,17 @@
+{
+  "schema": "wishsmith.arcade_v350_passport_eval/1",
+  "arcade_version": "3.5.0",
+  "mode": "openai",
+  "strictLlm": true,
+  "model": "wishsmith-gamecoder:4b-v05",
+  "kits_total": 48,
+  "kits_passed": 48,
+  "kits_pass_rate": 1,
+  "kits_json_valid_rate": 1,
+  "flagships_total": 28,
+  "flagships_passed": 28,
+  "flagships_pass_rate": 1,
+  "flagships_json_valid_rate": 1,
+  "kit_failures": [],
+  "flagship_failures": []
+}

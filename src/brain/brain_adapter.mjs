@@ -630,6 +630,7 @@ export class BrainAdapter {
         body: JSON.stringify({
           model: this.ollamaModel,
           stream: false,
+          think: false,
           format: 'json',
           options: { temperature: 0.1, num_predict: 384 },
           messages: [
@@ -720,6 +721,7 @@ export class BrainAdapter {
         body: JSON.stringify({
           model: modelName,
           response_format: { type: 'json_object' },
+          chat_template_kwargs: { enable_thinking: false },
           messages: [
             {
               role: 'system',
@@ -793,6 +795,7 @@ export class BrainAdapter {
           body: JSON.stringify({
             model: this.ollamaModel,
             stream: false,
+            think: false,
             format: 'json',
             options: { temperature: 0.1, num_predict: 128 },
             messages: [
@@ -822,14 +825,17 @@ export class BrainAdapter {
         const baseUrl = this.openaiBaseUrl || process.env.PASSPORT_LLM_BASE_URL;
         const modelName = this.openaiModel || process.env.PASSPORT_LLM_MODEL || 'gpt-4o-mini';
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1500);
+        const timer = setTimeout(() => controller.abort(), this.hookTimeoutMs);
         const resp = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
           signal: controller.signal,
           body: JSON.stringify({
             model: modelName,
+            temperature: 0.1,
+            max_tokens: 128,
             response_format: { type: 'json_object' },
+            chat_template_kwargs: { enable_thinking: false },
             messages: [
               { role: 'system', content: sys },
               { role: 'user', content: JSON.stringify(payload) },
@@ -839,8 +845,11 @@ export class BrainAdapter {
         clearTimeout(timer);
         if (resp.ok) {
           const data = await resp.json();
-          const parsed = JSON.parse(data?.choices?.[0]?.message?.content || '{}');
-          clean = sanitizeHookDecision(parsed, allowed);
+          const parsed = parseLlmJson(data?.choices?.[0]?.message?.content || '');
+          rawJsonValid = parsed.ok;
+          if (parsed.ok) {
+            clean = sanitizeHookDecision(parsed.value, allowed);
+          }
           modelId = `openai/${modelName || 'compat'}`;
         }
       } catch {}
@@ -874,6 +883,7 @@ export class BrainAdapter {
         body: JSON.stringify({
           model: this.ollamaModel,
           stream: false,
+          think: false,
           format: 'json',
           options: { temperature: 0.1, num_predict: 160 },
           messages: [
@@ -909,7 +919,7 @@ export class BrainAdapter {
     if (!apiKey || !baseUrl) return null;
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1500);
+      const timer = setTimeout(() => controller.abort(), this.hookTimeoutMs);
       const resp = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: {
@@ -919,7 +929,10 @@ export class BrainAdapter {
         signal: controller.signal,
         body: JSON.stringify({
           model: modelName,
+          temperature: 0.1,
+          max_tokens: 160,
           response_format: { type: 'json_object' },
+          chat_template_kwargs: { enable_thinking: false },
           messages: [
             {
               role: 'system',

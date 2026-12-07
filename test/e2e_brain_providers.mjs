@@ -34,6 +34,7 @@ async function main() {
 
     if (req.url === '/api/chat') {
       ollamaCalls++;
+      assert.equal(body.think, false, 'Expected think:false in Ollama /api/chat payload for Qwen3.5');
       const sys = body.messages?.[0]?.content || '';
       if (sys.includes('apex_hug')) {
         return replyJson({
