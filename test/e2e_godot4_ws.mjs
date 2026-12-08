@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live Headless Godot 4.4.1 <-> passport-server.mjs 6-Stage WebSocket Integration E2E Test
  * Tests our real `adapters/godot4/PassportClient.gd` over localhost TCP WebSockets inside Godot 4.4.1:

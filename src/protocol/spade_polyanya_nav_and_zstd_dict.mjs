@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Passport Sweep #5 (`TR-03 C3` & `TR-07`) —
  *   1. Incremental `750 mm`-Sector Dynamic Multi-Floor Portal Navmesh (`IncrementalMultiFloorNavmesh`)

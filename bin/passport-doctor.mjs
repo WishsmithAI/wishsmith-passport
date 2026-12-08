@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport Project Doctor CLI (`wishsmith-passport-doctor`)
  * Validates `passport.json` (`wishsmith.passport_hook/1`), Dual-Loop action dispatch,

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live Headless Godot 4.4.1 Dual-Loop Kart Racer WebSocket E2E Test
  * Instantiates the real `demos/godot4-kart-racer/scripts/main.gd` + `PassportClient.gd`,

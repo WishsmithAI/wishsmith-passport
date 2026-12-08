@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live Session 2 Forge Batch 7 (20/20 Rigged & Animated WebP PBR GLBs) Chrome CDP Proof
  * When PASSPORT_FORGE_DROPS_DIR points at drops/pantry/ containing Batch 7, verifies:

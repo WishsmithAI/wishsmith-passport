@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Pantry v2.1.1 Immutable Range-206 Binary Pack Reader (`wishsmith.pantry_packs/1`)
  * Reads 16-byte-aligned GLB slices from local `pantry_pack_01..08.bin` archives or

@@ -11,8 +11,8 @@
       "import": "./src/index.mjs"
     }
   },
-  "license": "MIT",
-  "author": "Wishsmith AI <wishsmithAI@gmail.com>",
+  "license": "MIT OR Apache-2.0",
+  "author": "Nathan Chandler (Wishsmith Multimedia Commons)",
   "bin": {
     "wishsmith-passport": "./bin/passport.mjs",
     "wishsmith-passport-server": "./bin/passport-server.mjs",

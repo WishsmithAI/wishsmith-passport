@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Face-Culled Voxel-to-Wavefront (.OBJ / .MTL) & Binary glTF 2.0 (.GLB) Exporter
  * Converts wishsmith.passport/1 VoxelWorld geometry (0.75m voxel pitch) into

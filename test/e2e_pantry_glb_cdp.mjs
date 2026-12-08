@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live CC0 .glb Pantry Streaming E2E Test (Headless Chrome CDP)
  * When PASSPORT_PANTRY_ROOT & PASSPORT_PANTRY_CATALOG are set, verifies that Demo 1:

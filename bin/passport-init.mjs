@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport — One-Command Drop-In Bootstrapper (`passport-init`)
  * Auto-detects Godot 4, HTML5/Web, or Unity projects and installs:

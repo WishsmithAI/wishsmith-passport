@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Layer 1 Deterministic 60 Hz Reflex Policies for Session 3's 6 Couch-Co-Op Toybox Verbs
  * (`chained_players`, `shared_body`, `one_input_many_players`, `physics_ball_sport`, `seek_and_scan`, `familiar_p2`).

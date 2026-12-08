@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Core Wishsmith Passport Runtime (wishsmith.passport/1)
  * Connects Layer 1 (VoxelWorld + BackupManager + DoubtKitGuard + TraceExporter),

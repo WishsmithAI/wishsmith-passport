@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Universal wishsmith.passport_hook/1 Driver
  * Validates genre sidecars (kart_racer, party_minigame, platformer_3d, mini_golf, world_builder)

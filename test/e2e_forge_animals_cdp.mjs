@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live Session 2 Forge Batch 1 (20/20 MIT PBR Animals with EXT_texture_webp) E2E Chrome CDP Proof
  * When PASSPORT_FORGE_CATALOG & PASSPORT_FORGE_ROOT are set, verifies that Demo 1:

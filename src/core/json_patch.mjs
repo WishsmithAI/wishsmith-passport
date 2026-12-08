@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Reversible RFC 6902 JSON Patch Engine for Wishsmith Agent Passport
  * Produces bidirectional RFC 6902 patch & inverse_patch arrays across

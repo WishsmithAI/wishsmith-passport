@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport Server (wishsmith.passport/1)
  * Serves Demo 1 Voxel & Pantry Sandbox over HTTP + real-time WebSocket protocol.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Multi-Agent Co-Play Room Manager (`#room=` bridge for Session 2 Studio & Session 3 Arcade)
  * Manages shared room membership (up to 4 human/AI peers) and assigns non-overlapping

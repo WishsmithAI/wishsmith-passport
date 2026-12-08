@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Layer 1: Deterministic 60 Hz Kart Racing Reflex Kernel (< 1 ms, zero LLM blocking)
  * Parametric Catmull-Rom closed circuit + PD spline steering + drift charge + boost + wall avoidance.

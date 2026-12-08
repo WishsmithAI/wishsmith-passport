@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Multi-Agent Co-Op Coordinator (1-4 concurrent Agent Passports)
  * Assigns non-overlapping yard bounds (R2/R3 isolation) and per-agent R9 TokenBuckets

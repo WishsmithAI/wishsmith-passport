@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * RLVR Trajectory Factory (wishsmith.passport_trace/1)
  * Generates a balanced, deterministic trace corpus for Session 2's Wishsmith-GameCoder

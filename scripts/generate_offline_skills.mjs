@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Compiles all declarative community spatial skills (src/skills/community/*.json)
  * at origin [0, 0, 0] into a zero-dependency browser bundle:

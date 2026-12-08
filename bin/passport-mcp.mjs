@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport — Zero-Dependency stdio MCP Server (JSON-RPC 2.0)
  * Strictly <= 6 scoped tools (6 tools total) with <= 24 KB reply payload cap.

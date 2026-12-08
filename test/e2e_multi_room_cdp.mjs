@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Multi-Tab Live `#room=` Co-Op Chrome CDP E2E Verification
  * Opens two independent browser tabs in the same `#room=COOP88` session:

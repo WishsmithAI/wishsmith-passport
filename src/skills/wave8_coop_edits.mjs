@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Layer 2 Co-Op RFC 6902 Live-Editing Verbs for Session 3's 6 Wave 8 Arcade Kits
  * (`place_domino_chain`, `stack_critter_totem`, `flip_gravity_pad`,

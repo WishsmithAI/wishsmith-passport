@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+# SPDX-License-Identifier: MIT OR Apache-2.0
 extends Node3D
 ## Wishsmith Agent Passport — Native Godot 4.4.1 Demo 2 (60 Hz Dual-Loop Kart Racer)
 ## 60 Hz deterministic spline reflex controller + PassportClient.gd async tactical updates.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Layer 2: Voyager Executable Spatial Skill Registry
  * Loads built-in primitives + declarative community skills (skills/community/*.json).

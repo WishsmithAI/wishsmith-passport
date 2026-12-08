@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Passport TR-07 — Schema-Validated Loro/Kleppmann Movable-Tree CRDT
  * & Augur <= 35 KB Integer-Only Bitwise-AND Reservoir Sector Prefetcher.

@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live E2E HTTP Verification for Wishsmith Passport v1.8.0:
  *   - Zero-Knowledge BYOS Encrypted Vault envelope verification (`POST /api/byos/verify-envelope`)

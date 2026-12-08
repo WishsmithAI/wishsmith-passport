@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport Procedural Skill-to-GLB/OBJ CLI (`wishsmith-passport-export`)
  * Compiles any Voyager executable spatial skill, verifies DoubtKitGuard (100/100 PASS),

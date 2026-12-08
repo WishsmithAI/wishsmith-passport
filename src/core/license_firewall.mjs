@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Clean-Room SPDX License Firewall & Hard RLVR Telemetry Isolation (`wishsmith.provenance/1`)
  * Guarantees:
@@ -11,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-export const ALLOWED_SPDX = new Set(['MIT', 'Apache-2.0', 'CC0-1.0', 'BSD-3-Clause', 'ISC', 'Unlicense']);
+export const ALLOWED_SPDX = new Set(['0BSD', 'MIT', 'Apache-2.0', 'CC0-1.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Unlicense', 'Unicode-3.0', 'Unicode-DFS-2016', 'MIT OR Apache-2.0', 'MIT OR CC0-1.0']);
 
 export const BLOCKED_SHIPPING_RULES = [
   { id: 'non_commercial_qwen25_3b', rx: /Qwen\/Qwen2\.5-Coder-3B-Instruct|qwen2\.5-coder:3b/i, reason: 'Qwen RESEARCH LICENSE AGREEMENT (Non-Commercial); use Apache-2.0 Wishsmith-GameCoder-4B-v0.4 (Qwen/Qwen3-4B-Instruct-2507)' },

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Passport x Arcade v3.5.0 Full 48-Kit & 28-Flagship Verification Harness (`scripts/verify_arcade_v350.mjs`)
  * Evaluates EVERY canonical Genre Kit (48) and EVERY Featured Flagship (28) in `wishsmith-arcade` v3.5.0

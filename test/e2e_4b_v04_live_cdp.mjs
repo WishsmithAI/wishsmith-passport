@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live RTX 5060 `wishsmith-gamecoder:4b-v04` Co-Player Chrome CDP Proof
  * Connects Demo 1 directly to local Ollama `wishsmith-gamecoder:4b-v04` + Pantry v2.1.1 packs,

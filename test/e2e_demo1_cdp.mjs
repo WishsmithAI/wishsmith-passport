@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * End-to-End Headless Chrome CDP Verification for Demo 1 (Voxel & Pantry Sandbox)
  * Proves:

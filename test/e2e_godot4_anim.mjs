@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live Headless Godot 4.4.1 GLTFDocument + AnimationPlayer + OMI_physics_body Collider Verification (20/20 Batch 7 Assets)
  * Loads all 20 rigged/animated Batch 7 GLBs in Godot 4.4.1 from EITHER:

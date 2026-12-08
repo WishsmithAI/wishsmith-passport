@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Passport TR-07 Verification & Blocker D Causal Ablation Suite:
  *   1. CoBuild-CRDT-200: 200 concurrent 3-peer conflicting/cyclic 3D sector tree traces

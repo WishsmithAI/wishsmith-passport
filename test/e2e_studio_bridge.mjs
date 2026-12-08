@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Live Cross-Process `3D Wishsmith Studio` <-> Passport Server <-> Godot 4.4.1 / Web Client Bridge E2E
  * - When PASSPORT_STUDIO_SERVER points to Session 2's `studio/server.mjs`, boots the REAL Studio server!

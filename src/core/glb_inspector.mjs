@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Zero-Dependency Binary glTF 2.0 (.glb) Inspector
  * Validates Godot 4.4 compatibility:

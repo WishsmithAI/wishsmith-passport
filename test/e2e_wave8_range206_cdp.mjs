@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wave 8 Co-Op Mechanics + Pantry v2.1.1 Range-206 Streaming + 2-Tab `#room=WAVE8` Chrome CDP Proof
  * When PASSPORT_PANTRY_PACK_MANIFEST + PASSPORT_PANTRY_PACKS_DIR are set (Pantry v2.1.1 packs),

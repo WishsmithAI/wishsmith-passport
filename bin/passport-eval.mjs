@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport Automated 80-Task RLVR Model Evaluation Harness (`wishsmith-passport eval`)
  * Benchmarks local planner / Ollama / OpenAI / Wishsmith-GameCoder across 4 tracks:

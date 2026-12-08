@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Layer 1 / Contract 1: Pantry Asset Catalog Resolver (wishsmith.pantry_catalog/1 & wishsmith.pantry/1)
  * Loads built-in grounded starter animal/prop descriptors and merges any external catalog

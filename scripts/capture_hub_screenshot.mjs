@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Captures docs/images/site_hub_preview.png from the built site/ GitHub Pages bundle
  * via headless Chrome CDP at 1280x720 with zero JS or HTTP errors.

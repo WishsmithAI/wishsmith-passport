@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport RLVR Training Dataset Compiler (`wishsmith-passport-rlvr`)
  * Converts verified `wishsmith.passport_trace/1` JSONL trajectories into Unsloth / TRL

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Arcade `#room=` & BroadcastChannel <-> Passport WebSocket Room Bridge
  * Connects Session 3 Arcade (`#room=XXXX` + `window.__WISHSMITH_PASSPORT__`)

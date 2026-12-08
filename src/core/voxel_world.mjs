@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Layer 1: Deterministic Integer Voxel World + 64-bit Zobrist XOR State Hash
  * Aligns cleanly with 0.75m voxel plots, KIND_MAX=12 materials, R1..R9 safety rules,

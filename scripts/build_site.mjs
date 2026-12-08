@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Builds the zero-CDN GitHub Pages Showcase Hub in site/
  * Bundling live offline playable Demo 1 & Demo 2 + verified screenshots.

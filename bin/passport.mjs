@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Wishsmith Agent Passport Unified Umbrella CLI (`wishsmith-passport <subcommand>`)
  * Dispatches subcommands cleanly: serve, mcp, init, doctor, replay, export, rlvr, score, --version, --help.

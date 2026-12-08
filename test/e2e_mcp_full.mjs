@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Full 6-Tool Stdio JSON-RPC 2.0 MCP Server E2E Test
  * Tests initialize, tools/list (strictly 6 tools), ping, unknown-method error handling,

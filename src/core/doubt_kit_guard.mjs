@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Nathan Chandler (Wishsmith Multimedia Commons)
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Layer 1: Doubt Kit Pre-Commit Spatial Grounding & Safety Guard
  * Validates simulated world mutations BEFORE committing to live world:
