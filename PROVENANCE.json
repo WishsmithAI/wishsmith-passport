@@ -55,6 +55,7 @@
     "manifest_file_sha256": {
       ".github/workflows/ci.yml": "1b9c256d490f02e8b3a7f594f79db03a1ee4406d5e88b449210db4f62e4e7517",
       ".github/workflows/pages.yml": "5083e155623e58f2951a1fce344012a0c6045ef8dbd3cd5e22b7917556aa47d9",
+      ".github/workflows/prior_art_stamp.yml": "68889cd2df848d388096f56ead6350f23782265861f3e89d61caa314bceac5f8",
       ".zenodo.json": "4d061f4605f65eb1a53ebd1e63887857bc4e077dbe70eea3c7a66ac365127bf4",
       "adapters/web/arcade-room-bridge.mjs": "9fb3a154fbbd9882ec12407f017df00def0354e64ebfedcc90b401d76cd02963",
       "adapters/web/passport-client.mjs": "3f07029bbb01c0a9020e0b9b82dd843e3d4019901525044466cf8c132b12fb23",
@@ -115,14 +116,13 @@
       "src/protocol/guest_pass_manager.mjs": "a1c909228790f626d03d4143237c9efedfbfacd02c64dae1a4c7d5842038786e",
       "src/protocol/loro_movable_tree_and_augur.mjs": "fc408ffa08df5951dc8f4b9f210e767e10c867175af723860cc2558cd6b14544",
       "src/protocol/passport_runtime.mjs": "579b7ec8c6b9885e27ad96905bc31d5346918ee2c8c2647c4fd939468b4eaff0",
-      "src/protocol/room_manager.mjs": "ad7eef5b24bc49be432fa764ae6e390ced715272030984221a641befe39e1d84",
-      "src/protocol/spade_polyanya_nav_and_zstd_dict.mjs": "90dd28d1ac161f2cf31bbb802ee18e0c5474cfbe3e88f0e3e40d7ba839600736"
+      "src/protocol/room_manager.mjs": "ad7eef5b24bc49be432fa764ae6e390ced715272030984221a641befe39e1d84"
     }
   },
   "ed25519_attestation": {
     "algorithm": "Ed25519",
-    "claim_sha256": "fbeddcaebacd8ce8ceccdf630829d3c9c020e677e31ec623ec1c231e8271452e",
+    "claim_sha256": "d79160f07dddc5353dd6a10b76d25b4e8fa01923b69d6fefae7dca609f0a07a3",
     "public_key_spki_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA06Ow4umu8yGs59xPqRSHzUkjS+q1tCsxL6BbowDrERI=\n-----END PUBLIC KEY-----",
-    "signature_hex": "d8d34f5cc96bf4d4d17f04d8aa43e1d18b9bd29a744e0694df5ebc8c2403dc46555358bf45fcbd3eb150b713e7ab418474630c17aac37efd5517a71fae086600"
+    "signature_hex": "7ceb18d72922dd741f789c84f39f93acb0357615a90e6aee8ddc387cf1203a412d29e4b5dd71b51a30176d67bdddc18f9b2dc2b3ef35ddc2004b5f94607dc600"
   }
 }
