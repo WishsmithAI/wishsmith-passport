@@ -76,3 +76,16 @@ export {
   AugurBitwiseSectorPredictor,
   NaiveLinearSectorExtrapolator,
 } from './protocol/loro_movable_tree_and_augur.mjs';
+export {
+  NAVMESH_SNAP_MM,
+  NAVMESH_SECTOR_CELLS,
+  NAVMESH_SECTOR_MM,
+  NAVMESH_FLOOR_HEIGHT_MM,
+  ZSTD_DICT_MAX_BYTES_DEFAULT,
+  WEBRTC_SINGLE_MTU_TARGET_BYTES,
+  SWEEP5_PASSPORT_LICENSE_ELECTIONS,
+  stringPullPortalCorridor2D,
+  IncrementalMultiFloorNavmesh,
+  trainStaticWishGraphDictionary,
+  WishGraphDictZstdCodec,
+} from './protocol/spade_polyanya_nav_and_zstd_dict.mjs';

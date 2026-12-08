@@ -546,3 +546,54 @@ export declare class NaiveLinearSectorExtrapolator {
   observeCell(cellX: number, cellZ: number): { sectorX: number; sectorZ: number };
   predictNextSectors(opts?: { maxSectors?: number }): Array<{ sectorX: number; sectorZ: number; key: string }>;
 }
+
+export declare const NAVMESH_SNAP_MM: number;
+export declare const NAVMESH_SECTOR_CELLS: number;
+export declare const NAVMESH_SECTOR_MM: number;
+export declare const NAVMESH_FLOOR_HEIGHT_MM: number;
+export declare const ZSTD_DICT_MAX_BYTES_DEFAULT: number;
+export declare const WEBRTC_SINGLE_MTU_TARGET_BYTES: number;
+export declare const SWEEP5_PASSPORT_LICENSE_ELECTIONS: Record<string, Record<string, unknown>>;
+export declare function stringPullPortalCorridor2D(
+  startPt3D: Vec3,
+  goalPt3D: Vec3,
+  orientedPortals: Array<{ left: [number, number]; right: [number, number] }>,
+  floorYMm: number
+): Vec3[];
+export declare class IncrementalMultiFloorNavmesh {
+  constructor(opts?: { cellMm?: number; sectorCells?: number; floorHeightMm?: number; minPortalWidthMm?: number });
+  cellMm: number;
+  sectorCells: number;
+  sectorMm: number;
+  defaultFloorHeightMm: number;
+  minPortalWidthMm: number;
+  totalSectorRebuilds: number;
+  getFloorElevationMm(floorLayer: number): number;
+  setFloorElevationMm(floorLayer: number, yMm: number): this;
+  coordMmToSector(coordMm: number): number;
+  addFloorSector(floorLayer: number, sx: number, sz: number, opts?: { elevationMm?: number; walkableSlabsMm?: Array<[number, number, number, number]> }): string;
+  insertWall(wallSpec: { id?: string; floorLayer?: number; minXMm?: number; minZMm?: number; maxXMm?: number; maxZMm?: number; cells?: [number, number, number, number]; boundsMm?: [number, number, number, number] }): { ok: boolean; wallId: string; rebuiltSectors: number; touchedSectorKeys: string[]; elapsedMs: number };
+  removeWall(wallId: string): { ok: boolean; wallId: string; rebuiltSectors: number; touchedSectorKeys?: string[]; elapsedMs: number };
+  addRampPortal(rampSpec: { id?: string; fromFloor: number; toFloor: number; fromLeftMm?: [number, number]; fromRightMm?: [number, number]; toLeftMm?: [number, number]; toRightMm?: [number, number]; fromSegmentMm?: [[number, number], [number, number]]; toSegmentMm?: [[number, number], [number, number]]; bidirectional?: boolean }): { ok: boolean; rampId: string; boundPortalId: number | null };
+  removeRampPortal(rampId: string): { ok: boolean };
+  findPolygonAt(floorLayer: number, xMm: number, zMm: number): Record<string, unknown> | null;
+  findAnyAnglePath3D(
+    rawStart: Vec3 | { floorLayer?: number; xMm: number; yMm?: number; zMm: number },
+    rawGoal: Vec3 | { floorLayer?: number; xMm: number; yMm?: number; zMm: number }
+  ): { ok: boolean; reason?: string; waypointsMm: Vec3[]; totalDistanceMm: number; totalDistanceM?: number; floorsTraversed?: number[]; portalsCrossed?: number; elapsedMs: number };
+}
+export declare function trainStaticWishGraphDictionary(samples: unknown[], maxBytes?: number): Buffer;
+export declare class WishGraphDictZstdCodec {
+  constructor(dictionary: Buffer | Uint8Array, opts?: { compressionLevel?: number });
+  dictionary: Buffer;
+  dictId16: number;
+  dictSha256: string;
+  compressionLevel: number;
+  static fromSamples(samples: unknown[], maxBytes?: number, opts?: { compressionLevel?: number }): WishGraphDictZstdCodec;
+  getLicenseMetadata(): Record<string, unknown>;
+  compressBuffer(rawInput: Buffer | Uint8Array | string): Uint8Array;
+  compressJson(deltaObject: unknown): Uint8Array;
+  tryDecompressBuffer(packetBytes: Uint8Array | Buffer): { ok: boolean; buffer?: Buffer; code?: string; error?: string };
+  decompressBuffer(packetBytes: Uint8Array | Buffer): Buffer;
+  decompressJson(packetBytes: Uint8Array | Buffer): unknown;
+}

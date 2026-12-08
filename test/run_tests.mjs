@@ -3163,6 +3163,18 @@ async function main() {
       assert.ok(rep.augur_ablation.overprediction_reduction_pct >= 30);
     });
 
+    await run('44. Sweep #5 Incremental 750mm Multi-Floor Portal Navmesh (Spade/Polyanya) & Trained Static Dict Zstd (<150B)', async () => {
+      const { runSweep5NavAndZstdSuite } = await import('./test_sweep5_nav_and_zstd.mjs');
+      const rep = runSweep5NavAndZstdSuite();
+      assert.equal(rep.ok, true);
+      assert.ok(rep.navmesh.rebuild_p50_ms < 0.15);
+      assert.ok(rep.navmesh.rebuild_p95_ms < 0.30);
+      assert.deepEqual(rep.navmesh.multifloor_floors_traversed, [0, 1, 2]);
+      assert.ok(rep.zstd_dict.dict_zstd_savings_pct >= 55);
+      assert.ok(rep.zstd_dict.median_dict_zstd_bytes < 150);
+      assert.equal(rep.zstd_dict.roundtrip_lossless, '100/100');
+    });
+
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
