@@ -57,3 +57,5 @@ jobs:
             echo "Cleanliness check failed"
             exit 1
           fi
+      - name: Verify DCO & Clean-Room Contributor Gate
+        run: node ./scripts/verify_dco_and_cleanroom.mjs
