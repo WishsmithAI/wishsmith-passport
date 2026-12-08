@@ -90,6 +90,10 @@ function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 }
 
+function isLocalhostUrl(urlStr) {
+  return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(String(urlStr || '').trim());
+}
+
 /**
  * Validates and normalizes external Layer 3 build/patch/rollback JSON intents.
  * Returns null when malformed or when an unknown skill is proposed.
@@ -723,7 +727,7 @@ export class BrainAdapter {
         body: JSON.stringify({
           model: modelName,
           response_format: { type: 'json_object' },
-          chat_template_kwargs: { enable_thinking: false },
+          ...(isLocalhostUrl(baseUrl) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
           messages: [
             {
               role: 'system',
@@ -837,7 +841,7 @@ export class BrainAdapter {
             temperature: 0.1,
             max_tokens: 128,
             response_format: { type: 'json_object' },
-            chat_template_kwargs: { enable_thinking: false },
+            ...(isLocalhostUrl(baseUrl) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
             messages: [
               { role: 'system', content: sys },
               { role: 'user', content: JSON.stringify(payload) },
@@ -934,7 +938,7 @@ export class BrainAdapter {
           temperature: 0.1,
           max_tokens: 160,
           response_format: { type: 'json_object' },
-          chat_template_kwargs: { enable_thinking: false },
+          ...(isLocalhostUrl(baseUrl) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
           messages: [
             {
               role: 'system',
