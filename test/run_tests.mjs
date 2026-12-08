@@ -3152,6 +3152,17 @@ async function main() {
       assert.equal(eval92.safetyBlockRate, 1);
     });
 
+    await run('43. TR-07 Loro Movable-Tree CRDT (CoBuild-CRDT-200) & Augur <= 35KB Bitwise-AND Sector Predictor', async () => {
+      const { runTr07Suite } = await import('./test_tr07_loro_crdt_and_augur.mjs');
+      const rep = runTr07Suite();
+      assert.equal(rep.ok, true);
+      assert.equal(rep.cobuild_crdt_200.converged, 200);
+      assert.ok(rep.cobuild_crdt_200.median_delta_bytes < 250);
+      assert.ok(rep.augur_ablation.state_bytes <= 35840);
+      assert.ok(rep.augur_ablation.hit_rate_lift_x >= 1.6);
+      assert.ok(rep.augur_ablation.overprediction_reduction_pct >= 30);
+    });
+
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

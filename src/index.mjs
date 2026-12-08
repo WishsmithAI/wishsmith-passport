@@ -60,3 +60,19 @@ export {
   verifyByosVaultEnvelope,
 } from './core/byos_vault.mjs';
 export { GuestPassManager, buildCompactQrBadgeSvg } from './protocol/guest_pass_manager.mjs';
+export {
+  CRDT_ROOT_ID,
+  CRDT_TRASH_ID,
+  CRDT_SNAP_MM,
+  CRDT_SECTOR_CELLS,
+  CRDT_SECTOR_MM,
+  CRDT_MAX_DELTA_BYTES,
+  AUGUR_MAX_STATE_BYTES,
+  validateCrdtNodeMeta,
+  validateCrdtDeltaEnvelope,
+  encodeCompactDelta,
+  decodeCompactDelta,
+  WishGraphLoroTreeCrdt,
+  AugurBitwiseSectorPredictor,
+  NaiveLinearSectorExtrapolator,
+} from './protocol/loro_movable_tree_and_augur.mjs';

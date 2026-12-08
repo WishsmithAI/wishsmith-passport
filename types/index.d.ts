@@ -501,3 +501,48 @@ export declare class GuestPassManager {
   approveGuestJoin(opts: { token: string; hostPassportId: string; guestPassportId: string; world: VoxelWorld }): Record<string, unknown>;
   revokeGuest(opts: { token: string; hostPassportId: string; guestPassportId?: string | null; rollbackWorld?: boolean }): Record<string, unknown>;
 }
+
+export declare const CRDT_ROOT_ID: string;
+export declare const CRDT_TRASH_ID: string;
+export declare const CRDT_SNAP_MM: number;
+export declare const CRDT_SECTOR_CELLS: number;
+export declare const CRDT_SECTOR_MM: number;
+export declare const CRDT_MAX_DELTA_BYTES: number;
+export declare const AUGUR_MAX_STATE_BYTES: number;
+export declare function validateCrdtNodeMeta(rawMeta: unknown): { ok: boolean; value?: Record<string, unknown> | null; code?: string; error?: string };
+export declare function validateCrdtDeltaEnvelope(envelope: unknown): { ok: boolean; value?: Record<string, unknown>; code?: string; error?: string };
+export declare function encodeCompactDelta(envelope: Record<string, unknown>): Uint8Array;
+export declare function decodeCompactDelta(packetBytes: Uint8Array): { ok: boolean; value?: Record<string, unknown>; code?: string; error?: string };
+export declare class WishGraphLoroTreeCrdt {
+  constructor(opts?: { peerId?: string; roomId?: string });
+  peerId: string;
+  roomId: string;
+  clock: number;
+  isAncestor(candidateAncestorId: string, nodeId: string): boolean;
+  hasCycle(): boolean;
+  createNode(targetId: string, parentId?: string, meta?: Record<string, unknown>): Record<string, unknown>;
+  move(targetId: string, newParentId: string, meta?: Record<string, unknown>): Record<string, unknown>;
+  updateNode(targetId: string, meta: Record<string, unknown>): Record<string, unknown>;
+  deleteNode(targetId: string): Record<string, unknown>;
+  applyRemoteDelta(rawPacketOrEnvelope: unknown): Record<string, unknown>;
+  timeTravelTo(checkpoint: number | { counter: number; peerId?: string } | null): Record<string, unknown>;
+  timeTravelToHead(): Record<string, unknown>;
+  snapshotCanonical(): Array<Record<string, unknown>>;
+  getActiveNodes(): Array<Record<string, unknown>>;
+  treeZobristHex(): string;
+  treeHashSha256(): string;
+}
+export declare class AugurBitwiseSectorPredictor {
+  constructor();
+  reset(): void;
+  byteLength(): number;
+  stateChecksumHex(): string;
+  observePositionMm(xMm: number, zMm: number): { sectorX: number; sectorZ: number; subCellX: number; subCellZ: number };
+  observeCell(rawCellX: number, rawCellZ: number): { sectorX: number; sectorZ: number; subCellX: number; subCellZ: number };
+  predictNextSectors(opts?: { maxSectors?: number; minSectors?: number; allowDwellAbstain?: boolean }): Array<{ sectorX: number; sectorZ: number; key: string; score: number }>;
+}
+export declare class NaiveLinearSectorExtrapolator {
+  constructor();
+  observeCell(cellX: number, cellZ: number): { sectorX: number; sectorZ: number };
+  predictNextSectors(opts?: { maxSectors?: number }): Array<{ sectorX: number; sectorZ: number; key: string }>;
+}
