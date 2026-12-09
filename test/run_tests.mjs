@@ -3177,6 +3177,17 @@ async function main() {
       assert.equal(rep.zstd_dict.roundtrip_lossless, '100/100');
     });
 
+    await run('45. v3.1 40-Kit Sync (G01..G20 + 20 Core Co-Op/STEM), think:false/useGbnf:false Lock & Studio Preview Sandbox Defense', async () => {
+      const { runV31PassportHardeningSuite } = await import('./test_v31_40kits_gbnf_sandbox.mjs');
+      const rep = await runV31PassportHardeningSuite();
+      assert.equal(rep.ok, true);
+      assert.equal(rep.llm_lock.think, false);
+      assert.equal(rep.llm_lock.useGbnf, false);
+      assert.deepEqual(rep.llm_lock.response_format, { type: 'json_object' });
+      assert.equal(rep.arcade_kits_verified, 40);
+      assert.equal(rep.exfiltration_vectors_blocked.length, 7);
+    });
+
     console.log(`\nAll ${passed} unit & integration test suites passed.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

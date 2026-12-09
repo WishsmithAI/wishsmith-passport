@@ -86,6 +86,30 @@ const VALID_VILLAGE_THEMES = new Set(['cozy_meadow', 'medieval_keep', 'harbor_to
 const VALID_RACE_LINES = new Set(['inside', 'apex_hug', 'center', 'outside']);
 const VALID_DRIFT_STYLES = new Set(['early', 'late', 'smooth', 'tight']);
 
+/**
+ * TR-01 Locked Default LLM Request Config:
+ *   - think: false (prevents Qwen3/3.5 hidden thinking latency & token bloat)
+ *   - useGbnf: false (prevents recursive-GBNF 98.9% -> 45.7% structured output collapse)
+ *   - response_format: { type: "json_object" } (clean JSON mode without recursive GBNF grammar)
+ */
+export const DEFAULT_LLM_REQUEST_CONFIG = Object.freeze({
+  think: false,
+  useGbnf: false,
+  response_format: Object.freeze({ type: 'json_object' }),
+});
+
+export function buildLockedLlmRequestConfig(overrides = {}) {
+  const allowUnsafe = Boolean(overrides?.allowUnsafeGbnfOrThink);
+  return Object.freeze({
+    think: allowUnsafe && typeof overrides?.think === 'boolean' ? overrides.think : false,
+    useGbnf: allowUnsafe && typeof overrides?.useGbnf === 'boolean' ? overrides.useGbnf : false,
+    response_format:
+      allowUnsafe && overrides?.response_format && typeof overrides.response_format === 'object'
+        ? { ...overrides.response_format }
+        : { type: 'json_object' },
+  });
+}
+
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 }
@@ -560,11 +584,48 @@ export class BrainAdapter {
     this.openaiModel = openaiModel;
     this.strictLlm = Boolean(strictLlm);
     this.disableCircuitSkip = Boolean(disableCircuitSkip);
+    this.llmRequestConfig = buildLockedLlmRequestConfig();
+    this.think = this.llmRequestConfig.think;
+    this.useGbnf = this.llmRequestConfig.useGbnf;
+    this.responseFormat = { ...this.llmRequestConfig.response_format };
     this.buildTimeoutMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : (this.strictLlm ? 18000 : 3500);
     this.hookTimeoutMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : (this.strictLlm ? 8000 : 1500);
     this.model = model || (mode === 'ollama' ? ollamaModel : mode === 'openai' ? openaiModel : mode === 'claude' ? claudeModel : null);
     this.claudeDisabledReason = null;
     this._ollamaSkipUntil = 0;
+  }
+
+  /**
+   * Builds an Ollama /api/chat payload with TR-01 locks enforced:
+   *   think: false, useGbnf: false (format: 'json' string only — never recursive GBNF grammar/schema).
+   */
+  buildOllamaChatPayload({ messages, options = {} }) {
+    const cfg = this.llmRequestConfig || DEFAULT_LLM_REQUEST_CONFIG;
+    return {
+      model: this.ollamaModel,
+      stream: false,
+      think: cfg.think,
+      format: 'json',
+      options: { temperature: 0.1, num_predict: 384, ...options },
+      messages,
+    };
+  }
+
+  /**
+   * Builds an OpenAI-compatible /chat/completions payload with TR-01 locks enforced:
+   *   think: false (chat_template_kwargs.enable_thinking=false on local servers),
+   *   useGbnf: false (no grammar/json_schema GBNF), response_format: { type: 'json_object' }.
+   */
+  buildOpenAiChatPayload({ model, messages, baseUrl, temperature = undefined, maxTokens = undefined }) {
+    const cfg = this.llmRequestConfig || DEFAULT_LLM_REQUEST_CONFIG;
+    return {
+      model,
+      ...(temperature !== undefined ? { temperature } : {}),
+      ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
+      response_format: { ...cfg.response_format },
+      ...(isLocalhostUrl(baseUrl) ? { chat_template_kwargs: { enable_thinking: cfg.think } } : {}),
+      messages,
+    };
   }
 
   async planBuildIntent(promptText, worldContext = {}, skills = []) {
@@ -633,17 +694,15 @@ export class BrainAdapter {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          model: this.ollamaModel,
-          stream: false,
-          think: false,
-          format: 'json',
-          options: { temperature: 0.1, num_predict: 384 },
-          messages: [
-            { role: 'system', content: sys },
-            { role: 'user', content: JSON.stringify({ prompt: promptText, worldContext }) },
-          ],
-        }),
+        body: JSON.stringify(
+          this.buildOllamaChatPayload({
+            options: { temperature: 0.1, num_predict: 384 },
+            messages: [
+              { role: 'system', content: sys },
+              { role: 'user', content: JSON.stringify({ prompt: promptText, worldContext }) },
+            ],
+          }),
+        ),
       });
       clearTimeout(timer);
       if (!resp.ok) return null;
@@ -724,18 +783,19 @@ export class BrainAdapter {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-          model: modelName,
-          response_format: { type: 'json_object' },
-          ...(isLocalhostUrl(baseUrl) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-          messages: [
-            {
-              role: 'system',
-              content: `Return JSON skill call for Wishsmith Passport (actions: execute_skill, patch_blueprint, rollback, compose_village, multi_step; themes: cozy_meadow, medieval_keep, harbor_town, enchanted_sanctuary, wildwood_frontier, storybook_hamlet). Skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`,
-            },
-            { role: 'user', content: JSON.stringify({ prompt: promptText, worldContext }) },
-          ],
-        }),
+        body: JSON.stringify(
+          this.buildOpenAiChatPayload({
+            model: modelName,
+            baseUrl,
+            messages: [
+              {
+                role: 'system',
+                content: `Return JSON skill call for Wishsmith Passport (actions: execute_skill, patch_blueprint, rollback, compose_village, multi_step; themes: cozy_meadow, medieval_keep, harbor_town, enchanted_sanctuary, wildwood_frontier, storybook_hamlet). Skills: ${skills.map((s) => s.name).join(', ')}.${criticCue}`,
+              },
+              { role: 'user', content: JSON.stringify({ prompt: promptText, worldContext }) },
+            ],
+          }),
+        ),
       });
       if (!resp.ok) return null;
       const data = await resp.json();
@@ -798,17 +858,15 @@ export class BrainAdapter {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
-          body: JSON.stringify({
-            model: this.ollamaModel,
-            stream: false,
-            think: false,
-            format: 'json',
-            options: { temperature: 0.1, num_predict: 128 },
-            messages: [
-              { role: 'system', content: sys },
-              { role: 'user', content: JSON.stringify(payload) },
-            ],
-          }),
+          body: JSON.stringify(
+            this.buildOllamaChatPayload({
+              options: { temperature: 0.1, num_predict: 128 },
+              messages: [
+                { role: 'system', content: sys },
+                { role: 'user', content: JSON.stringify(payload) },
+              ],
+            }),
+          ),
         });
         clearTimeout(timer);
         if (resp.ok) {
@@ -836,17 +894,18 @@ export class BrainAdapter {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
           signal: controller.signal,
-          body: JSON.stringify({
-            model: modelName,
-            temperature: 0.1,
-            max_tokens: 128,
-            response_format: { type: 'json_object' },
-            ...(isLocalhostUrl(baseUrl) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-            messages: [
-              { role: 'system', content: sys },
-              { role: 'user', content: JSON.stringify(payload) },
-            ],
-          }),
+          body: JSON.stringify(
+            this.buildOpenAiChatPayload({
+              model: modelName,
+              baseUrl,
+              temperature: 0.1,
+              maxTokens: 128,
+              messages: [
+                { role: 'system', content: sys },
+                { role: 'user', content: JSON.stringify(payload) },
+              ],
+            }),
+          ),
         });
         clearTimeout(timer);
         if (resp.ok) {
@@ -886,21 +945,19 @@ export class BrainAdapter {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          model: this.ollamaModel,
-          stream: false,
-          think: false,
-          format: 'json',
-          options: { temperature: 0.1, num_predict: 160 },
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Return strictly JSON: {"line":"inside"|"apex_hug"|"center"|"outside","aggression":0.2..1.0,"drift_style":"early"|"late"|"smooth"|"tight","boost_now":boolean,"banter":string}.',
-            },
-            { role: 'user', content: JSON.stringify(telemetry) },
-          ],
-        }),
+        body: JSON.stringify(
+          this.buildOllamaChatPayload({
+            options: { temperature: 0.1, num_predict: 160 },
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Return strictly JSON: {"line":"inside"|"apex_hug"|"center"|"outside","aggression":0.2..1.0,"drift_style":"early"|"late"|"smooth"|"tight","boost_now":boolean,"banter":string}.',
+              },
+              { role: 'user', content: JSON.stringify(telemetry) },
+            ],
+          }),
+        ),
       });
       clearTimeout(timer);
       if (!resp.ok) return null;
@@ -933,21 +990,22 @@ export class BrainAdapter {
           Authorization: `Bearer ${apiKey}`,
         },
         signal: controller.signal,
-        body: JSON.stringify({
-          model: modelName,
-          temperature: 0.1,
-          max_tokens: 160,
-          response_format: { type: 'json_object' },
-          ...(isLocalhostUrl(baseUrl) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Return strictly JSON: {"line":"inside"|"apex_hug"|"center"|"outside","aggression":0.2..1.0,"drift_style":"early"|"late"|"smooth"|"tight","boost_now":boolean,"banter":string}.',
-            },
-            { role: 'user', content: JSON.stringify(telemetry) },
-          ],
-        }),
+        body: JSON.stringify(
+          this.buildOpenAiChatPayload({
+            model: modelName,
+            baseUrl,
+            temperature: 0.1,
+            maxTokens: 160,
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Return strictly JSON: {"line":"inside"|"apex_hug"|"center"|"outside","aggression":0.2..1.0,"drift_style":"early"|"late"|"smooth"|"tight","boost_now":boolean,"banter":string}.',
+              },
+              { role: 'user', content: JSON.stringify(telemetry) },
+            ],
+          }),
+        ),
       });
       clearTimeout(timer);
       if (!resp.ok) return null;

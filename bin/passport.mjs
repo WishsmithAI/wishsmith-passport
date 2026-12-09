@@ -14,6 +14,9 @@ import { scoreGrpoBatch, scoreGrpoCompletion } from '../src/rlvr/grpo_reward.mjs
 import { PantryResolver } from '../src/core/pantry_resolver.mjs';
 import { SkillRegistry } from '../src/skills/registry.mjs';
 import { VILLAGE_THEMES } from '../src/protocol/coop_coordinator.mjs';
+import { DEFAULT_LLM_REQUEST_CONFIG } from '../src/brain/brain_adapter.mjs';
+import { ARCADE_40_KITS, ARCADE_ALL_KITS, CANONICAL_G01_G20_GENRES } from '../src/dual_loop/arcade_kit_catalog.mjs';
+import { PREVIEW_IFRAME_SANDBOX_ATTR } from '../src/core/preview_sandbox.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const ROOT = resolve(__dirname, '..');
@@ -146,6 +149,11 @@ if (cmd === 'info') {
     schema: 'wishsmith.passport/1',
     version: PKG_VERSION,
     skills_count: registry.listSkills().length,
+    arcade_kits_count: ARCADE_40_KITS.length,
+    arcade_extended_kits_count: ARCADE_ALL_KITS.length,
+    canonical_genres_count: CANONICAL_G01_G20_GENRES.length,
+    llm_request_defaults: DEFAULT_LLM_REQUEST_CONFIG,
+    preview_iframe_sandbox: PREVIEW_IFRAME_SANDBOX_ATTR,
     village_themes: themes,
     village_themes_count: themes.length,
     mcp_tools: 6,

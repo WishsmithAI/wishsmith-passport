@@ -24,7 +24,34 @@ export const WAVE8_COOP_VERBS = [
   'domino_rube_sandbox',
 ];
 
-export const ALL_COOP_VERBS = [...COOP_TOYBOX_VERBS, ...WAVE8_COOP_VERBS];
+export const WAVE10_COOP_VERBS = [
+  'cloud_glider_coop',
+  'potion_alchemy_relay',
+  'laser_mirror_vault',
+  'train_track_blitz',
+  'bungee_rescue_crew',
+  'submarine_sonar_duo',
+  'music_loop_factory',
+  'fossil_dig_expedition',
+];
+
+export const WAVE11_COOP_VERBS = [
+  'bakery_conveyor_rush',
+  'barn_harvest_tractor',
+  'castle_catapult_coop',
+  'coral_garden_ecosystem',
+  'firefly_lantern_maze',
+  'kite_festival_duel',
+  'lighthouse_harbor_guide',
+  'orbital_planet_slingshot',
+];
+
+export const ALL_COOP_VERBS = [
+  ...COOP_TOYBOX_VERBS,
+  ...WAVE8_COOP_VERBS,
+  ...WAVE10_COOP_VERBS,
+  ...WAVE11_COOP_VERBS,
+];
 
 export const COOP_VERB_SET = new Set(ALL_COOP_VERBS);
 
@@ -259,6 +286,101 @@ export function stepCoopVerbReflex(verb, telemetry = {}, allowedActions = []) {
       move_vector: normDir(telemetry.slot_dir, [1, 0, 0]),
       piece_slot: telemetry.target_slot || [0, 0, 0],
       ...(wantCallout ? { callout: action === 'start_chain_run' ? 'Launching the domino-windmill chain reaction!' : 'Snapping next Rube Goldberg piece!' } : {}),
+    };
+  }
+
+  // Wave 10 Starter / Co-Op / STEM Flagship Verbs (K33..K40)
+  if (verb === 'cloud_glider_coop') {
+    const action = telemetry.updraft_ahead
+      ? pickAllowed(allowed, list, ['boost', 'sail_trim', 'primary_action', 'move_vector'])
+      : telemetry.crate_in_range
+      ? pickAllowed(allowed, list, ['grapple_hook', 'p2_action', 'primary_action'])
+      : pickAllowed(allowed, list, ['sail_trim', 'move_vector', 'boost']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir, [0, 0, -1]),
+      ...(wantCallout ? { callout: 'Trimming sails through the cloud updraft!' } : {}),
+    };
+  }
+
+  if (verb === 'potion_alchemy_relay') {
+    const action = telemetry.cauldron_ready
+      ? pickAllowed(allowed, list, ['p2_crystal_stir_zap', 'p2_action', 'primary_action'])
+      : telemetry.reagent_near
+      ? pickAllowed(allowed, list, ['p1_grab_drop', 'primary_action', 'move_vector'])
+      : pickAllowed(allowed, list, ['move_vector', 'p2_crystal_stir_zap', 'p1_grab_drop']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir, [1, 0, 0]),
+      ...(wantCallout ? { callout: 'Stirring the alchemy relay cauldron!' } : {}),
+    };
+  }
+
+  if (verb === 'laser_mirror_vault') {
+    const action = telemetry.mirror_misaligned !== false
+      ? pickAllowed(allowed, list, ['p2_turn_mirror', 'p1_turn_mirror', 'p2_action', 'primary_action'])
+      : pickAllowed(allowed, list, ['move_vector', 'p2_turn_mirror', 'primary_action']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir, [0, 0, -1]),
+      ...(wantCallout ? { callout: 'Aligning the prism beam into the vault!' } : {}),
+    };
+  }
+
+  if (verb === 'train_track_blitz') {
+    const action = telemetry.switch_ahead
+      ? pickAllowed(allowed, list, ['p1_flip_or_bridge', 'primary_action', 'p2_action'])
+      : telemetry.hazard_ahead
+      ? pickAllowed(allowed, list, ['p2_brake', 'p2_action', 'move_vector'])
+      : pickAllowed(allowed, list, ['p2_boost', 'move_vector', 'primary_action']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir, [1, 0, 0]),
+      ...(wantCallout ? { callout: 'Flipping the track switch for express delivery!' } : {}),
+    };
+  }
+
+  if (
+    verb === 'bungee_rescue_crew' ||
+    verb === 'submarine_sonar_duo' ||
+    verb === 'music_loop_factory' ||
+    verb === 'fossil_dig_expedition'
+  ) {
+    const action = telemetry.target_ready || telemetry.beat_window_open || telemetry.partner_open
+      ? pickAllowed(allowed, list, ['p2_action', 'primary_action', 'move_vector'])
+      : pickAllowed(allowed, list, ['move_vector', 'primary_action', 'p2_action']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir || telemetry.nearest_target, [0, 0, -1]),
+      ...(wantCallout ? { callout: `Co-op reflex active for ${verb}!` } : {}),
+    };
+  }
+
+  // Wave 11 Extended Co-Op / STEM Flagship Verbs (K41..K48)
+  if (WAVE11_COOP_VERBS.includes(verb)) {
+    const action = verb === 'barn_harvest_tractor'
+      ? pickAllowed(allowed, list, ['p2_deliver_crate', 'p2_toss_bale', 'p1_drive_tractor', 'primary_action', 'move_vector'])
+      : verb === 'firefly_lantern_maze'
+      ? pickAllowed(allowed, list, ['p2_light_shrine', 'p1_light_shrine', 'primary_action', 'move_vector'])
+      : verb === 'kite_festival_duel'
+      ? pickAllowed(allowed, list, ['reel_kite', 'primary_action', 'p2_action', 'move_vector'])
+      : pickAllowed(allowed, list, ['primary_action', 'p2_action', 'move_vector']);
+    return {
+      ok: true,
+      verb,
+      action,
+      move_vector: normDir(telemetry.goal_dir || telemetry.nearest_target, [0, 0, -1]),
+      ...(wantCallout ? { callout: `Co-op reflex active for ${verb}!` } : {}),
     };
   }
 

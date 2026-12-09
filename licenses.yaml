@@ -33,9 +33,10 @@ supported_clean_models:
   - name: qwen2.5-coder:7b
     spdx: Apache-2.0
     role: local_fallback_coder
-  - name: llama3.1:8b
-    spdx: Llama-3.1-Community
-    role: local_optional
+  - name: wishsmith-qwen35-2b-v1.4
+    base_model: Qwen/Qwen3.5-2B
+    spdx: Apache-2.0
+    role: local_flagship_co_builder
 
 blocked_policies:
   - non_commercial_weights
